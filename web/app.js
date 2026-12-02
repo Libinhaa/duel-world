@@ -135,7 +135,7 @@ function switchTab(tabName) {
   if (tabName === 'decks') loadDecks();
   if (tabName === 'cards') loadCards();
   if (tabName === 'pvp') { loadRank(); loadLeaderboard(); }
-  if (tabName === 'guilds') loadGuilds();
+  if (tabName === 'guilds') { loadGuilds(); loadGuildChat(); }
   if (tabName === 'market') { loadDPMarket(); loadRMT(); loadTrades(); }
   if (tabName === 'store') loadStore();
 }
@@ -271,6 +271,20 @@ async function loadZones() {
     };
     box.appendChild(div);
   });
+  const bBox = document.getElementById('scBundlesList');
+  if (bBox) {
+    bBox.innerHTML = '';
+    (cat.sc_bundles || []).forEach(b => {
+      const div = document.createElement('div');
+      div.className = 'list-item';
+      div.innerHTML = `<div><strong>${b.name}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
+      div.querySelector('button').onclick = async () => {
+        try { const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code }); window.DuelSFX.packTear(); toast(`Credited +${r.credited_sc} SC (${r.mode})!`); refreshHUD(); }
+        catch (e) { toast(e.message); }
+      };
+      bBox.appendChild(div);
+    });
+  }
 }
 
 async function loadFarmStatus() {
@@ -461,12 +475,18 @@ async function loadMyCards() {
       <div class="meta">${c.type || ''}${c.archetype ? ' • ' + c.archetype : ''}</div>
       <div class="btn-row" style="margin-top:auto;">
         <button class="btn-ghost sm disenchant-btn">+25 Dust</button>
+        <button class="btn-cyan sm evolve-btn">🔮 Evolve</button>
         <button class="btn-gold sm rmt-btn">List $5</button>
       </div>
     `;
     el.querySelector('.disenchant-btn').onclick = async (e) => {
       e.stopPropagation();
       try { await api('/cards/disenchant', 'POST', { card_id: pc.card_id, quantity: 1 }); toast('+25 Card Dust!'); refreshHUD(); loadMyCards(); }
+      catch (err) { toast(err.message); }
+    };
+    el.querySelector('.evolve-btn').onclick = async (e) => {
+      e.stopPropagation();
+      try { const { evolution } = await api('/cards/evolve', 'POST', { card_id: pc.card_id }); window.DuelSFX.summon(); toast(`Evolved ${c.name} → ${evolution.foil_tier_name}!`); refreshHUD(); loadMyCards(); }
       catch (err) { toast(err.message); }
     };
     el.querySelector('.rmt-btn').onclick = async (e) => {
@@ -504,6 +524,20 @@ async function loadDecks() {
     };
     box.appendChild(div);
   });
+  const bBox = document.getElementById('scBundlesList');
+  if (bBox) {
+    bBox.innerHTML = '';
+    (cat.sc_bundles || []).forEach(b => {
+      const div = document.createElement('div');
+      div.className = 'list-item';
+      div.innerHTML = `<div><strong>${b.name}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
+      div.querySelector('button').onclick = async () => {
+        try { const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code }); window.DuelSFX.packTear(); toast(`Credited +${r.credited_sc} SC (${r.mode})!`); refreshHUD(); }
+        catch (e) { toast(e.message); }
+      };
+      bBox.appendChild(div);
+    });
+  }
 }
 function renderDeckEditor() {
   const mainCount = editingDeckCards.filter(c => c.zone === 'main').reduce((a, b) => a + b.quantity, 0);
@@ -599,6 +633,20 @@ async function loadGuilds() {
     };
     box.appendChild(div);
   });
+  const bBox = document.getElementById('scBundlesList');
+  if (bBox) {
+    bBox.innerHTML = '';
+    (cat.sc_bundles || []).forEach(b => {
+      const div = document.createElement('div');
+      div.className = 'list-item';
+      div.innerHTML = `<div><strong>${b.name}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
+      div.querySelector('button').onclick = async () => {
+        try { const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code }); window.DuelSFX.packTear(); toast(`Credited +${r.credited_sc} SC (${r.mode})!`); refreshHUD(); }
+        catch (e) { toast(e.message); }
+      };
+      bBox.appendChild(div);
+    });
+  }
 }
 document.getElementById('createGuildBtn').onclick = async () => {
   try { await api('/guilds', 'POST', { name: document.getElementById('guildName').value.trim(), tag: document.getElementById('guildTag').value.trim() }); toast('Guild founded!'); refreshHUD(); loadGuilds(); }
@@ -612,7 +660,24 @@ document.getElementById('warBattleBtn').onclick = async () => {
   try { const { war_battle } = await api('/guilds/war/battle', 'POST', {}); toast(`Guild War ${war_battle.won ? 'Victory' : 'Defeat'}! +${war_battle.points_earned} pts`); loadGuilds(); }
   catch (e) { toast(e.message); }
 };
-document.getElementById('refreshGuildsBtn').onclick = loadGuilds;
+document.getElementById('refreshGuildsBtn').onclick = () => { loadGuilds(); loadGuildChat(); };
+
+async function loadGuildChat() {
+  try {
+    const { messages } = await api('/guilds/chat');
+    const box = document.getElementById('guildChatBox');
+    box.textContent = (messages || []).map(m => `[${new Date(m.created_at).toLocaleTimeString()}] ${m.username}: ${m.message}`).join('\n') || 'No messages yet — say hello to your guild!';
+    box.scrollTop = box.scrollHeight;
+  } catch { document.getElementById('guildChatBox').textContent = 'Join or create a guild to use Guild Chat.'; }
+}
+document.getElementById('refreshGuildChatBtn').onclick = loadGuildChat;
+document.getElementById('sendGuildChatBtn').onclick = async () => {
+  const input = document.getElementById('guildChatInput');
+  const message = input.value.trim();
+  if (!message) return;
+  try { await api('/guilds/chat', 'POST', { message }); input.value = ''; loadGuildChat(); }
+  catch (e) { toast(e.message); }
+};
 
 // ==================== 7. MARKET, RMT & TRADES ====================
 async function loadDPMarket() {
@@ -653,6 +718,20 @@ async function loadTrades() {
     if (xBtn) xBtn.onclick = async () => { try { await api(`/trades/${t.id}/cancel`, 'PUT', {}); toast('Trade cancelled.'); loadTrades(); } catch (e) { toast(e.message); } };
     box.appendChild(div);
   });
+  const bBox = document.getElementById('scBundlesList');
+  if (bBox) {
+    bBox.innerHTML = '';
+    (cat.sc_bundles || []).forEach(b => {
+      const div = document.createElement('div');
+      div.className = 'list-item';
+      div.innerHTML = `<div><strong>${b.name}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
+      div.querySelector('button').onclick = async () => {
+        try { const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code }); window.DuelSFX.packTear(); toast(`Credited +${r.credited_sc} SC (${r.mode})!`); refreshHUD(); }
+        catch (e) { toast(e.message); }
+      };
+      bBox.appendChild(div);
+    });
+  }
 }
 document.getElementById('refreshMarketBtn').onclick = loadDPMarket;
 document.getElementById('refreshRMTBtn').onclick = loadRMT;
@@ -686,6 +765,20 @@ async function loadStore() {
     };
     box.appendChild(div);
   });
+  const bBox = document.getElementById('scBundlesList');
+  if (bBox) {
+    bBox.innerHTML = '';
+    (cat.sc_bundles || []).forEach(b => {
+      const div = document.createElement('div');
+      div.className = 'list-item';
+      div.innerHTML = `<div><strong>${b.name}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
+      div.querySelector('button').onclick = async () => {
+        try { const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code }); window.DuelSFX.packTear(); toast(`Credited +${r.credited_sc} SC (${r.mode})!`); refreshHUD(); }
+        catch (e) { toast(e.message); }
+      };
+      bBox.appendChild(div);
+    });
+  }
 }
 document.getElementById('dailyBonusBtn').onclick = async () => { try { const r = await api('/store/daily-bonus', 'POST', {}); toast(`Claimed +${r.claimed_sc} SC!`); refreshHUD(); } catch (e) { toast(e.message); } };
 document.getElementById('subGoldPassBtn').onclick = async () => { try { await api('/pass/subscribe', 'POST', { tier: 'gold' }); toast('Gold Duel Pass Activated (+500 SC)!'); refreshHUD(); loadStore(); } catch (e) { toast(e.message); } };

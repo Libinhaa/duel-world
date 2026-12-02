@@ -132,6 +132,7 @@ func main() {
 	p.Post("/cards/starter-deck",          cardH.ClaimStarterDeck)
 	p.Post("/cards/disenchant",            cardH.DisenchantCard)
 	p.Post("/cards/craft",                 cardH.CraftCard)
+	p.Post("/cards/evolve",                cardH.EvolveCard)
 	p.Get("/cards/:id",                    cardH.GetCard)
 
 	p.Get("/zones",          farmH.ListZones)
@@ -140,10 +141,13 @@ func main() {
 	p.Get("/farm/status",    farmH.GetFarmStatus)
 
 	p.Get("/market",                        marketH.ListListings)
+	p.Get("/market/watchlist",              marketH.GetWatchlist)
 	p.Get("/market/:id",                    marketH.GetListing)
 	p.Post("/market",                       marketH.CreateListing)
 	p.Delete("/market/:id",                 marketH.CancelListing)
 	p.Post("/market/:id/buy",               marketH.BuyListing)
+	p.Post("/market/:id/bid",               marketH.PlaceBid)
+	p.Post("/market/:id/watch",             marketH.ToggleWatchlist)
 	p.Get("/market/cards/:cardId/history",  marketH.GetPriceHistory)
 
 	p.Get("/trades",              tradeH.ListTrades)
@@ -167,6 +171,8 @@ func main() {
 	p.Post("/guilds/leave",       guildH.LeaveGuild)
 	p.Post("/guilds/vault/donate", guildH.DonateVault)
 	p.Post("/guilds/war/battle",  guildH.PlayWarBattle)
+	p.Get("/guilds/chat",         guildH.ListChat)
+	p.Post("/guilds/chat",        guildH.PostChat)
 
 	// Phase 3: Official RMT Marketplace
 	p.Get("/rmt/listings",         rmtH.ListListings)
@@ -184,6 +190,8 @@ func main() {
 	p.Post("/pass/subscribe",      monH.SubscribeDuelPass)
 	p.Get("/quests/daily",         monH.GetDailyQuests)
 	p.Post("/quests/:id/claim",    monH.ClaimDailyQuest)
+	p.Post("/stripe/checkout",     monH.CreateStripeCheckout)
+	api.Post("/stripe/webhook",    monH.StripeWebhook)
 
 	go runCardSync(context.Background(), cardSvc)
 
