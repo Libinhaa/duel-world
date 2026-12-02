@@ -184,6 +184,7 @@ async function loadFarmStatus() {
   box.innerHTML = `
     <strong>Active Zone #${st.session.zone_id}</strong> • Speed Multiplier: <strong>${st.session.speed_multiplier}x</strong><br/>
     Offline Cap: <strong>${st.session.offline_cap_hours}h</strong> • Last Collected: ${new Date(st.session.last_collected).toLocaleTimeString()}
+    <div class="farm-bar-track"><div class="farm-bar-fill"></div></div>
   `;
 }
 
@@ -195,20 +196,50 @@ document.getElementById('collectFarmBtn').onclick = async () => {
   } catch (e) { toast(e.message); }
 };
 
+function updateLPBars(pLP, oLP, oppName) {
+  if (oppName) document.getElementById('oppNameVal').textContent = oppName.toUpperCase();
+  document.getElementById('playerLPVal').textContent = `${pLP} LP`;
+  document.getElementById('oppLPVal').textContent = `${oLP} LP`;
+  document.getElementById('playerLPBar').style.width = `${Math.max(0, Math.min(100, (pLP / 8000) * 100))}%`;
+  document.getElementById('oppLPBar').style.width = `${Math.max(0, Math.min(100, (oLP / 8000) * 100))}%`;
+}
+
 document.getElementById('startPvEDuelBtn').onclick = async () => {
   try {
     const { duel } = await api('/duels/pve', 'POST', { zone_id: activeZoneId, subzone_id: (activeZoneId - 1) * 3 + 1 });
-    const lines = [
-      `=== ${duel.player_won ? '🏆 VICTORY' : '💀 DEFEAT'} vs ${duel.opponent_name} (${duel.turns_played} turns) ===`,
-      `LP Remaining — You: ${duel.player_lp_left} | Opponent: ${duel.opponent_lp_left}`,
-      `Rewards: +${duel.dp_awarded} DP | +${duel.xp_awarded} XP (Duelist Lv.${duel.new_duelist_level})`,
-      '-------------------------------------------',
-      ...(duel.events || []).map(ev => `[T${ev.turn}] ${ev.details}`),
-    ];
-    document.getElementById('duelLog').textContent = lines.join('\n');
+    const logEl = document.getElementById('duelLog');
+    updateLPBars(8000, 8000, duel.opponent_name);
+    logEl.textContent = `⚔️ Auto-Duel started vs ${duel.opponent_name}...\n`;
+
+    let curP = 8000, curO = 8000;
+    for (const ev of (duel.events || [])) {
+      await new Promise(r => setTimeout(r, 140));
+      if (ev.actor === 'player') curO = Math.max(0, curO - (ev.damage || 0));
+      else curP = Math.max(0, curP - (ev.damage || 0));
+      updateLPBars(curP, curO);
+      logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    updateLPBars(duel.player_lp_left, duel.opponent_lp_left, duel.opponent_name);
+    logEl.textContent += `\n=== ${duel.player_won ? '🏆 VICTORY' : '💀 DEFEAT'} (${duel.turns_played} turns) ===\nRewards: +${duel.dp_awarded} DP | +${duel.xp_awarded} XP (Duelist Lv.${duel.new_duelist_level})\n`;
+    logEl.scrollTop = logEl.scrollHeight;
     refreshHUD();
+    loadDailyQuests();
   } catch (e) { toast(e.message); }
 };
+
+// Card Zoom Modal
+function openCardModal(c) {
+  document.getElementById('modalCardImg').src = c.image_url || c.image_url_small || '';
+  document.getElementById('modalCardName').textContent = c.name || 'Card';
+  document.getElementById('modalCardMeta').textContent = [c.type, c.attribute, c.race, c.archetype].filter(Boolean).join(' • ');
+  document.getElementById('modalCardStats').textContent = c.atk != null ? `ATK ${c.atk} / DEF ${c.def ?? '?'}${c.level ? ' • Level ' + c.level : ''}` : '';
+  document.getElementById('modalCardDesc').textContent = c.desc || 'No description available.';
+  document.getElementById('cardModal').classList.remove('hidden');
+}
+document.getElementById('closeModalBtn').onclick = () => document.getElementById('cardModal').classList.add('hidden');
+document.getElementById('cardModal').onclick = (e) => { if (e.target.id === 'cardModal') e.target.classList.add('hidden'); };
 
 // 1B. COLLECTION & BOOSTER PACKS
 async function openPack(currency) {
@@ -217,15 +248,17 @@ async function openPack(currency) {
     const { cards } = await api('/cards/open-pack', 'POST', { currency, archetype });
     const grid = document.getElementById('packResultsGrid');
     grid.innerHTML = '';
-    (cards || []).forEach(c => {
+    (cards || []).forEach((c, idx) => {
       const el = document.createElement('div');
-      el.className = 'ygo-card';
+      el.className = 'ygo-card pack-reveal';
+      el.style.animationDelay = `${idx * 110}ms`;
       el.innerHTML = `
         <img src="${c.image_url_small || ''}" alt="${c.name}" />
         <div class="name">${c.name}</div>
         <div class="meta">${c.type}</div>
         <div class="stats">${c.atk != null ? `ATK ${c.atk} / DEF ${c.def ?? '?'}` : c.race || ''}</div>
       `;
+      el.onclick = () => openCardModal(c);
       grid.appendChild(el);
     });
     toast(`Pulled ${cards.length} cards into your collection!`);
@@ -287,10 +320,12 @@ async function loadCards() {
       <div class="stats">${c.atk != null ? `ATK ${c.atk} / DEF ${c.def ?? '?'}` : c.race || ''}</div>
       <button class="btn sm primary craft-btn" style="margin-top:auto;">Craft (100 Dust)</button>
     `;
-    el.querySelector('.craft-btn').onclick = async () => {
+    el.querySelector('.craft-btn').onclick = async (e) => {
+      e.stopPropagation();
       try { await api('/cards/craft', 'POST', { card_id: c.id }); toast(`Crafted ${c.name}!`); refreshHUD(); }
-      catch (e) { toast(e.message); }
+      catch (err) { toast(err.message); }
     };
+    el.onclick = () => openCardModal(c);
     grid.appendChild(el);
   });
 }
