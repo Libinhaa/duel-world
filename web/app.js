@@ -271,20 +271,6 @@ async function loadZones() {
     };
     box.appendChild(div);
   });
-  const bBox = document.getElementById('scBundlesList');
-  if (bBox) {
-    bBox.innerHTML = '';
-    (cat.sc_bundles || []).forEach(b => {
-      const div = document.createElement('div');
-      div.className = 'list-item';
-      div.innerHTML = `<div><strong>${b.name}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
-      div.querySelector('button').onclick = async () => {
-        try { const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code }); window.DuelSFX.packTear(); toast(`Credited +${r.credited_sc} SC (${r.mode})!`); refreshHUD(); }
-        catch (e) { toast(e.message); }
-      };
-      bBox.appendChild(div);
-    });
-  }
 }
 
 async function loadFarmStatus() {
@@ -524,20 +510,6 @@ async function loadDecks() {
     };
     box.appendChild(div);
   });
-  const bBox = document.getElementById('scBundlesList');
-  if (bBox) {
-    bBox.innerHTML = '';
-    (cat.sc_bundles || []).forEach(b => {
-      const div = document.createElement('div');
-      div.className = 'list-item';
-      div.innerHTML = `<div><strong>${b.name}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
-      div.querySelector('button').onclick = async () => {
-        try { const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code }); window.DuelSFX.packTear(); toast(`Credited +${r.credited_sc} SC (${r.mode})!`); refreshHUD(); }
-        catch (e) { toast(e.message); }
-      };
-      bBox.appendChild(div);
-    });
-  }
 }
 function renderDeckEditor() {
   const mainCount = editingDeckCards.filter(c => c.zone === 'main').reduce((a, b) => a + b.quantity, 0);
@@ -633,20 +605,6 @@ async function loadGuilds() {
     };
     box.appendChild(div);
   });
-  const bBox = document.getElementById('scBundlesList');
-  if (bBox) {
-    bBox.innerHTML = '';
-    (cat.sc_bundles || []).forEach(b => {
-      const div = document.createElement('div');
-      div.className = 'list-item';
-      div.innerHTML = `<div><strong>${b.name}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
-      div.querySelector('button').onclick = async () => {
-        try { const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code }); window.DuelSFX.packTear(); toast(`Credited +${r.credited_sc} SC (${r.mode})!`); refreshHUD(); }
-        catch (e) { toast(e.message); }
-      };
-      bBox.appendChild(div);
-    });
-  }
 }
 document.getElementById('createGuildBtn').onclick = async () => {
   try { await api('/guilds', 'POST', { name: document.getElementById('guildName').value.trim(), tag: document.getElementById('guildTag').value.trim() }); toast('Guild founded!'); refreshHUD(); loadGuilds(); }
@@ -718,20 +676,6 @@ async function loadTrades() {
     if (xBtn) xBtn.onclick = async () => { try { await api(`/trades/${t.id}/cancel`, 'PUT', {}); toast('Trade cancelled.'); loadTrades(); } catch (e) { toast(e.message); } };
     box.appendChild(div);
   });
-  const bBox = document.getElementById('scBundlesList');
-  if (bBox) {
-    bBox.innerHTML = '';
-    (cat.sc_bundles || []).forEach(b => {
-      const div = document.createElement('div');
-      div.className = 'list-item';
-      div.innerHTML = `<div><strong>${b.name}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
-      div.querySelector('button').onclick = async () => {
-        try { const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code }); window.DuelSFX.packTear(); toast(`Credited +${r.credited_sc} SC (${r.mode})!`); refreshHUD(); }
-        catch (e) { toast(e.message); }
-      };
-      bBox.appendChild(div);
-    });
-  }
 }
 document.getElementById('refreshMarketBtn').onclick = loadDPMarket;
 document.getElementById('refreshRMTBtn').onclick = loadRMT;
