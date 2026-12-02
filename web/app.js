@@ -67,6 +67,13 @@ function toast(msg) {
   document.getElementById('hudBellDot').classList.remove('hidden');
 }
 
+document.getElementById('hudSfxBtn').onclick = () => {
+  const on = window.DuelSFX.toggle();
+  document.getElementById('hudSfxBtn').textContent = on ? '🔊' : '🔇';
+  toast(on ? 'Sound FX enabled' : 'Sound FX muted');
+};
+document.getElementById('hudSfxBtn').textContent = window.DuelSFX.isEnabled() ? '🔊' : '🔇';
+
 document.getElementById('hudBellBtn').onclick = () => {
   document.getElementById('activityDrawer').classList.toggle('hidden');
   document.getElementById('hudBellDot').classList.add('hidden');
@@ -216,26 +223,50 @@ async function enterApp() {
 }
 
 // ==================== 1. DUEL ARENA, FARM ZONES & DAILY QUESTS ====================
+let duelSampleArt = [];
+async function ensureDuelArt() {
+  if (duelSampleArt.length > 0) return;
+  try {
+    const { data } = await api('/cards?limit=16&type=Monster');
+    duelSampleArt = (data || []).filter(c => c.image_url_small);
+  } catch {}
+}
+
+function renderSummonedOnSlot(slotId, cardObj, isOpp) {
+  const el = document.getElementById(slotId);
+  if (!el) return;
+  const img = cardObj?.image_url_small || 'assets/card-back.jpg';
+  const atk = cardObj?.atk != null ? `ATK ${cardObj.atk}` : (cardObj?.name || 'MONSTER').slice(0, 9);
+  el.innerHTML = `<div class="summoned-card ${isOpp ? 'opp-card' : ''}"><img src="${img}" alt="" /><div class="summoned-atk">${atk}</div></div>`;
+}
+
 async function loadZones() {
   const { zones } = await api('/zones');
   const box = document.getElementById('zonesList');
   box.innerHTML = '';
   zones.forEach(z => {
+    const stars = '★'.repeat(Math.min(5, z.tier));
     const div = document.createElement('div');
-    div.className = 'list-item';
+    div.className = `zone-banner tier-${z.tier} ${z.id === activeZoneId ? 'active-zone' : ''}`;
     div.innerHTML = `
       <div>
-        <strong style="color:var(--gold-bright)">TIER ${z.tier} — ${z.name}</strong>
-        <div class="muted">${z.story_arc} • Speed ${z.base_speed}x • ${z.drop_pool_min_rarity}+ • Lv.${z.unlock_level}</div>
+        <div class="zone-stars">${stars} <span style="color:var(--muted);letter-spacing:0.06em;">${z.story_arc.toUpperCase()}</span></div>
+        <strong class="cinzel" style="font-size:0.95rem;color:#fff;">${z.name}</strong>
+        <div class="zone-meta-pills">
+          <span class="z-pill speed">⚡ ${z.base_speed}x Speed</span>
+          <span class="z-pill rarity">✨ ${z.drop_pool_min_rarity}+</span>
+          <span class="z-pill">Lv.${z.unlock_level}+</span>
+        </div>
       </div>
-      <button class="btn-cyan sm">Deploy</button>
+      <button class="btn-gold sm">${z.id === activeZoneId ? 'ACTIVE' : 'DEPLOY'}</button>
     `;
     div.querySelector('button').onclick = async () => {
       try {
+        window.DuelSFX.click();
         await api('/farm/start', 'POST', { zone_id: z.id, subzone_id: (z.id - 1) * 3 + 1 });
         activeZoneId = z.id;
         toast(`Deployed to ${z.name}!`);
-        refreshHUD(); loadFarmStatus();
+        refreshHUD(); loadFarmStatus(); loadZones();
       } catch (e) { toast(e.message); }
     };
     box.appendChild(div);
@@ -284,28 +315,61 @@ function triggerDuelFX(text, dmg, heavy) {
   }
 }
 
+document.getElementById('duelOutcomeOverlay').onclick = () => {
+  document.getElementById('duelOutcomeOverlay').classList.add('hidden');
+};
+
 document.getElementById('startPvEDuelBtn').onclick = async () => {
   try {
+    await ensureDuelArt();
+    window.DuelSFX.summon();
+    document.getElementById('duelOutcomeOverlay').classList.add('hidden');
     const { duel } = await api('/duels/pve', 'POST', { zone_id: activeZoneId, subzone_id: (activeZoneId - 1) * 3 + 1 });
     const logEl = document.getElementById('duelLog');
+    const beam = document.getElementById('attackBeam');
     updateLPBars(8000, 8000, duel.opponent_name);
     logEl.textContent = `⚔️ DUEL START vs ${duel.opponent_name}!\n`;
 
+    // Place initial monsters onto the 3D field
+    const pick = () => duelSampleArt.length ? duelSampleArt[Math.floor(Math.random() * duelSampleArt.length)] : null;
+    renderSummonedOnSlot('youCenterSlot', pick(), false);
+    renderSummonedOnSlot('oppCenterSlot', pick(), true);
+
     let curP = 8000, curO = 8000;
-    for (const ev of (duel.events || [])) {
-      await new Promise(r => setTimeout(r, 170));
+    const youSlots = ['youCenterSlot', 'youSlotL', 'youSlotR'];
+    const oppSlots = ['oppCenterSlot', 'oppSlotL', 'oppSlotR'];
+
+    for (let i = 0; i < (duel.events || []).length; i++) {
+      const ev = duel.events[i];
+      await new Promise(r => setTimeout(r, 210));
       const dmg = ev.damage || 0;
-      if (ev.actor === 'player') curO = Math.max(0, curO - dmg);
+      const isPlayer = ev.actor === 'player';
+      if (isPlayer) curO = Math.max(0, curO - dmg);
       else curP = Math.max(0, curP - dmg);
       updateLPBars(curP, curO);
-      triggerDuelFX(`⚔️ ${ev.card || ev.action}`, dmg, dmg >= 800);
+
+      // Summon / update live monster art & fire energy beam
+      renderSummonedOnSlot((isPlayer ? youSlots : oppSlots)[i % 3], pick(), !isPlayer);
+      beam.className = `attack-beam ${isPlayer ? '' : 'opp-beam'}`;
+      void beam.offsetWidth;
+      window.DuelSFX.attack();
+
+      triggerDuelFX(`⚔️ ${ev.card || ev.action}`, dmg, dmg >= 700);
       logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
       logEl.scrollTop = logEl.scrollHeight;
     }
 
-    document.getElementById('battleClashBanner').textContent = duel.player_won ? '🏆 VICTORY!' : '💀 DEFEAT';
+    beam.classList.add('hidden');
+    document.getElementById('battleClashBanner').classList.add('hidden');
     document.getElementById('floatingDmg').classList.add('hidden');
     updateLPBars(duel.player_lp_left, duel.opponent_lp_left, duel.opponent_name);
+
+    const outEl = document.getElementById('duelOutcomeOverlay');
+    outEl.className = `duel-outcome ${duel.player_won ? '' : 'defeat'}`;
+    document.getElementById('outcomeTitle').textContent = duel.player_won ? 'VICTORY' : 'DEFEAT';
+    document.getElementById('outcomeSub').textContent = `+${duel.dp_awarded} DP • +${duel.xp_awarded} XP • Lv.${duel.new_duelist_level} (click to dismiss)`;
+    if (duel.player_won) window.DuelSFX.victory(); else window.DuelSFX.defeat();
+
     logEl.textContent += `\n=== ${duel.player_won ? '🏆 VICTORY' : '💀 DEFEAT'} (${duel.turns_played} turns) ===\n+${duel.dp_awarded} DP | +${duel.xp_awarded} XP (Lv.${duel.new_duelist_level})\n`;
     logEl.scrollTop = logEl.scrollHeight;
     refreshHUD(); loadDailyQuests();
@@ -351,6 +415,7 @@ document.getElementById('cardModal').onclick = (e) => { if (e.target.id === 'car
 
 // ==================== 2. BOOSTER PACKS & VAULT ====================
 async function openPack(currency) {
+  window.DuelSFX.packTear();
   const foil = document.getElementById('packFoilImg');
   const flash = document.getElementById('packFlash');
   foil.classList.remove('tearing'); void foil.offsetWidth; foil.classList.add('tearing');

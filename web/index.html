@@ -106,6 +106,7 @@
           <div class="stamina-track"><div class="stamina-fill" id="hudStaminaBar"></div></div>
         </div>
         <div class="pass-badge" id="hudPassTier">FREE</div>
+        <button class="icon-btn" id="hudSfxBtn" title="Toggle Sound FX">🔊</button>
         <button class="icon-btn" id="hudBellBtn" title="Activity Feed">🔔<span class="bell-dot hidden" id="hudBellDot"></span></button>
         <button class="icon-btn" id="hudRefreshBtn" title="Sync HUD">🔄</button>
         <button class="icon-btn danger" id="logoutBtn" title="Logout">⏻</button>
@@ -139,29 +140,91 @@
         <section id="tab-farm" class="tab-panel active">
           <!-- VISUAL 3D PERSPECTIVE DUEL FIELD -->
           <div class="chamfer-panel duel-stage" id="duelStage">
+            <!-- Rotating Millennium Magic Circle SVG -->
+            <svg class="arena-magic-circle" viewBox="0 0 400 400" aria-hidden="true">
+              <circle cx="200" cy="200" r="184" fill="none" stroke="rgba(245,185,53,0.18)" stroke-width="2" stroke-dasharray="10 6" />
+              <circle cx="200" cy="200" r="150" fill="none" stroke="rgba(56,189,248,0.16)" stroke-width="1.5" />
+              <polygon points="200,26 350,288 50,288" fill="none" stroke="rgba(245,185,53,0.14)" stroke-width="1.5" />
+              <polygon points="200,374 50,112 350,112" fill="none" stroke="rgba(56,189,248,0.14)" stroke-width="1.5" />
+              <circle cx="200" cy="200" r="64" fill="none" stroke="rgba(245,185,53,0.2)" stroke-width="2" />
+            </svg>
+
             <div class="stage-header">
               <div class="duelist-bar opp">
-                <div class="db-label"><span class="db-name" id="oppNameVal">PEGASUS</span><span class="db-lp" id="oppLPVal">8000 LP</span></div>
-                <div class="lp-gauge"><div id="oppLPBar" class="lp-fill opp"></div></div>
+                <img src="assets/npc-guardian.jpg" alt="Guardian" class="arena-portrait opp" />
+                <div class="db-col">
+                  <div class="db-label"><span class="db-name" id="oppNameVal">PEGASUS</span><span class="db-lp" id="oppLPVal">8000 LP</span></div>
+                  <div class="lp-gauge segmented"><div id="oppLPBar" class="lp-fill opp"></div></div>
+                </div>
               </div>
               <div class="vs-medallion">VS</div>
               <div class="duelist-bar you">
-                <div class="db-label"><span class="db-name" id="youArenaName">DUELIST</span><span class="db-lp" id="playerLPVal">8000 LP</span></div>
-                <div class="lp-gauge"><div id="playerLPBar" class="lp-fill you"></div></div>
+                <div class="db-col">
+                  <div class="db-label"><span class="db-name" id="youArenaName">DUELIST</span><span class="db-lp" id="playerLPVal">8000 LP</span></div>
+                  <div class="lp-gauge segmented"><div id="playerLPBar" class="lp-fill you"></div></div>
+                </div>
+                <img src="assets/duelist-emblem.jpg" alt="Duelist" class="arena-portrait you" />
               </div>
             </div>
 
-            <!-- 3D Perspective Holographic Duel Field -->
+            <!-- 3D Perspective Holographic Duel Field with Deck Stacks & Live Summoned Monsters -->
             <div class="holo-field-wrap">
               <div class="holo-field" id="holoField">
-                <div class="field-row opp-st"><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div></div>
-                <div class="field-row opp-mon"><div class="zone mon"></div><div class="zone mon"></div><div class="zone mon active-slot" id="oppCenterSlot"></div><div class="zone mon"></div><div class="zone mon"></div></div>
-                <div class="field-divider"><span>⚡ MILLENNIUM AUTO-DUEL SYSTEM ⚡</span></div>
-                <div class="field-row you-mon"><div class="zone mon"></div><div class="zone mon"></div><div class="zone mon active-slot" id="youCenterSlot"></div><div class="zone mon"></div><div class="zone mon"></div></div>
-                <div class="field-row you-st"><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div></div>
+                <div class="field-board-grid">
+                  <!-- Left Extra Deck Stack -->
+                  <div class="deck-stack-col">
+                    <div class="deck-stack"><img src="assets/card-back.jpg" alt="Deck" /><span>EXTRA</span></div>
+                    <div class="deck-stack"><img src="assets/card-back.jpg" alt="Deck" /><span>EXTRA</span></div>
+                  </div>
+
+                  <!-- Center 5x4 Battle Grid -->
+                  <div class="center-zones">
+                    <div class="field-row opp-st">
+                      <div class="zone st"><img src="assets/card-back.jpg" class="facedown-card" alt="" /></div>
+                      <div class="zone st"></div><div class="zone st"></div>
+                      <div class="zone st"><img src="assets/card-back.jpg" class="facedown-card" alt="" /></div>
+                      <div class="zone st"></div>
+                    </div>
+                    <div class="field-row opp-mon">
+                      <div class="zone mon"></div>
+                      <div class="zone mon" id="oppSlotL"></div>
+                      <div class="zone mon active-slot" id="oppCenterSlot"></div>
+                      <div class="zone mon" id="oppSlotR"></div>
+                      <div class="zone mon"></div>
+                    </div>
+                    <div class="field-divider"><span>✦ MILLENNIUM HOLO-DUEL SYSTEM ✦</span></div>
+                    <div class="field-row you-mon">
+                      <div class="zone mon"></div>
+                      <div class="zone mon" id="youSlotL"></div>
+                      <div class="zone mon active-slot" id="youCenterSlot"></div>
+                      <div class="zone mon" id="youSlotR"></div>
+                      <div class="zone mon"></div>
+                    </div>
+                    <div class="field-row you-st">
+                      <div class="zone st"></div>
+                      <div class="zone st"><img src="assets/card-back.jpg" class="facedown-card" alt="" /></div>
+                      <div class="zone st"></div>
+                      <div class="zone st"><img src="assets/card-back.jpg" class="facedown-card" alt="" /></div>
+                      <div class="zone st"></div>
+                    </div>
+                  </div>
+
+                  <!-- Right Main Deck Stack -->
+                  <div class="deck-stack-col">
+                    <div class="deck-stack main"><img src="assets/card-back.jpg" alt="Deck" /><span>DECK</span></div>
+                    <div class="deck-stack main"><img src="assets/card-back.jpg" alt="Deck" /><span>40</span></div>
+                  </div>
+                </div>
               </div>
+
+              <!-- Live Attack Beam, Clash Banner, Floating Damage & Result Overlay -->
+              <div id="attackBeam" class="attack-beam hidden"></div>
               <div id="battleClashBanner" class="clash-banner hidden">⚔️ DIRECT ATTACK!</div>
               <div id="floatingDmg" class="floating-dmg hidden">-1500</div>
+              <div id="duelOutcomeOverlay" class="duel-outcome hidden">
+                <div class="outcome-title" id="outcomeTitle">VICTORY</div>
+                <div class="outcome-sub" id="outcomeSub">+250 DP • +100 XP</div>
+              </div>
             </div>
 
             <div class="stage-controls">
@@ -414,6 +477,7 @@
     </div>
   </div>
 
+  <script src="fx.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
