@@ -127,6 +127,7 @@ func main() {
 	p.Put("/me/decks/:id",   cardH.UpdateDeck)
 
 	p.Get("/cards",                        cardH.ListCards)
+	p.Get("/editions",                     cardH.ListEditions)
 	p.Get("/cards/archetypes",             cardH.ListArchetypes)
 	p.Post("/cards/open-pack",             cardH.OpenPack)
 	p.Post("/cards/starter-deck",          cardH.ClaimStarterDeck)
@@ -206,6 +207,8 @@ func main() {
 }
 
 func runCardSync(ctx context.Context, svc *cards.Service) {
+	log.Println("[cardsync] Syncing unlocked Season 1 editions...")
+	svc.SyncUnlockedEditions(ctx)
 	log.Println("[cardsync] Running initial sync with YGOProDeck...")
 	if err := svc.SyncWithYGOProDeck(ctx); err != nil {
 		log.Printf("[cardsync] Error: %v", err)

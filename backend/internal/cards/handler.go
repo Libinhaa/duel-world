@@ -14,7 +14,7 @@ func (h *Handler) ListCards(c *fiber.Ctx) error {
 	offset, _ := strconv.Atoi(c.Query("offset", "0"))
 	if limit > 100 { limit = 100 }
 	cards, total, err := h.svc.ListCards(c.Context(),
-		c.Query("archetype"), c.Query("attribute"), c.Query("type"), limit, offset)
+		c.Query("archetype"), c.Query("attribute"), c.Query("type"), c.Query("edition"), limit, offset)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}

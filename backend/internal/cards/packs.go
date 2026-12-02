@@ -14,8 +14,9 @@ const (
 )
 
 type OpenPackRequest struct {
-	Currency  string `json:"currency"`  // "dp" (default) | "sc"
-	Archetype string `json:"archetype"` // optional focus
+	Currency    string `json:"currency"`     // "dp" (default) | "sc"
+	EditionCode string `json:"edition_code"` // e.g. "LOB", "MRD", "SRL", "PSV", "LON", "IOC"
+	Archetype   string `json:"archetype"`    // optional focus
 }
 
 type DisenchantRequest struct {
@@ -27,10 +28,28 @@ type CraftRequest struct {
 	CardID int64 `json:"card_id"`
 }
 
-// OpenBoosterPack deducts DP or SC and grants 5 real synced YGOProDeck cards.
+// OpenBoosterPack deducts DP or SC and grants 5 real synced YGOProDeck cards from the selected Edition.
 func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req OpenPackRequest) ([]Card, error) {
 	if req.Currency == "" {
 		req.Currency = "dp"
+	}
+	if req.EditionCode == "" {
+		req.EditionCode = "LOB"
+	}
+
+	var setName string
+	var costDP int64 = packCostDP
+	var costSC int = packCostSC
+	var unlocked bool
+	err := s.db.QueryRow(ctx, `
+		SELECT set_name, pack_cost_dp, pack_cost_sc, is_unlocked
+		FROM editions WHERE UPPER(code) = UPPER($1)`, req.EditionCode,
+	).Scan(&setName, &costDP, &costSC, &unlocked)
+	if err != nil {
+		return nil, fmt.Errorf("unknown edition %q", req.EditionCode)
+	}
+	if !unlocked {
+		return nil, fmt.Errorf("edition %s (%s) is locked until a future season", req.EditionCode, setName)
 	}
 
 	tx, err := s.db.Begin(ctx)
@@ -43,32 +62,32 @@ func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req Ope
 	case "dp":
 		tag, err := tx.Exec(ctx, `
 			UPDATE account_wallets SET duel_points = duel_points - $1, updated_at = NOW()
-			WHERE account_id = $2 AND duel_points >= $1`, packCostDP, accountID)
+			WHERE account_id = $2 AND duel_points >= $1`, costDP, accountID)
 		if err != nil || tag.RowsAffected() == 0 {
-			return nil, fmt.Errorf("insufficient Duel Points (need %d DP)", packCostDP)
+			return nil, fmt.Errorf("insufficient Duel Points (need %d DP for %s)", costDP, req.EditionCode)
 		}
 	case "sc":
 		tag, err := tx.Exec(ctx, `
 			UPDATE account_wallets SET soul_crystals = soul_crystals - $1, updated_at = NOW()
-			WHERE account_id = $2 AND soul_crystals >= $1`, packCostSC, accountID)
+			WHERE account_id = $2 AND soul_crystals >= $1`, costSC, accountID)
 		if err != nil || tag.RowsAffected() == 0 {
-			return nil, fmt.Errorf("insufficient Soul Crystals (need %d SC)", packCostSC)
+			return nil, fmt.Errorf("insufficient Soul Crystals (need %d SC for %s)", costSC, req.EditionCode)
 		}
 	default:
 		return nil, fmt.Errorf("currency must be 'dp' or 'sc'")
 	}
 
-	q := `SELECT id, name, card_type, description, atk, def, level, race, attribute, archetype,
-	             ban_status, image_url, image_url_small, image_url_art, is_in_pool, season_added, synced_at
-	      FROM cards`
-	var args []interface{}
+	q := `SELECT c.id, c.name, c.card_type, c.description, c.atk, c.def, c.level, c.race, c.attribute, c.archetype,
+	             c.ban_status, c.image_url, c.image_url_small, c.image_url_art, c.is_in_pool, c.season_added, c.synced_at
+	      FROM cards c
+	      JOIN card_set_membership csm ON csm.card_id = c.id
+	      WHERE csm.set_name = $1`
+	args := []interface{}{setName}
 	if req.Archetype != "" {
-		q += ` WHERE archetype ILIKE $1`
+		q += ` AND c.archetype ILIKE $2`
 		args = append(args, "%"+req.Archetype+"%")
-		q += fmt.Sprintf(` ORDER BY RANDOM() LIMIT %d`, packCardCount)
-	} else {
-		q += fmt.Sprintf(` ORDER BY RANDOM() LIMIT %d`, packCardCount)
 	}
+	q += fmt.Sprintf(` ORDER BY RANDOM() LIMIT %d`, packCardCount)
 
 	rows, err := tx.Query(ctx, q, args...)
 	if err != nil {

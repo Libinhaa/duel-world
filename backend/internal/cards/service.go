@@ -19,22 +19,28 @@ func NewService(db *pgxpool.Pool, rdb *redis.Client, cfg *config.Config) *Servic
 	return &Service{db: db, rdb: rdb, cfg: cfg}
 }
 
-func (s *Service) ListCards(ctx context.Context, archetype, attribute, cardType string, limit, offset int) ([]Card, int, error) {
-	q := `SELECT id,name,card_type,description,atk,def,level,race,attribute,archetype,
-	             ban_status,image_url,image_url_small,image_url_art,is_in_pool,season_added,synced_at
-	      FROM cards WHERE 1=1`
+func (s *Service) ListCards(ctx context.Context, archetype, attribute, cardType, editionCode string, limit, offset int) ([]Card, int, error) {
+	q := `SELECT c.id,c.name,c.card_type,c.description,c.atk,c.def,c.level,c.race,c.attribute,c.archetype,
+	             c.ban_status,c.image_url,c.image_url_small,c.image_url_art,c.is_in_pool,c.season_added,c.synced_at
+	      FROM cards c`
 	var args []interface{}
 	i := 1
+	if editionCode != "" {
+		q += fmt.Sprintf(" JOIN card_set_membership csm ON csm.card_id = c.id JOIN editions e ON e.set_name = csm.set_name AND UPPER(e.code) = UPPER($%d)", i)
+		args = append(args, editionCode)
+		i++
+	}
+	q += " WHERE 1=1"
 	if archetype != "" {
-		q += fmt.Sprintf(" AND archetype ILIKE $%d", i); args = append(args, "%"+archetype+"%"); i++
+		q += fmt.Sprintf(" AND c.archetype ILIKE $%d", i); args = append(args, "%"+archetype+"%"); i++
 	}
 	if attribute != "" {
-		q += fmt.Sprintf(" AND attribute=$%d", i); args = append(args, attribute); i++
+		q += fmt.Sprintf(" AND c.attribute=$%d", i); args = append(args, attribute); i++
 	}
 	if cardType != "" {
-		q += fmt.Sprintf(" AND card_type ILIKE $%d", i); args = append(args, "%"+cardType+"%"); i++
+		q += fmt.Sprintf(" AND c.card_type ILIKE $%d", i); args = append(args, "%"+cardType+"%"); i++
 	}
-	q += fmt.Sprintf(" ORDER BY name LIMIT $%d OFFSET $%d", i, i+1)
+	q += fmt.Sprintf(" ORDER BY c.name LIMIT $%d OFFSET $%d", i, i+1)
 	args = append(args, limit, offset)
 
 	rows, err := s.db.Query(ctx, q, args...)

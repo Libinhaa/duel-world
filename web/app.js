@@ -131,7 +131,7 @@ document.getElementById('logoutBtn').onclick = () => {
 function switchTab(tabName) {
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabName));
-  if (tabName === 'collection') loadMyCards();
+  if (tabName === 'collection') { loadEditions(); loadMyCards(); }
   if (tabName === 'decks') loadDecks();
   if (tabName === 'cards') loadCards();
   if (tabName === 'pvp') { loadRank(); loadLeaderboard(); }
@@ -437,7 +437,58 @@ function openCardModal(c) {
 document.getElementById('closeModalBtn').onclick = () => document.getElementById('cardModal').classList.add('hidden');
 document.getElementById('cardModal').onclick = (e) => { if (e.target.id === 'cardModal') e.target.classList.add('hidden'); };
 
-// ==================== 2. BOOSTER PACKS & VAULT ====================
+// ==================== 2. BOOSTER PACKS, EDITIONS & VAULT ====================
+let selectedEdition = { code: 'LOB', set_name: 'Legend of Blue Eyes White Dragon', pack_cost_dp: 200, pack_cost_sc: 50, era: 'Duel Monsters', season: 1 };
+
+async function loadEditions() {
+  try {
+    const { editions } = await api('/editions');
+    const shelf = document.getElementById('editionsShelf');
+    const upcoming = document.getElementById('upcomingEditionsShelf');
+    shelf.innerHTML = '';
+    upcoming.innerHTML = '';
+
+    (editions || []).forEach(ed => {
+      const card = document.createElement('div');
+      card.className = `edition-card ${ed.is_unlocked ? '' : 'locked'} ${ed.code === selectedEdition.code ? 'selected' : ''}`;
+      card.innerHTML = `
+        <div>
+          <span class="edition-code" style="background:${ed.accent_color}">${ed.code}</span>
+          <strong style="font-size:0.86rem;">${ed.set_name}</strong>
+        </div>
+        <div class="muted" style="font-size:0.74rem;margin-top:3px;">
+          S${ed.season} • ${ed.era} ${ed.is_unlocked ? `• ${ed.card_count} cards • ${ed.pack_cost_dp} DP` : '• 🔒 Coming Soon'}
+        </div>
+        <div class="edition-chase">${ed.headline_cards}</div>
+      `;
+      if (ed.is_unlocked) {
+        card.onclick = () => {
+          window.DuelSFX.click();
+          selectedEdition = ed;
+          updateSelectedEditionUI();
+          loadEditions();
+        };
+        shelf.appendChild(card);
+        if (ed.code === selectedEdition.code) selectedEdition = ed;
+      } else {
+        upcoming.appendChild(card);
+      }
+    });
+    updateSelectedEditionUI();
+  } catch (e) { console.warn('Editions:', e); }
+}
+
+function updateSelectedEditionUI() {
+  const ed = selectedEdition;
+  document.getElementById('selectedEditionBanner').innerHTML = `
+    <strong style="color:${ed.accent_color || 'var(--gold-bright)'};">[${ed.code}] ${ed.set_name}</strong>
+    <div class="muted">Season ${ed.season} • ${ed.era}${ed.card_count ? ` • ${ed.card_count} Official Cards` : ''}</div>
+    ${ed.headline_cards ? `<div style="font-size:0.78rem;color:var(--gold-bright);margin-top:3px;">★ Chase: ${ed.headline_cards}</div>` : ''}
+  `;
+  document.getElementById('openPackDPBtn').textContent = `🎴 OPEN ${ed.code} PACK (${ed.pack_cost_dp} DP)`;
+  document.getElementById('openPackSCBtn').textContent = `💎 ${ed.code} PREMIUM (${ed.pack_cost_sc} SC)`;
+}
+
 async function openPack(currency) {
   window.DuelSFX.packTear();
   const foil = document.getElementById('packFoilImg');
@@ -446,7 +497,7 @@ async function openPack(currency) {
   flash.classList.remove('hidden'); setTimeout(() => flash.classList.add('hidden'), 560);
   try {
     const archetype = document.getElementById('packArchetype').value.trim();
-    const { cards } = await api('/cards/open-pack', 'POST', { currency, archetype });
+    const { cards } = await api('/cards/open-pack', 'POST', { currency, edition_code: selectedEdition.code, archetype });
     const grid = document.getElementById('packResultsGrid');
     grid.innerHTML = '';
     (cards || []).forEach((c, idx) => {
@@ -456,13 +507,13 @@ async function openPack(currency) {
       el.innerHTML = `
         <img src="${c.image_url_small || ''}" alt="${c.name}" />
         <div class="name">${c.name}</div>
-        <div class="meta">${c.type}</div>
+        <div class="meta">${selectedEdition.code} • ${c.type}</div>
         <div class="stats">${c.atk != null ? `ATK ${c.atk} / DEF ${c.def ?? '?'}` : c.race || ''}</div>
       `;
       el.onclick = () => openCardModal(c);
       grid.appendChild(el);
     });
-    toast(`Pulled ${cards.length} holographic cards!`);
+    toast(`Pulled ${cards.length} cards from [${selectedEdition.code}] ${selectedEdition.set_name}!`);
     refreshHUD(); loadMyCards();
   } catch (e) { toast(e.message); }
 }
@@ -610,9 +661,10 @@ document.getElementById('saveDeckBtn').onclick = async () => {
 
 // ==================== 4. CARD CODEX ====================
 async function loadCards() {
+  const ed = encodeURIComponent(document.getElementById('cardEditionFilter')?.value || '');
   const arch = encodeURIComponent(document.getElementById('cardArchetype').value.trim());
   const attr = encodeURIComponent(document.getElementById('cardAttribute').value);
-  const { data } = await api(`/cards?limit=24&archetype=${arch}&attribute=${attr}`);
+  const { data } = await api(`/cards?limit=24&edition=${ed}&archetype=${arch}&attribute=${attr}`);
   const grid = document.getElementById('cardsGrid');
   grid.innerHTML = '';
   (data || []).forEach(c => {

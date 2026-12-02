@@ -264,17 +264,24 @@
               </div>
               <div class="pack-controls">
                 <h2 class="panel-title">🎁 MILLENNIUM BOOSTER CHAMBER</h2>
-                <p class="muted">Tear open a 5-card holographic booster pack from 14,709+ synced Yu-Gi-Oh! cards. Focus a specific archetype or pull from the full vault.</p>
+                <div id="selectedEditionBanner" class="status-box" style="margin-bottom:10px;">
+                  <strong style="color:var(--gold-bright);">[LOB] Legend of Blue Eyes White Dragon</strong>
+                  <div class="muted">Season 1 • Duel Monsters Era</div>
+                </div>
                 <div class="field" style="max-width:340px;">
                   <label>ARCHETYPE FOCUS (OPTIONAL)</label>
-                  <input id="packArchetype" type="text" placeholder="e.g. Blue-Eyes, Dark Magician, HERO" />
+                  <input id="packArchetype" type="text" placeholder="e.g. Blue-Eyes, Dark Magician, Toon" />
                 </div>
                 <div class="btn-row">
-                  <button class="btn-cyan" id="openPackDPBtn">🎴 OPEN PACK (200 DP)</button>
+                  <button class="btn-cyan" id="openPackDPBtn">🎴 OPEN LOB PACK (200 DP)</button>
                   <button class="btn-gold" id="openPackSCBtn">💎 PREMIUM PULL (50 SC)</button>
                 </div>
               </div>
             </div>
+            <h3 class="cinzel" style="font-size:0.9rem;color:var(--cyan);margin:18px 0 10px;">📦 SEASON 1 — DUEL MONSTERS EDITIONS (SELECT PACK)</h3>
+            <div id="editionsShelf" class="editions-grid"></div>
+            <h3 class="cinzel" style="font-size:0.86rem;color:var(--muted);margin:16px 0 8px;">🔒 UPCOMING CHRONOLOGICAL ERA ROADMAP</h3>
+            <div id="upcomingEditionsShelf" class="editions-grid"></div>
             <div id="packResultsGrid" class="cards-grid"></div>
           </div>
 
@@ -331,7 +338,16 @@
             <div class="row-between">
               <h2 class="panel-title" style="margin:0;">🃏 OFFICIAL CARD CODEX</h2>
               <div class="btn-row">
-                <input id="cardArchetype" type="text" placeholder="Search archetype..." style="max-width:220px;" />
+                <select id="cardEditionFilter" style="max-width:190px;">
+                  <option value="">All Editions</option>
+                  <option value="LOB">LOB — Blue Eyes</option>
+                  <option value="MRD">MRD — Metal Raiders</option>
+                  <option value="SRL">SRL — Spell Ruler</option>
+                  <option value="PSV">PSV — Pharaoh's Servant</option>
+                  <option value="LON">LON — Labyrinth</option>
+                  <option value="IOC">IOC — Invasion of Chaos</option>
+                </select>
+                <input id="cardArchetype" type="text" placeholder="Search archetype..." style="max-width:200px;" />
                 <select id="cardAttribute" style="max-width:150px;">
                   <option value="">All Attributes</option>
                   <option>DARK</option><option>LIGHT</option><option>FIRE</option>
