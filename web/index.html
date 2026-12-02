@@ -231,7 +231,8 @@
               <div id="farmStatusBox" class="farm-inline-status">No active farm session — select a Story-Arc Zone below.</div>
               <div class="btn-row">
                 <button class="btn-cyan" id="collectFarmBtn">🌾 Collect Idle Rewards</button>
-                <button class="btn-gold" id="startPvEDuelBtn">⚔️ START AUTO-DUEL</button>
+                <button class="btn-gold" id="startPvEDuelBtn">⚔️ START AUTO-DUEL (-5⚡)</button>
+                <button class="btn-ghost" id="autoDuelX3Btn">🔁 AUTO x3</button>
               </div>
             </div>
             <div id="duelLog" class="duel-log">Ready in the Duel Arena. Click START AUTO-DUEL to battle the active zone guardian!</div>
@@ -313,7 +314,13 @@
                 <button class="btn-cyan" id="saveDeckBtn">Save Active Deck</button>
               </div>
               <div id="deckCounterBox" class="status-box">Main Deck: 0 / 40–60 cards.</div>
-              <div id="deckCardsList" class="stack" style="max-height:280px;overflow-y:auto;"></div>
+              <div id="deckCardsList" class="stack" style="max-height:220px;overflow-y:auto;"></div>
+              <hr />
+              <div class="row-between" style="margin-bottom:8px;">
+                <strong class="cinzel" style="font-size:0.86rem;color:var(--cyan);">ADD FROM YOUR VAULT</strong>
+                <input id="deckVaultSearch" type="text" placeholder="Filter owned cards..." style="max-width:190px;padding:5px 9px;" />
+              </div>
+              <div id="deckVaultPicker" class="stack" style="max-height:200px;overflow-y:auto;"></div>
             </div>
           </div>
         </section>

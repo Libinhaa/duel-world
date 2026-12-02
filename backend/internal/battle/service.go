@@ -12,7 +12,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const startingLP = 8000
+const (
+	startingLP       = 8000
+	duelStaminaCost  = 5
+	synergyBonusATK  = 300
+	cardDropChance   = 0.35
+)
 
 type Service struct {
 	db *pgxpool.Pool
@@ -22,8 +27,15 @@ func NewService(db *pgxpool.Pool) *Service {
 	return &Service{db: db}
 }
 
-// RunPvEDuel resolves an automatic Yu-Gi-Oh! duel server-side against a farm zone NPC.
+// RunPvEDuel resolves an authentic, server-side Yu-Gi-Oh! auto-duel with
+// archetype synergies, foil evolution bonuses, spell buffs, trap chain counters,
+// stamina regeneration, and real card drops.
 func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDuelRequest) (*DuelResult, error) {
+	// 0. Regenerate & consume 5 stamina
+	if err := s.consumeStamina(ctx, accountID, duelStaminaCost); err != nil {
+		return nil, err
+	}
+
 	// 1. Load NPC & zone difficulty
 	var npcName, archetypeFocus string
 	var zoneTier int
@@ -37,52 +49,143 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		return nil, fmt.Errorf("invalid farm zone")
 	}
 
-	// 2. Load player's active (or requested) deck
+	// 2. Load player's active deck (with foil_level + image_url_small + archetype)
 	deckCards, strategy, err := s.loadPlayerDeck(ctx, accountID, req.DeckID)
 	if err != nil {
 		return nil, err
 	}
 
-	// 3. Build NPC deck from zone archetype or fallback
+	// Separate monsters, spells, traps
+	var pMonsters, pSpells, pTraps []duelCard
+	archCounts := make(map[string]int)
+	for _, c := range deckCards {
+		if c.Archetype != "" {
+			archCounts[c.Archetype]++
+		}
+		switch {
+		case strings.Contains(c.CardType, "Spell"):
+			pSpells = append(pSpells, c)
+		case strings.Contains(c.CardType, "Trap"):
+			pTraps = append(pTraps, c)
+		default:
+			pMonsters = append(pMonsters, c)
+		}
+	}
+	if len(pMonsters) == 0 {
+		pMonsters = deckCards
+	}
+
+	// Detect dominant Archetype Synergy (3+ cards of same archetype -> +300 ATK)
+	var activeSynergy string
+	bestCount := 0
+	for arch, cnt := range archCounts {
+		if cnt >= 3 && cnt > bestCount {
+			bestCount = cnt
+			activeSynergy = arch
+		}
+	}
+
+	// 3. Build NPC deck from zone archetype
 	npcDeck := s.loadNPCDeck(ctx, archetypeFocus, zoneTier)
 
-	// 4. Simulate server-side auto-duel
+	// 4. Simulate tactical Yu-Gi-Oh! auto-duel
 	playerLP, npcLP := startingLP, startingLP
 	var events []DuelEvent
+	if activeSynergy != "" {
+		events = append(events, DuelEvent{
+			Turn: 1, Actor: "system", Action: "synergy",
+			PlayerLP: playerLP, OpponentLP: npcLP,
+			Details: fmt.Sprintf("✦ Archetype Synergy Active: [%s] (%d cards) grants +%d ATK!", activeSynergy, bestCount, synergyBonusATK),
+		})
+	}
+
 	turn := 0
-	maxTurns := 20
+	maxTurns := 16
+	spellBuffATK := 0
 
 	for playerLP > 0 && npcLP > 0 && turn < maxTurns {
 		turn++
-		pCard := deckCards[rand.Intn(len(deckCards))]
-		nCard := npcDeck[rand.Intn(len(npcDeck))]
+		pMon := pMonsters[rand.Intn(len(pMonsters))]
+		nMon := npcDeck[rand.Intn(len(npcDeck))]
 
-		pPower := effectivePower(pCard, strategy, true)
-		nPower := effectivePower(nCard, "Balanced", false) + (zoneTier-1)*250
-
-		if strings.Contains(pCard.CardType, "Spell") || strings.Contains(pCard.CardType, "Trap") {
-			bonus := 400 + rand.Intn(400)
-			npcLP = maxInt(0, npcLP-bonus)
-			events = append(events, DuelEvent{
-				Turn: turn, Actor: "player", Action: "activate", Card: pCard.Name, Damage: bonus,
-				Details: fmt.Sprintf("Activated %s dealing %d effect damage", pCard.Name, bonus),
-			})
-			continue
+		// Optional Spell activation (25% chance if deck has spells)
+		if len(pSpells) > 0 && rand.Float64() < 0.25 {
+			sp := pSpells[rand.Intn(len(pSpells))]
+			if strings.Contains(sp.CardType, "Equip") || strings.Contains(sp.CardType, "Field") || strings.Contains(sp.CardType, "Continuous") {
+				spellBuffATK += 400
+				events = append(events, DuelEvent{
+					Turn: turn, Actor: "player", Action: "spell",
+					Card: sp.Name, CardImage: sp.ImageURL,
+					PlayerLP: playerLP, OpponentLP: npcLP,
+					Details: fmt.Sprintf("✨ Activated %s! Your monsters gain +400 ATK!", sp.Name),
+				})
+			} else {
+				burn := 500 + rand.Intn(400)
+				npcLP = maxInt(0, npcLP-burn)
+				events = append(events, DuelEvent{
+					Turn: turn, Actor: "player", Action: "spell",
+					Card: sp.Name, CardImage: sp.ImageURL, Damage: burn,
+					PlayerLP: playerLP, OpponentLP: npcLP,
+					Details: fmt.Sprintf("✨ Activated %s dealing %d effect damage!", sp.Name, burn),
+				})
+				if npcLP == 0 {
+					break
+				}
+			}
 		}
 
+		pPower := effectivePower(pMon, strategy, true) + spellBuffATK
+		if activeSynergy != "" && pMon.Archetype == activeSynergy {
+			pPower += synergyBonusATK
+		}
+		// Foil evolution bonus (+5% per foil level)
+		if pMon.FoilLevel > 0 {
+			pPower += (pPower * pMon.FoilLevel * 5) / 100
+		}
+		nPower := effectivePower(nMon, "Balanced", false) + (zoneTier-1)*220
+
 		if pPower >= nPower {
-			dmg := maxInt(200, pPower-nPower)
+			dmg := maxInt(350, pPower-nPower)
+			action := "attack"
+			if pPower >= nPower+1000 {
+				action = "direct_attack"
+			}
 			npcLP = maxInt(0, npcLP-dmg)
 			events = append(events, DuelEvent{
-				Turn: turn, Actor: "player", Action: "attack", Card: pCard.Name, Damage: dmg,
-				Details: fmt.Sprintf("%s (%d ATK) destroyed %s (%d ATK) for %d damage", pCard.Name, pPower, nCard.Name, nPower, dmg),
+				Turn: turn, Actor: "player", Action: action,
+				Card: pMon.Name, CardImage: pMon.ImageURL, CardATK: pPower,
+				OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
+				Damage: dmg, PlayerLP: playerLP, OpponentLP: npcLP,
+				Details: fmt.Sprintf("%s (%d ATK) destroyed %s (%d ATK) for %d damage!", pMon.Name, pPower, nMon.Name, nPower, dmg),
 			})
 		} else {
-			dmg := maxInt(200, nPower-pPower)
+			// Reactive Trap Chain Link 2! (30% chance if deck has traps; 45% on Control strategy)
+			trapChance := 0.30
+			if strategy == "Control" {
+				trapChance = 0.45
+			}
+			if len(pTraps) > 0 && rand.Float64() < trapChance {
+				tr := pTraps[rand.Intn(len(pTraps))]
+				reflectDmg := maxInt(400, nPower/2)
+				npcLP = maxInt(0, npcLP-reflectDmg)
+				events = append(events, DuelEvent{
+					Turn: turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+					Card: tr.Name, CardImage: tr.ImageURL,
+					OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
+					Damage: reflectDmg, PlayerLP: playerLP, OpponentLP: npcLP,
+					Details: fmt.Sprintf("⚡ CHAIN LINK 2! %s negated %s and reflected %d damage!", tr.Name, nMon.Name, reflectDmg),
+				})
+				continue
+			}
+
+			dmg := maxInt(300, nPower-pPower)
 			playerLP = maxInt(0, playerLP-dmg)
 			events = append(events, DuelEvent{
-				Turn: turn, Actor: "opponent", Action: "attack", Card: nCard.Name, Damage: dmg,
-				Details: fmt.Sprintf("%s (%d ATK) overpowered %s (%d ATK) for %d damage", nCard.Name, nPower, pCard.Name, pPower, dmg),
+				Turn: turn, Actor: "opponent", Action: "attack",
+				Card: pMon.Name, CardImage: pMon.ImageURL, CardATK: pPower,
+				OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
+				Damage: dmg, PlayerLP: playerLP, OpponentLP: npcLP,
+				Details: fmt.Sprintf("%s (%d ATK) overpowered %s (%d ATK) for %d damage!", nMon.Name, nPower, pMon.Name, pPower, dmg),
 			})
 		}
 	}
@@ -90,14 +193,14 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 	playerWon := npcLP == 0 || (playerLP >= npcLP && npcLP > 0)
 	var xpAwarded, dpAwarded int64
 	if playerWon {
-		xpAwarded = int64(100 * zoneTier)
-		dpAwarded = int64(250 * zoneTier)
+		xpAwarded = int64(120 * zoneTier)
+		dpAwarded = int64(280 * zoneTier)
 	} else {
-		xpAwarded = int64(25 * zoneTier)
-		dpAwarded = int64(50 * zoneTier)
+		xpAwarded = int64(30 * zoneTier)
+		dpAwarded = int64(60 * zoneTier)
 	}
 
-	// 5. Persist rewards, progression level-up, and duel log
+	// 5. Persist rewards, progression, optional Victory Card Drop, and duel log
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -138,6 +241,27 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		return nil, err
 	}
 
+	// Victory Card Drop (35% chance)
+	var dropped *DroppedCard
+	if playerWon && rand.Float64() < cardDropChance {
+		var dc DroppedCard
+		q := `SELECT id, name, card_type, COALESCE(image_url_small,'') FROM cards ORDER BY RANDOM() LIMIT 1`
+		var qErr error
+		if archetypeFocus != "" {
+			qErr = tx.QueryRow(ctx, `SELECT id, name, card_type, COALESCE(image_url_small,'') FROM cards WHERE archetype ILIKE $1 ORDER BY RANDOM() LIMIT 1`, "%"+archetypeFocus+"%").Scan(&dc.ID, &dc.Name, &dc.CardType, &dc.Image)
+		}
+		if archetypeFocus == "" || qErr != nil {
+			qErr = tx.QueryRow(ctx, q).Scan(&dc.ID, &dc.Name, &dc.CardType, &dc.Image)
+		}
+		if qErr == nil && dc.ID > 0 {
+			tag, uErr := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, dc.ID)
+			if uErr == nil && tag.RowsAffected() == 0 {
+				_, _ = tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, 1, TRUE)`, accountID, dc.ID)
+			}
+			dropped = &dc
+		}
+	}
+
 	duelID := uuid.New().String()
 	eventsJSON, _ := json.Marshal(events)
 	if _, err := tx.Exec(ctx, `
@@ -156,15 +280,43 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		DuelID:         duelID,
 		PlayerWon:      playerWon,
 		OpponentName:   npcName,
+		ArchetypeBonus: activeSynergy,
 		TurnsPlayed:    turn,
 		PlayerLPLeft:   playerLP,
 		OpponentLPLeft: npcLP,
 		XPAwarded:      xpAwarded,
 		DPAwarded:      dpAwarded,
 		NewLevel:       curLevel,
+		CardDropped:    dropped,
 		Events:         events,
 		CreatedAt:      time.Now(),
 	}, nil
+}
+
+func (s *Service) consumeStamina(ctx context.Context, accountID string, cost int) error {
+	var cur, maxS, regen int
+	var lastUpd time.Time
+	err := s.db.QueryRow(ctx, `
+		SELECT current, max_stamina, regen_rate, last_updated
+		FROM player_stamina WHERE account_id = $1`, accountID,
+	).Scan(&cur, &maxS, &regen, &lastUpd)
+	if err != nil {
+		return nil // gracefully skip if row missing
+	}
+	mins := int(time.Since(lastUpd).Minutes())
+	if mins > 0 {
+		cur += mins * regen
+		if cur > maxS {
+			cur = maxS
+		}
+	}
+	if cur < cost {
+		return fmt.Errorf("not enough stamina (%d/%d ⚡ — wait to regen or refill in Shop)", cur, maxS)
+	}
+	_, err = s.db.Exec(ctx, `
+		UPDATE player_stamina SET current = $1, last_updated = NOW() WHERE account_id = $2`,
+		cur-cost, accountID)
+	return err
 }
 
 func (s *Service) ListDuelLogs(ctx context.Context, accountID string) ([]DuelResult, error) {
@@ -196,20 +348,22 @@ func (s *Service) loadPlayerDeck(ctx context.Context, accountID, deckID string) 
 		err = s.db.QueryRow(ctx, `SELECT id, strategy FROM player_decks WHERE account_id = $1 ORDER BY is_active DESC, slot ASC LIMIT 1`, accountID).Scan(&resolvedID, &strategy)
 	}
 	if err != nil {
-		// Fallback starter virtual deck if player hasn't built a saved deck yet
 		return []duelCard{
-			{Name: "Dark Magician", CardType: "Normal Monster", ATK: 2500, DEF: 2100, Level: 7},
+			{Name: "Dark Magician", CardType: "Normal Monster", ATK: 2500, DEF: 2100, Level: 7, Archetype: "Dark Magician"},
 			{Name: "Celtic Guardian", CardType: "Normal Monster", ATK: 1400, DEF: 1200, Level: 4},
 			{Name: "Mystical Elf", CardType: "Normal Monster", ATK: 800, DEF: 2000, Level: 4},
-			{Name: "Dark Hole", CardType: "Spell Card", ATK: 0, DEF: 0, Level: 0},
+			{Name: "Mirror Force", CardType: "Trap Card", ATK: 0, DEF: 0},
+			{Name: "Dark Hole", CardType: "Spell Card", ATK: 0, DEF: 0},
 		}, "Balanced", nil
 	}
 
 	rows, err := s.db.Query(ctx, `
-		SELECT c.id, c.name, c.card_type, COALESCE(c.atk, 0), COALESCE(c.def, 0), COALESCE(c.level, 0)
+		SELECT c.id, c.name, c.card_type, COALESCE(c.atk, 0), COALESCE(c.def, 0), COALESCE(c.level, 0),
+		       COALESCE(c.archetype, ''), COALESCE(c.image_url_small, ''), COALESCE(pc.foil_level, 0)
 		FROM deck_cards dc
 		JOIN cards c ON c.id = dc.card_id
-		WHERE dc.deck_id = $1 AND dc.zone = 'main'`, resolvedID)
+		LEFT JOIN player_cards pc ON pc.card_id = c.id AND pc.account_id = $2
+		WHERE dc.deck_id = $1 AND dc.zone = 'main'`, resolvedID, accountID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -218,7 +372,7 @@ func (s *Service) loadPlayerDeck(ctx context.Context, accountID, deckID string) 
 	var cards []duelCard
 	for rows.Next() {
 		var c duelCard
-		if err := rows.Scan(&c.ID, &c.Name, &c.CardType, &c.ATK, &c.DEF, &c.Level); err == nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.CardType, &c.ATK, &c.DEF, &c.Level, &c.Archetype, &c.ImageURL, &c.FoilLevel); err == nil {
 			cards = append(cards, c)
 		}
 	}
@@ -231,14 +385,14 @@ func (s *Service) loadPlayerDeck(ctx context.Context, accountID, deckID string) 
 func (s *Service) loadNPCDeck(ctx context.Context, archetype string, tier int) []duelCard {
 	if archetype != "" {
 		rows, err := s.db.Query(ctx, `
-			SELECT id, name, card_type, COALESCE(atk, 0), COALESCE(def, 0), COALESCE(level, 0)
+			SELECT id, name, card_type, COALESCE(atk, 0), COALESCE(def, 0), COALESCE(level, 0), COALESCE(archetype,''), COALESCE(image_url_small,'')
 			FROM cards WHERE archetype ILIKE $1 AND atk IS NOT NULL LIMIT 15`, "%"+archetype+"%")
 		if err == nil {
 			defer rows.Close()
 			var cards []duelCard
 			for rows.Next() {
 				var c duelCard
-				if rows.Scan(&c.ID, &c.Name, &c.CardType, &c.ATK, &c.DEF, &c.Level) == nil {
+				if rows.Scan(&c.ID, &c.Name, &c.CardType, &c.ATK, &c.DEF, &c.Level, &c.Archetype, &c.ImageURL) == nil {
 					cards = append(cards, c)
 				}
 			}

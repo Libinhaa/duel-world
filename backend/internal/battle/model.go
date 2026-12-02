@@ -9,33 +9,53 @@ type StartDuelRequest struct {
 }
 
 type DuelEvent struct {
-	Turn    int    `json:"turn"`
-	Actor   string `json:"actor"` // "player" | "opponent"
-	Action  string `json:"action"`
-	Card    string `json:"card,omitempty"`
-	Damage  int    `json:"damage,omitempty"`
-	Details string `json:"details"`
+	Turn           int    `json:"turn"`
+	Actor          string `json:"actor"` // "player" | "opponent" | "system"
+	Action         string `json:"action"` // "synergy" | "summon" | "attack" | "spell" | "trap_chain" | "direct_attack"
+	Card           string `json:"card,omitempty"`
+	CardImage      string `json:"card_image,omitempty"`
+	CardATK        int    `json:"card_atk,omitempty"`
+	OppCard        string `json:"opp_card,omitempty"`
+	OppCardImage   string `json:"opp_card_image,omitempty"`
+	OppCardATK     int    `json:"opp_card_atk,omitempty"`
+	ChainLink      int    `json:"chain_link,omitempty"`
+	Damage         int    `json:"damage,omitempty"`
+	PlayerLP       int    `json:"player_lp"`
+	OpponentLP     int    `json:"opponent_lp"`
+	Details        string `json:"details"`
+}
+
+type DroppedCard struct {
+	ID       int64  `json:"id"`
+	Name     string `json:"name"`
+	CardType string `json:"type"`
+	Image    string `json:"image_url_small"`
 }
 
 type DuelResult struct {
-	DuelID         string      `json:"duel_id"`
-	PlayerWon      bool        `json:"player_won"`
-	OpponentName   string      `json:"opponent_name"`
-	TurnsPlayed    int         `json:"turns_played"`
-	PlayerLPLeft   int         `json:"player_lp_left"`
-	OpponentLPLeft int         `json:"opponent_lp_left"`
-	XPAwarded      int64       `json:"xp_awarded"`
-	DPAwarded      int64       `json:"dp_awarded"`
-	NewLevel       int         `json:"new_duelist_level"`
-	Events         []DuelEvent `json:"events"`
-	CreatedAt      time.Time   `json:"created_at"`
+	DuelID         string       `json:"duel_id"`
+	PlayerWon      bool         `json:"player_won"`
+	OpponentName   string       `json:"opponent_name"`
+	ArchetypeBonus string       `json:"archetype_bonus,omitempty"`
+	TurnsPlayed    int          `json:"turns_played"`
+	PlayerLPLeft   int          `json:"player_lp_left"`
+	OpponentLPLeft int          `json:"opponent_lp_left"`
+	XPAwarded      int64        `json:"xp_awarded"`
+	DPAwarded      int64        `json:"dp_awarded"`
+	NewLevel       int          `json:"new_duelist_level"`
+	CardDropped    *DroppedCard `json:"card_dropped,omitempty"`
+	Events         []DuelEvent  `json:"events"`
+	CreatedAt      time.Time    `json:"created_at"`
 }
 
 type duelCard struct {
-	ID       int64
-	Name     string
-	CardType string
-	ATK      int
-	DEF      int
-	Level    int
+	ID        int64
+	Name      string
+	CardType  string
+	ATK       int
+	DEF       int
+	Level     int
+	Archetype string
+	ImageURL  string
+	FoilLevel int
 }

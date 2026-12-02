@@ -319,42 +319,53 @@ document.getElementById('duelOutcomeOverlay').onclick = () => {
   document.getElementById('duelOutcomeOverlay').classList.add('hidden');
 };
 
-document.getElementById('startPvEDuelBtn').onclick = async () => {
+let duelRunning = false;
+async function executePvEDuel(fastMode = false) {
+  if (duelRunning) return;
+  duelRunning = true;
   try {
-    await ensureDuelArt();
     window.DuelSFX.summon();
     document.getElementById('duelOutcomeOverlay').classList.add('hidden');
     const { duel } = await api('/duels/pve', 'POST', { zone_id: activeZoneId, subzone_id: (activeZoneId - 1) * 3 + 1 });
     const logEl = document.getElementById('duelLog');
     const beam = document.getElementById('attackBeam');
     updateLPBars(8000, 8000, duel.opponent_name);
-    logEl.textContent = `⚔️ DUEL START vs ${duel.opponent_name}!\n`;
+    logEl.textContent = `⚔️ DUEL START vs ${duel.opponent_name}!${duel.archetype_bonus ? ` [SYNERGY: ${duel.archetype_bonus}]` : ''}\n`;
 
-    // Place initial monsters onto the 3D field
-    const pick = () => duelSampleArt.length ? duelSampleArt[Math.floor(Math.random() * duelSampleArt.length)] : null;
-    renderSummonedOnSlot('youCenterSlot', pick(), false);
-    renderSummonedOnSlot('oppCenterSlot', pick(), true);
-
-    let curP = 8000, curO = 8000;
     const youSlots = ['youCenterSlot', 'youSlotL', 'youSlotR'];
     const oppSlots = ['oppCenterSlot', 'oppSlotL', 'oppSlotR'];
+    const stepDelay = fastMode ? 85 : 220;
 
     for (let i = 0; i < (duel.events || []).length; i++) {
       const ev = duel.events[i];
-      await new Promise(r => setTimeout(r, 210));
+      await new Promise(r => setTimeout(r, stepDelay));
       const dmg = ev.damage || 0;
       const isPlayer = ev.actor === 'player';
-      if (isPlayer) curO = Math.max(0, curO - dmg);
-      else curP = Math.max(0, curP - dmg);
-      updateLPBars(curP, curO);
+      updateLPBars(ev.player_lp, ev.opponent_lp);
 
-      // Summon / update live monster art & fire energy beam
-      renderSummonedOnSlot((isPlayer ? youSlots : oppSlots)[i % 3], pick(), !isPlayer);
-      beam.className = `attack-beam ${isPlayer ? '' : 'opp-beam'}`;
-      void beam.offsetWidth;
-      window.DuelSFX.attack();
+      // Render the REAL cards from the server's battle events!
+      if (ev.card) {
+        renderSummonedOnSlot(youSlots[i % 3], { name: ev.card, image_url_small: ev.card_image, atk: ev.card_atk || null }, false);
+      }
+      if (ev.opp_card) {
+        renderSummonedOnSlot(oppSlots[i % 3], { name: ev.opp_card, image_url_small: ev.opp_card_image, atk: ev.opp_card_atk || null }, true);
+      }
 
-      triggerDuelFX(`⚔️ ${ev.card || ev.action}`, dmg, dmg >= 700);
+      if (ev.action === 'trap_chain') {
+        beam.className = 'attack-beam';
+        void beam.offsetWidth;
+        window.DuelSFX.summon();
+        triggerDuelFX(`⚡ CHAIN LINK 2: ${ev.card}!`, dmg, true);
+      } else if (ev.action === 'synergy') {
+        triggerDuelFX(`✦ SYNERGY: ${duel.archetype_bonus}`, 0, false);
+      } else {
+        beam.className = `attack-beam ${isPlayer ? '' : 'opp-beam'}`;
+        void beam.offsetWidth;
+        window.DuelSFX.attack();
+        const prefix = ev.action === 'direct_attack' ? '💥 DIRECT ATTACK: ' : (ev.action === 'spell' ? '✨ SPELL: ' : '⚔️ ');
+        triggerDuelFX(`${prefix}${ev.card || ev.opp_card || ev.action}`, dmg, dmg >= 700 || ev.action === 'direct_attack');
+      }
+
       logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
       logEl.scrollTop = logEl.scrollHeight;
     }
@@ -367,13 +378,26 @@ document.getElementById('startPvEDuelBtn').onclick = async () => {
     const outEl = document.getElementById('duelOutcomeOverlay');
     outEl.className = `duel-outcome ${duel.player_won ? '' : 'defeat'}`;
     document.getElementById('outcomeTitle').textContent = duel.player_won ? 'VICTORY' : 'DEFEAT';
-    document.getElementById('outcomeSub').textContent = `+${duel.dp_awarded} DP • +${duel.xp_awarded} XP • Lv.${duel.new_duelist_level} (click to dismiss)`;
+    const dropTxt = duel.card_dropped ? ` • 🎁 CARD DROP: ${duel.card_dropped.name}!` : '';
+    document.getElementById('outcomeSub').textContent = `+${duel.dp_awarded} DP • +${duel.xp_awarded} XP • Lv.${duel.new_duelist_level}${dropTxt}`;
     if (duel.player_won) window.DuelSFX.victory(); else window.DuelSFX.defeat();
+    if (duel.card_dropped) toast(`🎁 Duel Victory Drop: ${duel.card_dropped.name}!`);
 
-    logEl.textContent += `\n=== ${duel.player_won ? '🏆 VICTORY' : '💀 DEFEAT'} (${duel.turns_played} turns) ===\n+${duel.dp_awarded} DP | +${duel.xp_awarded} XP (Lv.${duel.new_duelist_level})\n`;
+    logEl.textContent += `\n=== ${duel.player_won ? '🏆 VICTORY' : '💀 DEFEAT'} (${duel.turns_played} turns) ===\n+${duel.dp_awarded} DP | +${duel.xp_awarded} XP (Lv.${duel.new_duelist_level})${dropTxt}\n`;
     logEl.scrollTop = logEl.scrollHeight;
     refreshHUD(); loadDailyQuests();
   } catch (e) { toast(e.message); }
+  finally { duelRunning = false; }
+}
+
+document.getElementById('startPvEDuelBtn').onclick = () => executePvEDuel(false);
+document.getElementById('autoDuelX3Btn').onclick = async () => {
+  toast('🔁 Running 3x Auto-Duel Blitz...');
+  for (let n = 0; n < 3; n++) {
+    await executePvEDuel(true);
+    await new Promise(r => setTimeout(r, 450));
+  }
+  toast('✅ 3x Auto-Duel Blitz complete!');
 };
 
 async function loadDailyQuests() {
@@ -488,8 +512,13 @@ document.getElementById('refreshCollectionBtn').onclick = loadMyCards;
 
 // ==================== 3. DECK BUILDER ====================
 let editingDeckCards = [];
+let ownedVaultCache = [];
+
 async function loadDecks() {
-  const { decks } = await api('/me/decks');
+  const [{ decks }, { data: myCards }] = await Promise.all([api('/me/decks'), api('/me/cards')]);
+  ownedVaultCache = myCards || [];
+  renderVaultPicker();
+
   const box = document.getElementById('savedDecksList');
   box.innerHTML = '';
   if (!decks || !decks.length) { box.innerHTML = '<div class="muted">No saved decks — claim your free 40-card Starter Deck!</div>'; return; }
@@ -511,13 +540,57 @@ async function loadDecks() {
     box.appendChild(div);
   });
 }
+
 function renderDeckEditor() {
   const mainCount = editingDeckCards.filter(c => c.zone === 'main').reduce((a, b) => a + b.quantity, 0);
-  document.getElementById('deckCounterBox').innerHTML = `Main Deck: <strong>${mainCount}</strong> / 40–60 (${mainCount >= 40 && mainCount <= 60 ? '✅ Valid' : '⚠️ Need 40–60'})`;
-  document.getElementById('deckCardsList').innerHTML = editingDeckCards.map(c =>
-    `<div class="list-item"><span>${c.name} <small class="muted">(${c.zone})</small></span><strong>x${c.quantity}</strong></div>`
-  ).join('') || '<div class="muted">No cards in editor.</div>';
+  const extraCount = editingDeckCards.filter(c => c.zone === 'extra').reduce((a, b) => a + b.quantity, 0);
+  document.getElementById('deckCounterBox').innerHTML =
+    `Main: <strong>${mainCount}</strong>/40–60 • Extra: <strong>${extraCount}</strong>/15 (${mainCount >= 40 && mainCount <= 60 ? '✅ Ready' : '⚠️ Need 40–60 Main'})`;
+  const listEl = document.getElementById('deckCardsList');
+  listEl.innerHTML = '';
+  if (!editingDeckCards.length) { listEl.innerHTML = '<div class="muted">Add cards from your Vault below or click Edit on a saved deck.</div>'; return; }
+  editingDeckCards.forEach((c, idx) => {
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.style.padding = '7px 10px';
+    div.innerHTML = `<span>${c.name} <small class="muted">(${c.zone})</small></span><div class="btn-row"><strong>x${c.quantity}</strong><button class="btn-ghost sm rem-c">−</button></div>`;
+    div.querySelector('.rem-c').onclick = () => {
+      if (c.quantity > 1) c.quantity--;
+      else editingDeckCards.splice(idx, 1);
+      renderDeckEditor();
+    };
+    listEl.appendChild(div);
+  });
 }
+
+function renderVaultPicker() {
+  const q = (document.getElementById('deckVaultSearch')?.value || '').toLowerCase();
+  const picker = document.getElementById('deckVaultPicker');
+  if (!picker) return;
+  picker.innerHTML = '';
+  const filtered = ownedVaultCache.filter(pc => (pc.card?.name || '').toLowerCase().includes(q)).slice(0, 30);
+  if (!filtered.length) { picker.innerHTML = '<div class="muted">No matching owned cards. Open Booster Packs first!</div>'; return; }
+  filtered.forEach(pc => {
+    const c = pc.card || {};
+    const isExtra = /Fusion|Synchro|XYZ|Link/i.test(c.type || '');
+    const zone = isExtra ? 'extra' : 'main';
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.style.padding = '6px 10px';
+    div.innerHTML = `<span>${c.name} <small class="muted">(own x${pc.quantity})</small></span><button class="btn-cyan sm">+ Add</button>`;
+    div.querySelector('button').onclick = () => {
+      const existing = editingDeckCards.find(x => x.card_id === pc.card_id && x.zone === zone);
+      const curTotal = editingDeckCards.filter(x => x.card_id === pc.card_id).reduce((a, b) => a + b.quantity, 0);
+      if (curTotal >= Math.min(3, pc.quantity)) { toast(`Cannot add more copies of ${c.name}`); return; }
+      if (existing) existing.quantity++;
+      else editingDeckCards.push({ card_id: pc.card_id, zone, quantity: 1, name: c.name });
+      window.DuelSFX.click();
+      renderDeckEditor();
+    };
+    picker.appendChild(div);
+  });
+}
+document.getElementById('deckVaultSearch').oninput = renderVaultPicker;
 document.getElementById('claimStarterDeckBtn').onclick = async () => {
   try { const { deck } = await api('/cards/starter-deck', 'POST', {}); toast(`Claimed "${deck.name}" (40 cards)!`); refreshHUD(); loadDecks(); }
   catch (e) { toast(e.message); }
