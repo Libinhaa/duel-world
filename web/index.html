@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>⚔️ Duel World — Yu-Gi-Oh! Idle TCG</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">⚔️ <span>DUEL WORLD</span> <small>Idle Auto-Duel TCG</small></div>
+    <div id="hud" class="hud hidden">
+      <div class="hud-pill" id="hudUser">—</div>
+      <div class="hud-pill accent" id="hudRank">Rookie</div>
+      <div class="hud-pill" id="hudDP">0 DP</div>
+      <div class="hud-pill gold" id="hudSC">0 SC</div>
+      <div class="hud-pill green" id="hudUSD">$0.00</div>
+      <button class="btn sm ghost" id="logoutBtn">Logout</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Auth Gate -->
+    <section id="authSection" class="card auth-card">
+      <h1>Enter the Duel World</h1>
+      <p class="muted">Playable local client connected to <code>http://localhost:8081/api/v1</code> (14,709+ YGOProDeck cards synced)</p>
+      <div class="tabs-mini">
+        <button class="tab-btn active" data-auth="register">Register</button>
+        <button class="tab-btn" data-auth="login">Login</button>
+      </div>
+      <form id="authForm">
+        <div id="usernameRow" class="field">
+          <label>Duelist Username</label>
+          <input id="authUsername" type="text" placeholder="YamiYugi" />
+        </div>
+        <div class="field">
+          <label>Email</label>
+          <input id="authEmail" type="email" placeholder="yugi@duelworld.gg" required />
+        </div>
+        <div class="field">
+          <label>Password</label>
+          <input id="authPassword" type="password" value="Password123!" required />
+        </div>
+        <div id="altRow" class="field checkbox">
+          <label><input id="authIsAlt" type="checkbox" /> Register as Alt Account (max 2 per device)</label>
+        </div>
+        <button class="btn primary full" type="submit" id="authSubmitBtn">Create Account</button>
+        <div id="authError" class="error"></div>
+      </form>
+    </section>
+
+    <!-- Main App -->
+    <section id="appSection" class="hidden">
+      <nav class="nav-tabs">
+        <button class="nav-btn active" data-tab="farm">🌾 Farm & PvE Duel</button>
+        <button class="nav-btn" data-tab="collection">🎒 Collection & Packs</button>
+        <button class="nav-btn" data-tab="decks">🏗️ Deck Builder</button>
+        <button class="nav-btn" data-tab="cards">🃏 Card Database</button>
+        <button class="nav-btn" data-tab="pvp">🏆 PvP & KoG</button>
+        <button class="nav-btn" data-tab="guilds">🏰 Guilds</button>
+        <button class="nav-btn" data-tab="market">💹 Market, Trade & RMT</button>
+        <button class="nav-btn" data-tab="store">💎 Store & Pass</button>
+      </nav>
+
+      <div id="toast" class="toast hidden"></div>
+
+      <!-- TAB 1: FARM & PVE DUEL -->
+      <div id="tab-farm" class="tab-panel active">
+        <div class="grid-2">
+          <div class="card">
+            <h2>🌾 Story-Arc Farm Zones</h2>
+            <p class="muted">Select a zone to idle-farm DP, Dust, Fragments & Card Drops.</p>
+            <div id="zonesList" class="stack"></div>
+          </div>
+          <div class="card">
+            <h2>⚡ Active Session & Auto-Duel</h2>
+            <div id="farmStatusBox" class="status-box">No active farm session.</div>
+            <div class="btn-row">
+              <button class="btn primary" id="collectFarmBtn">Collect Idle Rewards</button>
+              <button class="btn gold" id="startPvEDuelBtn">⚔️ Run PvE Auto-Duel</button>
+            </div>
+            <h3>Battle Replay Log</h3>
+            <div id="duelLog" class="duel-log">Click "Run PvE Auto-Duel" to battle the zone NPC.</div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:18px;">
+          <div class="row-between">
+            <h2>📋 Daily Quests (Free DP & Soul Crystals)</h2>
+            <button class="btn sm ghost" id="refreshQuestsBtn">Refresh</button>
+          </div>
+          <div id="dailyQuestsList" class="stack"></div>
+        </div>
+      </div>
+
+      <!-- TAB 1B: MY COLLECTION & BOOSTER PACKS -->
+      <div id="tab-collection" class="tab-panel">
+        <div class="card" style="margin-bottom:18px;">
+          <div class="row-between">
+            <div>
+              <h2>🎁 Open Yu-Gi-Oh! Booster Pack (5 Cards)</h2>
+              <p class="muted" style="margin:4px 0 0;">Pull 5 real YGOProDeck cards into your collection. Optional archetype focus!</p>
+            </div>
+            <div class="btn-row">
+              <input id="packArchetype" type="text" placeholder="Optional archetype (e.g. Blue-Eyes)" style="max-width:240px;" />
+              <button class="btn primary" id="openPackDPBtn">Open Pack (200 DP)</button>
+              <button class="btn gold" id="openPackSCBtn">Open Pack (50 SC)</button>
+            </div>
+          </div>
+          <div id="packResultsGrid" class="cards-grid"></div>
+        </div>
+        <div class="card">
+          <div class="row-between">
+            <h2>🎒 My Card Collection</h2>
+            <button class="btn sm ghost" id="refreshCollectionBtn">Refresh</button>
+          </div>
+          <div id="myCardsGrid" class="cards-grid"></div>
+        </div>
+      </div>
+
+      <!-- TAB 1C: DECK BUILDER -->
+      <div id="tab-decks" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <div class="row-between">
+              <h2>🏗️ My Saved Decks</h2>
+              <button class="btn gold sm" id="claimStarterDeckBtn">🎁 Claim Free 40-Card Starter Deck</button>
+            </div>
+            <div id="savedDecksList" class="stack"></div>
+          </div>
+          <div class="card">
+            <h2>⚙️ Deck Strategy & Editor</h2>
+            <div class="field">
+              <label>Deck Name</label>
+              <input id="deckNameInput" type="text" value="My Custom Deck" />
+            </div>
+            <div class="btn-row" style="margin-bottom:12px;">
+              <select id="deckSlotSelect" style="max-width:130px;">
+                <option value="1">Slot 1</option><option value="2">Slot 2</option>
+                <option value="3">Slot 3</option><option value="4">Slot 4</option><option value="5">Slot 5</option>
+              </select>
+              <select id="deckStrategySelect" style="max-width:180px;">
+                <option value="Balanced">Balanced</option>
+                <option value="Aggressive">Aggressive (+10% ATK)</option>
+                <option value="Control">Control (ATK/DEF avg)</option>
+                <option value="Exodia">Exodia</option>
+              </select>
+              <button class="btn primary" id="saveDeckBtn">Save Active Deck</button>
+            </div>
+            <div id="deckCounterBox" class="status-box">Main Deck: 0 / 40–60 cards. Click a saved deck or claim your free Starter Deck to edit!</div>
+            <div id="deckCardsList" class="stack" style="max-height:260px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: CARD DATABASE -->
+      <div id="tab-cards" class="tab-panel">
+        <div class="card">
+          <div class="row-between">
+            <h2>🃏 YGOProDeck Card Database</h2>
+            <div class="btn-row">
+              <input id="cardArchetype" type="text" placeholder="Archetype (e.g. Blue-Eyes, Dark Magician)" />
+              <select id="cardAttribute">
+                <option value="">All Attributes</option>
+                <option>DARK</option><option>LIGHT</option><option>FIRE</option>
+                <option>WATER</option><option>EARTH</option><option>WIND</option><option>DIVINE</option>
+              </select>
+              <button class="btn primary" id="searchCardsBtn">Search</button>
+            </div>
+          </div>
+          <div id="cardsGrid" class="cards-grid"></div>
+        </div>
+      </div>
+
+      <!-- TAB 3: PVP & KOG -->
+      <div id="tab-pvp" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <h2>🏆 Ranked PvP Arena</h2>
+            <div id="pvpRankBox" class="status-box">Loading rank...</div>
+            <button class="btn primary full" id="playPvPBtn">⚔️ Find Rank-Matched Auto-Duel</button>
+            <div id="pvpLastMatch" class="duel-log" style="margin-top:12px;">No PvP match played yet.</div>
+          </div>
+          <div class="card">
+            <div class="row-between">
+              <h2>👑 King of Games Leaderboard</h2>
+              <button class="btn sm ghost" id="refreshLeaderboardBtn">Refresh</button>
+            </div>
+            <div id="leaderboardList" class="stack"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 4: GUILDS -->
+      <div id="tab-guilds" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <h2>🏰 My Guild</h2>
+            <div id="myGuildBox" class="status-box">Not in a guild yet.</div>
+            <div class="btn-row" id="guildActions" style="margin-top:10px;">
+              <button class="btn gold" id="warBattleBtn">⚔️ Fight Guild War</button>
+              <button class="btn primary" id="donateVaultBtn">Donate 50 DP</button>
+            </div>
+            <hr />
+            <h3>Create New Guild</h3>
+            <div class="btn-row">
+              <input id="guildName" type="text" placeholder="Guild Name" />
+              <input id="guildTag" type="text" placeholder="TAG" style="max-width:90px" />
+              <button class="btn primary" id="createGuildBtn">Create</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="row-between">
+              <h2>🌐 Top Guilds</h2>
+              <button class="btn sm ghost" id="refreshGuildsBtn">Refresh</button>
+            </div>
+            <div id="guildsList" class="stack"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 5: MARKET & RMT -->
+      <div id="tab-market" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <div class="row-between">
+              <h2>💹 Player DP Market</h2>
+              <button class="btn sm ghost" id="refreshMarketBtn">Refresh</button>
+            </div>
+            <div id="dpMarketList" class="stack"></div>
+          </div>
+          <div class="card">
+            <div class="row-between">
+              <h2>💰 Official RMT Marketplace (USD)</h2>
+              <button class="btn sm ghost" id="refreshRMTBtn">Refresh</button>
+            </div>
+            <div id="rmtWalletBox" class="status-box">Loading RMT wallet...</div>
+            <div class="btn-row" style="margin:10px 0;">
+              <button class="btn primary" id="verifyKYCBtn">Verify KYC (Dev)</button>
+              <button class="btn gold" id="requestPayoutBtn">Withdraw $10.00</button>
+            </div>
+            <div id="rmtMarketList" class="stack"></div>
+          </div>
+        </div>
+        <div class="card" style="margin-top:18px;">
+          <div class="row-between">
+            <h2>🤝 Direct Player Trade (Escrow)</h2>
+            <button class="btn sm ghost" id="refreshTradesBtn">Refresh</button>
+          </div>
+          <div class="btn-row" style="margin-bottom:12px;">
+            <input id="tradeReceiverId" type="text" placeholder="Receiver Account UUID" style="max-width:260px;" />
+            <input id="tradeOfferCardId" type="number" placeholder="Offered Card ID" style="max-width:160px;" />
+            <input id="tradeRequestCardId" type="number" placeholder="Requested Card ID" style="max-width:160px;" />
+            <button class="btn primary" id="sendTradeBtn">Send Trade Offer</button>
+          </div>
+          <div id="tradesList" class="stack"></div>
+        </div>
+      </div>
+
+      <!-- TAB 6: STORE & DUEL PASS -->
+      <div id="tab-store" class="tab-panel">
+        <div class="grid-2">
+          <div class="card">
+            <h2>💎 Pay-to-Fast Store (Soul Crystals)</h2>
+            <button class="btn gold full" id="dailyBonusBtn" style="margin-bottom:12px;">🎁 Claim Daily +15 Soul Crystals</button>
+            <div id="storeItemsList" class="stack"></div>
+          </div>
+          <div class="card">
+            <h2>🎫 Seasonal Duel Pass</h2>
+            <div id="duelPassBox" class="status-box">Loading Duel Pass...</div>
+            <div class="btn-row" style="margin-top:12px;">
+              <button class="btn gold" id="subGoldPassBtn">Activate Gold Pass ($9.99 / +500 SC)</button>
+              <button class="btn primary" id="subShadowPassBtn">Activate Shadow Pass ($19.99 / +1000 SC)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>

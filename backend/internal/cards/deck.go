@@ -1,0 +1,219 @@
+package cards
+
+import (
+	"context"
+	"fmt"
+	"strings"
+
+	"github.com/google/uuid"
+)
+
+type SaveDeckRequest struct {
+	Name     string     `json:"name"`
+	Slot     int        `json:"slot"`
+	Strategy string     `json:"strategy"`
+	IsActive bool       `json:"is_active"`
+	Cards    []DeckCard `json:"cards"`
+}
+
+var validStrategies = map[string]bool{
+	"Balanced":   true,
+	"Aggressive": true,
+	"Control":    true,
+	"Exodia":     true,
+}
+
+func (s *Service) ListDecks(ctx context.Context, accountID string) ([]Deck, error) {
+	rows, err := s.db.Query(ctx, `
+		SELECT id, account_id, name, slot, strategy, is_active, updated_at
+		FROM player_decks WHERE account_id = $1 ORDER BY slot`, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var decks []Deck
+	for rows.Next() {
+		var d Deck
+		if err := rows.Scan(&d.ID, &d.AccountID, &d.Name, &d.Slot, &d.Strategy, &d.IsActive, &d.UpdatedAt); err != nil {
+			return nil, err
+		}
+		decks = append(decks, d)
+	}
+
+	for i := range decks {
+		dcRows, err := s.db.Query(ctx, `
+			SELECT dc.card_id, dc.zone, dc.quantity, dc.position,
+			       c.name, c.card_type, c.atk, c.def, c.level, c.attribute, c.archetype, c.image_url_small
+			FROM deck_cards dc
+			JOIN cards c ON c.id = dc.card_id
+			WHERE dc.deck_id = $1
+			ORDER BY dc.zone, dc.position`, decks[i].ID)
+		if err != nil {
+			return nil, err
+		}
+		for dcRows.Next() {
+			var dc DeckCard
+			dc.Card = &Card{}
+			if err := dcRows.Scan(
+				&dc.CardID, &dc.Zone, &dc.Quantity, &dc.Position,
+				&dc.Card.Name, &dc.Card.CardType, &dc.Card.ATK, &dc.Card.DEF,
+				&dc.Card.Level, &dc.Card.Attribute, &dc.Card.Archetype, &dc.Card.ImageSmall,
+			); err != nil {
+				dcRows.Close()
+				return nil, err
+			}
+			dc.Card.ID = dc.CardID
+			decks[i].Cards = append(decks[i].Cards, dc)
+		}
+		dcRows.Close()
+	}
+
+	return decks, nil
+}
+
+func (s *Service) SaveDeck(ctx context.Context, accountID string, deckID string, req SaveDeckRequest) (*Deck, error) {
+	if strings.TrimSpace(req.Name) == "" || len(req.Name) > 64 {
+		return nil, fmt.Errorf("deck name must be 1-64 characters")
+	}
+	if req.Slot < 1 || req.Slot > 6 {
+		return nil, fmt.Errorf("deck slot must be between 1 and 6")
+	}
+	if req.Strategy == "" {
+		req.Strategy = "Balanced"
+	}
+	if !validStrategies[req.Strategy] {
+		return nil, fmt.Errorf("invalid strategy %q", req.Strategy)
+	}
+
+	// Validate deck sizes & per-card copy limits (Main 40-60, Extra 0-15, Side 0-15)
+	var mainCount, extraCount, sideCount int
+	totalByCard := make(map[int64]int)
+	for _, dc := range req.Cards {
+		if dc.Quantity <= 0 || dc.Quantity > 3 {
+			return nil, fmt.Errorf("card %d quantity must be 1-3", dc.CardID)
+		}
+		totalByCard[dc.CardID] += dc.Quantity
+		if totalByCard[dc.CardID] > 3 {
+			return nil, fmt.Errorf("max 3 copies allowed for card %d across deck", dc.CardID)
+		}
+		switch dc.Zone {
+		case "main":
+			mainCount += dc.Quantity
+		case "extra":
+			extraCount += dc.Quantity
+		case "side":
+			sideCount += dc.Quantity
+		default:
+			return nil, fmt.Errorf("invalid deck zone %q", dc.Zone)
+		}
+	}
+	if mainCount < 40 || mainCount > 60 {
+		return nil, fmt.Errorf("main deck must contain 40-60 cards (got %d)", mainCount)
+	}
+	if extraCount > 15 {
+		return nil, fmt.Errorf("extra deck max is 15 cards (got %d)", extraCount)
+	}
+	if sideCount > 15 {
+		return nil, fmt.Errorf("side deck max is 15 cards (got %d)", sideCount)
+	}
+
+	// Verify ownership and ban list status for every card
+	for cardID, needed := range totalByCard {
+		var owned int
+		var banStatus string
+		err := s.db.QueryRow(ctx, `
+			SELECT COALESCE(pc.quantity, 0), c.ban_status
+			FROM cards c
+			LEFT JOIN player_cards pc ON pc.card_id = c.id AND pc.account_id = $1
+			WHERE c.id = $2`, accountID, cardID,
+		).Scan(&owned, &banStatus)
+		if err != nil {
+			return nil, fmt.Errorf("card %d not found", cardID)
+		}
+		if owned < needed {
+			return nil, fmt.Errorf("insufficient copies of card %d (own %d, need %d)", cardID, owned, needed)
+		}
+		switch banStatus {
+		case "Forbidden":
+			return nil, fmt.Errorf("card %d is Forbidden", cardID)
+		case "Limited":
+			if needed > 1 {
+				return nil, fmt.Errorf("card %d is Limited to 1 copy", cardID)
+			}
+		case "Semi-Limited":
+			if needed > 2 {
+				return nil, fmt.Errorf("card %d is Semi-Limited to 2 copies", cardID)
+			}
+		}
+	}
+
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	if req.IsActive {
+		if _, err := tx.Exec(ctx, `UPDATE player_decks SET is_active = FALSE WHERE account_id = $1`, accountID); err != nil {
+			return nil, err
+		}
+	}
+
+	if deckID == "" {
+		deckID = uuid.New().String()
+		_, err = tx.Exec(ctx, `
+			INSERT INTO player_decks (id, account_id, name, slot, strategy, is_active)
+			VALUES ($1, $2, $3, $4, $5, $6)
+			ON CONFLICT (account_id, slot) DO UPDATE SET
+				name = $3, strategy = $5, is_active = $6, updated_at = NOW()`,
+			deckID, accountID, req.Name, req.Slot, req.Strategy, req.IsActive,
+		)
+	} else {
+		_, err = tx.Exec(ctx, `
+			UPDATE player_decks SET name = $1, slot = $2, strategy = $3, is_active = $4, updated_at = NOW()
+			WHERE id = $5 AND account_id = $6`,
+			req.Name, req.Slot, req.Strategy, req.IsActive, deckID, accountID,
+		)
+	}
+	if err != nil {
+		return nil, fmt.Errorf("save deck: %w", err)
+	}
+
+	// Ensure we have the actual persisted deck ID (in case of slot conflict upsert)
+	if err := tx.QueryRow(ctx, `SELECT id FROM player_decks WHERE account_id = $1 AND slot = $2`, accountID, req.Slot).Scan(&deckID); err != nil {
+		return nil, err
+	}
+
+	if _, err := tx.Exec(ctx, `DELETE FROM deck_cards WHERE deck_id = $1`, deckID); err != nil {
+		return nil, err
+	}
+
+	for i, dc := range req.Cards {
+		pos := dc.Position
+		if pos == 0 {
+			pos = i
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO deck_cards (deck_id, card_id, zone, quantity, position)
+			VALUES ($1, $2, $3, $4, $5)`,
+			deckID, dc.CardID, dc.Zone, dc.Quantity, pos,
+		); err != nil {
+			return nil, err
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+
+	return &Deck{
+		ID:        deckID,
+		AccountID: accountID,
+		Name:      req.Name,
+		Slot:      req.Slot,
+		Strategy:  req.Strategy,
+		IsActive:  req.IsActive,
+		Cards:     req.Cards,
+	}, nil
+}

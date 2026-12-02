@@ -1,0 +1,5 @@
+.git
+.env
+backend/.env
+unity-client/
+*.log

@@ -1,0 +1,217 @@
+package main
+
+import (
+	"context"
+	"log"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"github.com/duelworld/backend/internal/account"
+	"github.com/duelworld/backend/internal/auth"
+	"github.com/duelworld/backend/internal/battle"
+	"github.com/duelworld/backend/internal/cards"
+	"github.com/duelworld/backend/internal/db"
+	"github.com/duelworld/backend/internal/farming"
+	"github.com/duelworld/backend/internal/guild"
+	"github.com/duelworld/backend/internal/market"
+	"github.com/duelworld/backend/internal/monetization"
+	"github.com/duelworld/backend/internal/pvp"
+	"github.com/duelworld/backend/internal/rmt"
+	"github.com/duelworld/backend/internal/trade"
+	"github.com/duelworld/backend/pkg/config"
+	"github.com/duelworld/backend/pkg/middleware"
+	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v2/middleware/cors"
+	"github.com/gofiber/fiber/v2/middleware/limiter"
+	"github.com/gofiber/fiber/v2/middleware/logger"
+	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/joho/godotenv"
+)
+
+func main() {
+	if err := godotenv.Load(); err != nil {
+		log.Println("No .env file, reading from environment")
+	}
+
+	cfg := config.Load()
+
+	pgPool, err := db.NewPostgres(cfg.DatabaseURL)
+	if err != nil {
+		log.Fatalf("PostgreSQL: %v", err)
+	}
+	defer pgPool.Close()
+
+	if err := db.RunMigrations(context.Background(), pgPool, cfg.MigrationsDir); err != nil {
+		log.Fatalf("Migrations: %v", err)
+	}
+
+	rdb := db.NewRedis(cfg.RedisURL)
+	defer rdb.Close()
+
+	cardSvc    := cards.NewService(pgPool, rdb, cfg)
+	authSvc    := auth.NewService(pgPool, rdb, cfg)
+	accountSvc := account.NewService(pgPool, rdb)
+	farmSvc    := farming.NewService(pgPool, rdb)
+	marketSvc  := market.NewService(pgPool)
+	tradeSvc   := trade.NewService(pgPool)
+	battleSvc  := battle.NewService(pgPool)
+	pvpSvc     := pvp.NewService(pgPool, rdb)
+	guildSvc   := guild.NewService(pgPool)
+	rmtSvc     := rmt.NewService(pgPool, cfg)
+	monSvc     := monetization.NewService(pgPool)
+
+	authH    := auth.NewHandler(authSvc)
+	accountH := account.NewHandler(accountSvc)
+	cardH    := cards.NewHandler(cardSvc)
+	farmH    := farming.NewHandler(farmSvc)
+	marketH  := market.NewHandler(marketSvc)
+	tradeH   := trade.NewHandler(tradeSvc)
+	battleH  := battle.NewHandler(battleSvc)
+	pvpH     := pvp.NewHandler(pvpSvc)
+	guildH   := guild.NewHandler(guildSvc)
+	rmtH     := rmt.NewHandler(rmtSvc)
+	monH     := monetization.NewHandler(monSvc)
+
+	app := fiber.New(fiber.Config{
+		AppName:      "Duel World API v1",
+		ReadTimeout:  15 * time.Second,
+		WriteTimeout: 15 * time.Second,
+		ErrorHandler: func(c *fiber.Ctx, err error) error {
+			code := fiber.StatusInternalServerError
+			if e, ok := err.(*fiber.Error); ok {
+				code = e.Code
+			}
+			return c.Status(code).JSON(fiber.Map{"error": err.Error(), "code": code})
+		},
+	})
+
+	app.Use(recover.New())
+	app.Use(logger.New())
+	app.Use(cors.New(cors.Config{
+		AllowOrigins: cfg.CORSOrigins,
+		AllowMethods: "GET,POST,PUT,DELETE,OPTIONS",
+		AllowHeaders: "Origin,Content-Type,Authorization,X-Device-Fingerprint",
+	}))
+	app.Use(limiter.New(limiter.Config{Max: 100, Expiration: time.Minute}))
+
+	app.Get("/health", func(c *fiber.Ctx) error {
+		return c.JSON(fiber.Map{"status": "ok", "service": "duelworld-api"})
+	})
+
+	// Serve playable web client
+	app.Static("/", cfg.WebDir)
+
+	api := app.Group("/api/v1")
+
+	// Public
+	a := api.Group("/auth")
+	a.Post("/register", authH.Register)
+	a.Post("/login",    authH.Login)
+	a.Post("/refresh",  authH.Refresh)
+	a.Get("/oauth/:provider",          authH.OAuthRedirect)
+	a.Get("/oauth/:provider/callback", authH.OAuthCallback)
+
+	// Protected
+	p := api.Group("", middleware.JWTAuth(cfg.JWTSecret))
+
+	p.Get("/me",             accountH.GetMe)
+	p.Put("/me",             accountH.UpdateMe)
+	p.Get("/me/progression", accountH.GetProgression)
+	p.Get("/me/wallet",      accountH.GetWallet)
+	p.Get("/me/cards",       cardH.ListMyCards)
+	p.Get("/me/decks",       cardH.ListDecks)
+	p.Post("/me/decks",      cardH.SaveDeck)
+	p.Put("/me/decks/:id",   cardH.UpdateDeck)
+
+	p.Get("/cards",                        cardH.ListCards)
+	p.Get("/cards/archetypes",             cardH.ListArchetypes)
+	p.Post("/cards/open-pack",             cardH.OpenPack)
+	p.Post("/cards/starter-deck",          cardH.ClaimStarterDeck)
+	p.Post("/cards/disenchant",            cardH.DisenchantCard)
+	p.Post("/cards/craft",                 cardH.CraftCard)
+	p.Get("/cards/:id",                    cardH.GetCard)
+
+	p.Get("/zones",          farmH.ListZones)
+	p.Post("/farm/start",    farmH.StartFarm)
+	p.Post("/farm/collect",  farmH.CollectFarm)
+	p.Get("/farm/status",    farmH.GetFarmStatus)
+
+	p.Get("/market",                        marketH.ListListings)
+	p.Get("/market/:id",                    marketH.GetListing)
+	p.Post("/market",                       marketH.CreateListing)
+	p.Delete("/market/:id",                 marketH.CancelListing)
+	p.Post("/market/:id/buy",               marketH.BuyListing)
+	p.Get("/market/cards/:cardId/history",  marketH.GetPriceHistory)
+
+	p.Get("/trades",              tradeH.ListTrades)
+	p.Post("/trades",             tradeH.InitiateTrade)
+	p.Put("/trades/:id/confirm",  tradeH.ConfirmTrade)
+	p.Put("/trades/:id/cancel",   tradeH.CancelTrade)
+
+	p.Post("/duels/pve",          battleH.StartPvEDuel)
+	p.Get("/duels/logs",          battleH.ListLogs)
+
+	// Phase 2: PvP Arena & King of Games Ranking
+	p.Post("/pvp/match",          pvpH.PlayMatch)
+	p.Get("/pvp/rank",            pvpH.GetRank)
+	p.Get("/pvp/leaderboard",     pvpH.GetLeaderboard)
+
+	// Phase 2: Guilds & Guild Wars
+	p.Get("/guilds",              guildH.ListGuilds)
+	p.Post("/guilds",             guildH.CreateGuild)
+	p.Get("/guilds/me",           guildH.GetMyGuild)
+	p.Post("/guilds/:id/join",    guildH.JoinGuild)
+	p.Post("/guilds/leave",       guildH.LeaveGuild)
+	p.Post("/guilds/vault/donate", guildH.DonateVault)
+	p.Post("/guilds/war/battle",  guildH.PlayWarBattle)
+
+	// Phase 3: Official RMT Marketplace
+	p.Get("/rmt/listings",         rmtH.ListListings)
+	p.Post("/rmt/listings",        rmtH.CreateListing)
+	p.Post("/rmt/listings/:id/buy", rmtH.BuyListing)
+	p.Get("/rmt/wallet",           rmtH.GetWallet)
+	p.Post("/rmt/payout",          rmtH.RequestPayout)
+	p.Post("/rmt/kyc/verify",      rmtH.VerifyKYC)
+
+	// Phase 3: Pay-to-Fast Store & Duel Pass
+	p.Get("/store/catalog",        monH.GetCatalog)
+	p.Post("/store/daily-bonus",   monH.ClaimDailyBonus)
+	p.Post("/store/spend",         monH.SpendSC)
+	p.Get("/pass/status",          monH.GetDuelPass)
+	p.Post("/pass/subscribe",      monH.SubscribeDuelPass)
+	p.Get("/quests/daily",         monH.GetDailyQuests)
+	p.Post("/quests/:id/claim",    monH.ClaimDailyQuest)
+
+	go runCardSync(context.Background(), cardSvc)
+
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	go func() { <-quit; app.Shutdown() }()
+
+	log.Printf("Duel World API listening on :%s", cfg.Port)
+	if err := app.Listen(":" + cfg.Port); err != nil {
+		log.Fatal(err)
+	}
+}
+
+func runCardSync(ctx context.Context, svc *cards.Service) {
+	log.Println("[cardsync] Running initial sync with YGOProDeck...")
+	if err := svc.SyncWithYGOProDeck(ctx); err != nil {
+		log.Printf("[cardsync] Error: %v", err)
+	}
+	ticker := time.NewTicker(24 * time.Hour)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ticker.C:
+			log.Println("[cardsync] Running scheduled sync...")
+			if err := svc.SyncWithYGOProDeck(ctx); err != nil {
+				log.Printf("[cardsync] Error: %v", err)
+			}
+		case <-ctx.Done():
+			return
+		}
+	}
+}
