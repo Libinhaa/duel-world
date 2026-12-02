@@ -117,6 +117,7 @@ func main() {
 	p := api.Group("", middleware.JWTAuth(cfg.JWTSecret))
 
 	p.Get("/me",             accountH.GetMe)
+	p.Get("/me/hud",         accountH.GetHUD)
 	p.Put("/me",             accountH.UpdateMe)
 	p.Get("/me/progression", accountH.GetProgression)
 	p.Get("/me/wallet",      accountH.GetWallet)

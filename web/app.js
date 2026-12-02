@@ -33,7 +33,53 @@ function toast(msg) {
   el.classList.remove('hidden');
   clearTimeout(window._toastTimer);
   window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
+  pushActivity(msg);
 }
+
+const activityFeed = [];
+function pushActivity(msg) {
+  activityFeed.unshift({ msg, time: new Date().toLocaleTimeString() });
+  if (activityFeed.length > 20) activityFeed.pop();
+  const list = document.getElementById('activityList');
+  if (list) {
+    list.innerHTML = activityFeed.map(a =>
+      `<div class="list-item" style="padding:8px 10px;font-size:0.8rem;"><span>${a.msg}</span><small class="muted">${a.time}</small></div>`
+    ).join('');
+  }
+  const dot = document.getElementById('hudBellDot');
+  if (dot) dot.classList.remove('hidden');
+}
+
+document.getElementById('hudBellBtn').onclick = () => {
+  document.getElementById('activityDrawer').classList.toggle('hidden');
+  document.getElementById('hudBellDot').classList.add('hidden');
+};
+document.getElementById('clearActivityBtn').onclick = () => {
+  activityFeed.length = 0;
+  document.getElementById('activityList').innerHTML = '<div class="muted">No recent activity.</div>';
+};
+document.getElementById('hudRefreshBtn').onclick = () => { refreshHUD(); toast('HUD synced!'); };
+document.getElementById('hudQuickRefillBtn').onclick = async () => {
+  try { const r = await api('/store/spend', 'POST', { item_code: 'stamina_refill' }); toast(`Stamina refilled! (${r.soul_crystals} SC left)`); refreshHUD(); }
+  catch (e) { toast(e.message); }
+};
+
+function switchTab(tabName) {
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabName));
+  if (tabName === 'collection') loadMyCards();
+  if (tabName === 'decks') loadDecks();
+  if (tabName === 'cards') loadCards();
+  if (tabName === 'pvp') { loadRank(); loadLeaderboard(); }
+  if (tabName === 'guilds') loadGuilds();
+  if (tabName === 'market') { loadDPMarket(); loadRMT(); loadTrades(); }
+  if (tabName === 'store') loadStore();
+}
+
+document.getElementById('dockDeckBtn').onclick = () => switchTab('decks');
+document.getElementById('dockCardsBtn').onclick = () => switchTab('collection');
+document.getElementById('dockQuestsBtn').onclick = () => switchTab('farm');
+document.getElementById('dockCollectBtn').onclick = () => document.getElementById('collectFarmBtn').click();
 
 // Auth UI
 document.querySelectorAll('[data-auth]').forEach(btn => {
@@ -74,34 +120,87 @@ document.getElementById('logoutBtn').onclick = () => {
   localStorage.removeItem('dw_token');
   document.getElementById('appSection').classList.add('hidden');
   document.getElementById('hud').classList.add('hidden');
+  document.getElementById('hudResourceBar').classList.add('hidden');
+  document.getElementById('statusDock').classList.add('hidden');
   document.getElementById('authSection').classList.remove('hidden');
 };
 
 // Navigation Tabs
 document.querySelectorAll('.nav-btn').forEach(btn => {
-  btn.onclick = () => {
-    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
-    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + btn.dataset.tab));
-    if (btn.dataset.tab === 'collection') loadMyCards();
-    if (btn.dataset.tab === 'decks') loadDecks();
-    if (btn.dataset.tab === 'cards') loadCards();
-    if (btn.dataset.tab === 'pvp') { loadRank(); loadLeaderboard(); }
-    if (btn.dataset.tab === 'guilds') loadGuilds();
-    if (btn.dataset.tab === 'market') { loadDPMarket(); loadRMT(); loadTrades(); }
-    if (btn.dataset.tab === 'store') loadStore();
-  };
+  btn.onclick = () => switchTab(btn.dataset.tab);
 });
+
+const rankIcons = {
+  'Rookie': '🛡️', 'Bronze': '🥉', 'Silver': '🥈', 'Gold': '🥇',
+  'Platinum': '💠', 'Diamond': '💎', 'King of Games': '👑',
+};
+let hudFarmStart = null;
+let hudFarmSpeed = 1.0;
+let hudFarmCapHrs = 12;
+
+function tickFarmDock() {
+  if (!hudFarmStart) {
+    document.getElementById('dockFarmTimer').textContent = '00:00:00';
+    document.getElementById('dockFarmEst').textContent = '';
+    return;
+  }
+  const sec = Math.max(0, Math.floor((Date.now() - hudFarmStart.getTime()) / 1000));
+  const capSec = hudFarmCapHrs * 3600;
+  const clamped = Math.min(sec, capSec);
+  const hh = String(Math.floor(clamped / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((clamped % 3600) / 60)).padStart(2, '0');
+  const ss = String(clamped % 60).padStart(2, '0');
+  document.getElementById('dockFarmTimer').textContent = `${hh}:${mm}:${ss}`;
+  const estDP = Math.floor((clamped / 3600) * hudFarmSpeed * 500);
+  document.getElementById('dockFarmEst').textContent = `~+${estDP.toLocaleString()} DP`;
+}
+setInterval(tickFarmDock, 1000);
 
 async function refreshHUD() {
   try {
-    const [me, prog, wallet, rmtW] = await Promise.all([
-      api('/me'), api('/me/progression'), api('/me/wallet'), api('/rmt/wallet'),
-    ]);
-    document.getElementById('hudUser').textContent = `${me.username} (Lv.${prog.duelist_level})`;
-    document.getElementById('hudRank').textContent = prog.rank_tier;
-    document.getElementById('hudDP').textContent = `${wallet.duel_points.toLocaleString()} DP`;
-    document.getElementById('hudSC').textContent = `${wallet.soul_crystals.toLocaleString()} SC`;
-    document.getElementById('hudUSD').textContent = `$${(rmtW.available_usd_cents / 100).toFixed(2)}`;
+    const h = await api('/me/hud');
+    document.getElementById('hudLevelBadge').textContent = h.duelist_level;
+    document.getElementById('hudUser').textContent = h.username;
+    document.getElementById('hudDuelistId').textContent = `#${h.duelist_id}`;
+
+    const gChip = document.getElementById('hudGuildChip');
+    if (h.guild_tag) { gChip.textContent = `[${h.guild_tag}]`; gChip.classList.remove('hidden'); }
+    else { gChip.classList.add('hidden'); }
+
+    const xpPct = Math.min(100, Math.round((h.duelist_xp / Math.max(1, h.xp_to_next_level)) * 100));
+    document.getElementById('hudXPBar').style.width = `${xpPct}%`;
+    document.getElementById('hudXPText').textContent = `${h.duelist_xp}/${h.xp_to_next_level} XP`;
+
+    document.getElementById('hudRankIcon').textContent = rankIcons[h.rank_tier] || '🛡️';
+    document.getElementById('hudRank').textContent = `${h.rank_tier} ${h.rank_division ? 'Div ' + h.rank_division : ''}`;
+    document.getElementById('hudRP').textContent = `${h.rank_points} RP • ${h.total_wins}W/${h.total_losses}L`;
+
+    document.getElementById('hudStaminaText').textContent = `${h.stamina_current}/${h.stamina_max}`;
+    document.getElementById('hudStaminaBar').style.width = `${Math.min(100, (h.stamina_current / Math.max(1, h.stamina_max)) * 100)}%`;
+
+    document.getElementById('hudDP').textContent = h.duel_points.toLocaleString();
+    document.getElementById('hudSC').textContent = h.soul_crystals.toLocaleString();
+    document.getElementById('hudDust').textContent = h.card_dust.toLocaleString();
+    document.getElementById('hudFrags').textContent = h.card_fragments.toLocaleString();
+    document.getElementById('hudEssence').textContent = h.shadow_essence.toLocaleString();
+    document.getElementById('hudUSD').textContent = `$${(h.rmt_usd_cents / 100).toFixed(2)}`;
+    document.getElementById('hudPassTier').textContent = (h.duel_pass_tier || 'free').toUpperCase();
+
+    // Bottom Live Dock
+    if (h.active_farm_zone && h.farm_last_collected) {
+      document.getElementById('dockFarmText').textContent = `🌾 ${h.active_farm_zone} (${h.active_farm_speed.toFixed(1)}x)`;
+      hudFarmStart = new Date(h.farm_last_collected);
+      hudFarmSpeed = h.active_farm_speed || 1.0;
+      hudFarmCapHrs = h.farm_offline_cap_hours || 12;
+      tickFarmDock();
+    } else {
+      document.getElementById('dockFarmText').textContent = '🌾 Idle Farm: Inactive';
+      hudFarmStart = null;
+      tickFarmDock();
+    }
+    document.getElementById('dockDeckName').textContent = h.active_deck_name ? `${h.active_deck_name} (${h.active_deck_strategy})` : 'No Active Deck';
+    document.getElementById('dockCardsCount').textContent = h.total_cards_owned;
+    document.getElementById('dockQuestsCount').textContent = h.quests_ready_count;
   } catch (e) {
     console.warn('HUD refresh failed:', e);
   }
@@ -111,6 +210,8 @@ async function enterApp() {
   document.getElementById('authSection').classList.add('hidden');
   document.getElementById('appSection').classList.remove('hidden');
   document.getElementById('hud').classList.remove('hidden');
+  document.getElementById('hudResourceBar').classList.remove('hidden');
+  document.getElementById('statusDock').classList.remove('hidden');
   await refreshHUD();
   await loadZones();
   await loadFarmStatus();

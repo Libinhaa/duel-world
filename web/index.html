@@ -8,14 +8,71 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">⚔️ <span>DUEL WORLD</span> <small>Idle Auto-Duel TCG</small></div>
-    <div id="hud" class="hud hidden">
-      <div class="hud-pill" id="hudUser">—</div>
-      <div class="hud-pill accent" id="hudRank">Rookie</div>
-      <div class="hud-pill" id="hudDP">0 DP</div>
-      <div class="hud-pill gold" id="hudSC">0 SC</div>
-      <div class="hud-pill green" id="hudUSD">$0.00</div>
-      <button class="btn sm ghost" id="logoutBtn">Logout</button>
+    <div class="topbar-main">
+      <div class="brand">⚔️ <span>DUEL WORLD</span> <small>Idle TCG</small></div>
+
+      <div id="hud" class="hud-shell hidden">
+        <!-- Duelist Crest + XP Bar -->
+        <div class="hud-profile" id="hudProfileBtn" title="Duelist Profile">
+          <div class="lvl-crest" id="hudLevelBadge">1</div>
+          <div class="profile-meta">
+            <div class="profile-row">
+              <strong id="hudUser">—</strong>
+              <span class="duelist-id" id="hudDuelistId">#0</span>
+              <span class="guild-chip hidden" id="hudGuildChip"></span>
+            </div>
+            <div class="xp-row">
+              <div class="xp-track"><div class="xp-fill" id="hudXPBar"></div></div>
+              <small id="hudXPText">0 / 200 XP</small>
+            </div>
+          </div>
+        </div>
+
+        <!-- Rank Crest -->
+        <div class="hud-rank" id="hudRankBox" title="PvP Season Rank">
+          <span class="rank-icon" id="hudRankIcon">🛡️</span>
+          <div>
+            <div class="rank-name" id="hudRank">Rookie V</div>
+            <small id="hudRP">0 RP • 0W/0L</small>
+          </div>
+        </div>
+
+        <!-- Stamina Bar -->
+        <div class="hud-stamina" title="Farming & Duel Stamina">
+          <div class="stamina-top">
+            <span>⚡ <strong id="hudStaminaText">100/100</strong></span>
+            <button class="mini-plus" id="hudQuickRefillBtn" title="Refill Stamina (30 SC)">+</button>
+          </div>
+          <div class="stamina-track"><div class="stamina-fill" id="hudStaminaBar"></div></div>
+        </div>
+
+        <!-- Actions -->
+        <div class="hud-actions">
+          <button class="icon-btn" id="hudBellBtn" title="Activity Feed">🔔<span class="bell-dot hidden" id="hudBellDot"></span></button>
+          <button class="icon-btn" id="hudRefreshBtn" title="Sync HUD">🔄</button>
+          <button class="btn sm ghost" id="logoutBtn">Logout</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Currency Resource Strip -->
+    <div id="hudResourceBar" class="resource-strip hidden">
+      <div class="res-chip" title="Duel Points — Base Currency"><span>💰</span><strong id="hudDP">0</strong><small>DP</small></div>
+      <div class="res-chip gold" title="Soul Crystals — Pay-to-Fast"><span>💎</span><strong id="hudSC">0</strong><small>SC</small></div>
+      <div class="res-chip" title="Card Dust — Crafting"><span>✨</span><strong id="hudDust">0</strong><small>Dust</small></div>
+      <div class="res-chip" title="Card Fragments"><span>🧩</span><strong id="hudFrags">0</strong><small>Frags</small></div>
+      <div class="res-chip purple" title="Shadow Essence — Card Evolution"><span>🔮</span><strong id="hudEssence">0</strong><small>Essence</small></div>
+      <div class="res-chip green" title="Official RMT Available USD"><span>💵</span><strong id="hudUSD">$0.00</strong><small>RMT</small></div>
+      <div class="res-chip pass" id="hudPassChip" title="Seasonal Duel Pass"><span>🎫</span><strong id="hudPassTier">FREE</strong><small>Pass</small></div>
+    </div>
+
+    <!-- Activity Notification Drawer -->
+    <div id="activityDrawer" class="activity-drawer hidden">
+      <div class="row-between" style="margin-bottom:8px;">
+        <strong>🔔 Recent Activity</strong>
+        <button class="btn sm ghost" id="clearActivityBtn">Clear</button>
+      </div>
+      <div id="activityList" class="stack"></div>
     </div>
   </header>
 
@@ -286,6 +343,24 @@
       </div>
     </section>
   </main>
+
+  <!-- Persistent Bottom Live Status Dock -->
+  <footer id="statusDock" class="status-dock hidden">
+    <div class="dock-inner">
+      <div class="dock-farm">
+        <span class="pulse-dot"></span>
+        <span id="dockFarmText">🌾 Idle Farm: Inactive</span>
+        <span class="dock-timer" id="dockFarmTimer">00:00:00</span>
+        <span class="dock-est" id="dockFarmEst"></span>
+        <button class="btn sm gold" id="dockCollectBtn">Collect</button>
+      </div>
+      <div class="dock-pills">
+        <button class="dock-pill" id="dockDeckBtn">🏗️ <span id="dockDeckName">No Active Deck</span></button>
+        <button class="dock-pill" id="dockCardsBtn">🎒 <span id="dockCardsCount">0</span> Cards</button>
+        <button class="dock-pill gold" id="dockQuestsBtn">📋 Quests: <span id="dockQuestsCount">0</span></button>
+      </div>
+    </div>
+  </footer>
 
   <div id="cardModal" class="modal-backdrop hidden">
     <div class="modal-card">
