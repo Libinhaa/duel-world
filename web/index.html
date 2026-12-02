@@ -3,375 +3,412 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>⚔️ Duel World — Yu-Gi-Oh! Idle TCG</title>
+  <title>⚔️ DUEL WORLD — Yu-Gi-Oh! Idle Auto-Duel TCG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="topbar">
-    <div class="topbar-main">
-      <div class="brand">⚔️ <span>DUEL WORLD</span> <small>Idle TCG</small></div>
+  <!-- Layered Arena Background + Ambient Particle Canvas -->
+  <div class="arena-backdrop"></div>
+  <canvas id="bgParticles" class="bg-particles"></canvas>
 
-      <div id="hud" class="hud-shell hidden">
-        <!-- Duelist Crest + XP Bar -->
-        <div class="hud-profile" id="hudProfileBtn" title="Duelist Profile">
-          <div class="lvl-crest" id="hudLevelBadge">1</div>
-          <div class="profile-meta">
-            <div class="profile-row">
-              <strong id="hudUser">—</strong>
-              <span class="duelist-id" id="hudDuelistId">#0</span>
-              <span class="guild-chip hidden" id="hudGuildChip"></span>
-            </div>
-            <div class="xp-row">
-              <div class="xp-track"><div class="xp-fill" id="hudXPBar"></div></div>
-              <small id="hudXPText">0 / 200 XP</small>
-            </div>
+  <!-- ==================== TITLE / AUTH SCREEN ==================== -->
+  <section id="authSection" class="title-screen">
+    <div class="title-hero">
+      <div class="emblem-halo">
+        <img src="assets/duelist-emblem.jpg" alt="Duel World Crest" class="title-emblem" />
+      </div>
+      <h1 class="game-logo">DUEL WORLD</h1>
+      <p class="game-subtitle">MILLENNIUM IDLE AUTO-DUEL TCG • 14,709+ OFFICIAL CARDS</p>
+    </div>
+
+    <div class="chamfer-panel auth-panel">
+      <div class="tabs-mini">
+        <button class="tab-btn active" data-auth="register">NEW DUELIST</button>
+        <button class="tab-btn" data-auth="login">SIGN IN</button>
+      </div>
+      <form id="authForm">
+        <div id="usernameRow" class="field">
+          <label>DUELIST NAME</label>
+          <input id="authUsername" type="text" placeholder="YamiYugi" />
+        </div>
+        <div class="field">
+          <label>EMAIL ADDRESS</label>
+          <input id="authEmail" type="email" placeholder="duelist@duelworld.gg" required />
+        </div>
+        <div class="field">
+          <label>PASSWORD</label>
+          <input id="authPassword" type="password" value="Password123!" required />
+        </div>
+        <div id="altRow" class="field checkbox">
+          <label><input id="authIsAlt" type="checkbox" /> Register as Alt Account (2 max per device)</label>
+        </div>
+        <button class="btn-gold full" type="submit" id="authSubmitBtn">⚔️ ENTER THE ARENA</button>
+        <div id="authError" class="error"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== FULL GAME SHELL ==================== -->
+  <div id="gameShell" class="game-shell hidden">
+    <!-- TOP MILLENNIUM COMMAND HUD -->
+    <header class="hud-topbar">
+      <div class="hud-left">
+        <div class="hud-crest-wrap">
+          <svg class="xp-ring" viewBox="0 0 44 44">
+            <circle class="xp-ring-bg" cx="22" cy="22" r="19" />
+            <circle class="xp-ring-fg" id="hudXPRing" cx="22" cy="22" r="19" stroke-dasharray="119.4" stroke-dashoffset="119.4" />
+          </svg>
+          <img src="assets/duelist-emblem.jpg" alt="Crest" class="hud-avatar-img" />
+          <div class="hud-lvl-tag" id="hudLevelBadge">1</div>
+        </div>
+        <div class="hud-identity">
+          <div class="hud-name-row">
+            <span class="hud-username" id="hudUser">—</span>
+            <span class="hud-id-tag" id="hudDuelistId">#0</span>
+            <span class="guild-chip hidden" id="hudGuildChip"></span>
+          </div>
+          <div class="hud-xp-line">
+            <div class="xp-bar-bg"><div class="xp-bar-fill" id="hudXPBar"></div></div>
+            <span id="hudXPText">0/200 XP</span>
           </div>
         </div>
+      </div>
 
-        <!-- Rank Crest -->
-        <div class="hud-rank" id="hudRankBox" title="PvP Season Rank">
-          <span class="rank-icon" id="hudRankIcon">🛡️</span>
-          <div>
-            <div class="rank-name" id="hudRank">Rookie V</div>
-            <small id="hudRP">0 RP • 0W/0L</small>
-          </div>
+      <!-- RANK PLATE -->
+      <div class="hud-rank-plate" id="hudRankBox">
+        <span class="rank-icon" id="hudRankIcon">🛡️</span>
+        <div>
+          <div class="rank-title" id="hudRank">ROOKIE V</div>
+          <div class="rank-sub" id="hudRP">0 RP • 0W/0L</div>
         </div>
+      </div>
 
-        <!-- Stamina Bar -->
-        <div class="hud-stamina" title="Farming & Duel Stamina">
-          <div class="stamina-top">
+      <!-- CURRENCY PLATES -->
+      <div class="hud-currencies">
+        <div class="cur-plate dp" title="Duel Points"><i>💰</i><strong id="hudDP">0</strong><span>DP</span></div>
+        <div class="cur-plate sc" title="Soul Crystals"><i>💎</i><strong id="hudSC">0</strong><span>SC</span></div>
+        <div class="cur-plate dust" title="Card Dust"><i>✨</i><strong id="hudDust">0</strong><span>DUST</span></div>
+        <div class="cur-plate frags" title="Fragments"><i>🧩</i><strong id="hudFrags">0</strong><span>FRAG</span></div>
+        <div class="cur-plate ess" title="Shadow Essence"><i>🔮</i><strong id="hudEssence">0</strong><span>ESS</span></div>
+        <div class="cur-plate usd" title="Official RMT USD"><i>💵</i><strong id="hudUSD">$0.00</strong><span>USD</span></div>
+      </div>
+
+      <!-- STAMINA & SYSTEM ACTIONS -->
+      <div class="hud-right">
+        <div class="stamina-plate">
+          <div class="stamina-row">
             <span>⚡ <strong id="hudStaminaText">100/100</strong></span>
             <button class="mini-plus" id="hudQuickRefillBtn" title="Refill Stamina (30 SC)">+</button>
           </div>
           <div class="stamina-track"><div class="stamina-fill" id="hudStaminaBar"></div></div>
         </div>
-
-        <!-- Actions -->
-        <div class="hud-actions">
-          <button class="icon-btn" id="hudBellBtn" title="Activity Feed">🔔<span class="bell-dot hidden" id="hudBellDot"></span></button>
-          <button class="icon-btn" id="hudRefreshBtn" title="Sync HUD">🔄</button>
-          <button class="btn sm ghost" id="logoutBtn">Logout</button>
-        </div>
+        <div class="pass-badge" id="hudPassTier">FREE</div>
+        <button class="icon-btn" id="hudBellBtn" title="Activity Feed">🔔<span class="bell-dot hidden" id="hudBellDot"></span></button>
+        <button class="icon-btn" id="hudRefreshBtn" title="Sync HUD">🔄</button>
+        <button class="icon-btn danger" id="logoutBtn" title="Logout">⏻</button>
       </div>
-    </div>
 
-    <!-- Currency Resource Strip -->
-    <div id="hudResourceBar" class="resource-strip hidden">
-      <div class="res-chip" title="Duel Points — Base Currency"><span>💰</span><strong id="hudDP">0</strong><small>DP</small></div>
-      <div class="res-chip gold" title="Soul Crystals — Pay-to-Fast"><span>💎</span><strong id="hudSC">0</strong><small>SC</small></div>
-      <div class="res-chip" title="Card Dust — Crafting"><span>✨</span><strong id="hudDust">0</strong><small>Dust</small></div>
-      <div class="res-chip" title="Card Fragments"><span>🧩</span><strong id="hudFrags">0</strong><small>Frags</small></div>
-      <div class="res-chip purple" title="Shadow Essence — Card Evolution"><span>🔮</span><strong id="hudEssence">0</strong><small>Essence</small></div>
-      <div class="res-chip green" title="Official RMT Available USD"><span>💵</span><strong id="hudUSD">$0.00</strong><small>RMT</small></div>
-      <div class="res-chip pass" id="hudPassChip" title="Seasonal Duel Pass"><span>🎫</span><strong id="hudPassTier">FREE</strong><small>Pass</small></div>
-    </div>
-
-    <!-- Activity Notification Drawer -->
-    <div id="activityDrawer" class="activity-drawer hidden">
-      <div class="row-between" style="margin-bottom:8px;">
-        <strong>🔔 Recent Activity</strong>
-        <button class="btn sm ghost" id="clearActivityBtn">Clear</button>
+      <!-- Activity Notification Drawer -->
+      <div id="activityDrawer" class="activity-drawer hidden">
+        <div class="row-between" style="margin-bottom:8px;">
+          <strong class="cinzel">🔔 BATTLE & ECONOMY FEED</strong>
+          <button class="btn-ghost sm" id="clearActivityBtn">Clear</button>
+        </div>
+        <div id="activityList" class="stack"><div class="muted">No recent events yet.</div></div>
       </div>
-      <div id="activityList" class="stack"></div>
-    </div>
-  </header>
+    </header>
 
-  <main class="container">
-    <!-- Auth Gate -->
-    <section id="authSection" class="card auth-card">
-      <h1>Enter the Duel World</h1>
-      <p class="muted">Playable local client connected to <code>http://localhost:8081/api/v1</code> (14,709+ YGOProDeck cards synced)</p>
-      <div class="tabs-mini">
-        <button class="tab-btn active" data-auth="register">Register</button>
-        <button class="tab-btn" data-auth="login">Login</button>
-      </div>
-      <form id="authForm">
-        <div id="usernameRow" class="field">
-          <label>Duelist Username</label>
-          <input id="authUsername" type="text" placeholder="YamiYugi" />
-        </div>
-        <div class="field">
-          <label>Email</label>
-          <input id="authEmail" type="email" placeholder="yugi@duelworld.gg" required />
-        </div>
-        <div class="field">
-          <label>Password</label>
-          <input id="authPassword" type="password" value="Password123!" required />
-        </div>
-        <div id="altRow" class="field checkbox">
-          <label><input id="authIsAlt" type="checkbox" /> Register as Alt Account (max 2 per device)</label>
-        </div>
-        <button class="btn primary full" type="submit" id="authSubmitBtn">Create Account</button>
-        <div id="authError" class="error"></div>
-      </form>
-    </section>
+    <!-- BODY: LEFT DUEL-DISK SIDEBAR + VIEWPORT -->
+    <div class="game-body">
+      <aside class="sidebar">
+        <button class="side-btn active" data-tab="farm"><span class="si">⚔️</span><span class="sl">Duel Arena</span></button>
+        <button class="side-btn" data-tab="collection"><span class="si">🎁</span><span class="sl">Packs & Vault</span></button>
+        <button class="side-btn" data-tab="decks"><span class="si">🏗️</span><span class="sl">Deck Builder</span></button>
+        <button class="side-btn" data-tab="cards"><span class="si">🃏</span><span class="sl">Card Codex</span></button>
+        <button class="side-btn" data-tab="pvp"><span class="si">👑</span><span class="sl">Ranked PvP</span></button>
+        <button class="side-btn" data-tab="guilds"><span class="si">🏰</span><span class="sl">Guild Hall</span></button>
+        <button class="side-btn" data-tab="market"><span class="si">💹</span><span class="sl">Market & RMT</span></button>
+        <button class="side-btn" data-tab="store"><span class="si">💎</span><span class="sl">Shop & Pass</span></button>
+      </aside>
 
-    <!-- Main App -->
-    <section id="appSection" class="hidden">
-      <nav class="nav-tabs">
-        <button class="nav-btn active" data-tab="farm">🌾 Farm & PvE Duel</button>
-        <button class="nav-btn" data-tab="collection">🎒 Collection & Packs</button>
-        <button class="nav-btn" data-tab="decks">🏗️ Deck Builder</button>
-        <button class="nav-btn" data-tab="cards">🃏 Card Database</button>
-        <button class="nav-btn" data-tab="pvp">🏆 PvP & KoG</button>
-        <button class="nav-btn" data-tab="guilds">🏰 Guilds</button>
-        <button class="nav-btn" data-tab="market">💹 Market, Trade & RMT</button>
-        <button class="nav-btn" data-tab="store">💎 Store & Pass</button>
-      </nav>
-
-      <div id="toast" class="toast hidden"></div>
-
-      <!-- TAB 1: FARM & PVE DUEL -->
-      <div id="tab-farm" class="tab-panel active">
-        <div class="grid-2">
-          <div class="card">
-            <h2>🌾 Story-Arc Farm Zones</h2>
-            <p class="muted">Select a zone to idle-farm DP, Dust, Fragments & Card Drops.</p>
-            <div id="zonesList" class="stack"></div>
-          </div>
-          <div class="card">
-            <h2>⚡ Active Session & Auto-Duel</h2>
-            <div id="farmStatusBox" class="status-box">No active farm session.</div>
-            <div class="btn-row">
-              <button class="btn primary" id="collectFarmBtn">Collect Idle Rewards</button>
-              <button class="btn gold" id="startPvEDuelBtn">⚔️ Run PvE Auto-Duel</button>
-            </div>
-            <div class="arena-bars">
-              <div>
-                <div class="lp-label"><span>YOU</span><span id="playerLPVal">8000 LP</span></div>
-                <div class="lp-track"><div id="playerLPBar" class="lp-fill player"></div></div>
+      <main class="viewport">
+        <!-- TAB 1: VISUAL DUEL ARENA + STORY-ARC FARMING + DAILY QUESTS -->
+        <section id="tab-farm" class="tab-panel active">
+          <!-- VISUAL 3D PERSPECTIVE DUEL FIELD -->
+          <div class="chamfer-panel duel-stage" id="duelStage">
+            <div class="stage-header">
+              <div class="duelist-bar opp">
+                <div class="db-label"><span class="db-name" id="oppNameVal">PEGASUS</span><span class="db-lp" id="oppLPVal">8000 LP</span></div>
+                <div class="lp-gauge"><div id="oppLPBar" class="lp-fill opp"></div></div>
               </div>
-              <div>
-                <div class="lp-label"><span id="oppNameVal">OPPONENT</span><span id="oppLPVal">8000 LP</span></div>
-                <div class="lp-track"><div id="oppLPBar" class="lp-fill opponent"></div></div>
+              <div class="vs-medallion">VS</div>
+              <div class="duelist-bar you">
+                <div class="db-label"><span class="db-name" id="youArenaName">DUELIST</span><span class="db-lp" id="playerLPVal">8000 LP</span></div>
+                <div class="lp-gauge"><div id="playerLPBar" class="lp-fill you"></div></div>
               </div>
             </div>
-            <h3>Battle Replay Log</h3>
-            <div id="duelLog" class="duel-log">Click "Run PvE Auto-Duel" to battle the zone NPC.</div>
-          </div>
-        </div>
-        <div class="card" style="margin-top:18px;">
-          <div class="row-between">
-            <h2>📋 Daily Quests (Free DP & Soul Crystals)</h2>
-            <button class="btn sm ghost" id="refreshQuestsBtn">Refresh</button>
-          </div>
-          <div id="dailyQuestsList" class="stack"></div>
-        </div>
-      </div>
 
-      <!-- TAB 1B: MY COLLECTION & BOOSTER PACKS -->
-      <div id="tab-collection" class="tab-panel">
-        <div class="card" style="margin-bottom:18px;">
-          <div class="row-between">
-            <div>
-              <h2>🎁 Open Yu-Gi-Oh! Booster Pack (5 Cards)</h2>
-              <p class="muted" style="margin:4px 0 0;">Pull 5 real YGOProDeck cards into your collection. Optional archetype focus!</p>
+            <!-- 3D Perspective Holographic Duel Field -->
+            <div class="holo-field-wrap">
+              <div class="holo-field" id="holoField">
+                <div class="field-row opp-st"><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div></div>
+                <div class="field-row opp-mon"><div class="zone mon"></div><div class="zone mon"></div><div class="zone mon active-slot" id="oppCenterSlot"></div><div class="zone mon"></div><div class="zone mon"></div></div>
+                <div class="field-divider"><span>⚡ MILLENNIUM AUTO-DUEL SYSTEM ⚡</span></div>
+                <div class="field-row you-mon"><div class="zone mon"></div><div class="zone mon"></div><div class="zone mon active-slot" id="youCenterSlot"></div><div class="zone mon"></div><div class="zone mon"></div></div>
+                <div class="field-row you-st"><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div><div class="zone st"></div></div>
+              </div>
+              <div id="battleClashBanner" class="clash-banner hidden">⚔️ DIRECT ATTACK!</div>
+              <div id="floatingDmg" class="floating-dmg hidden">-1500</div>
             </div>
-            <div class="btn-row">
-              <input id="packArchetype" type="text" placeholder="Optional archetype (e.g. Blue-Eyes)" style="max-width:240px;" />
-              <button class="btn primary" id="openPackDPBtn">Open Pack (200 DP)</button>
-              <button class="btn gold" id="openPackSCBtn">Open Pack (50 SC)</button>
-            </div>
-          </div>
-          <div id="packResultsGrid" class="cards-grid"></div>
-        </div>
-        <div class="card">
-          <div class="row-between">
-            <h2>🎒 My Card Collection</h2>
-            <button class="btn sm ghost" id="refreshCollectionBtn">Refresh</button>
-          </div>
-          <div id="myCardsGrid" class="cards-grid"></div>
-        </div>
-      </div>
 
-      <!-- TAB 1C: DECK BUILDER -->
-      <div id="tab-decks" class="tab-panel">
-        <div class="grid-2">
-          <div class="card">
+            <div class="stage-controls">
+              <div id="farmStatusBox" class="farm-inline-status">No active farm session — select a Story-Arc Zone below.</div>
+              <div class="btn-row">
+                <button class="btn-cyan" id="collectFarmBtn">🌾 Collect Idle Rewards</button>
+                <button class="btn-gold" id="startPvEDuelBtn">⚔️ START AUTO-DUEL</button>
+              </div>
+            </div>
+            <div id="duelLog" class="duel-log">Ready in the Duel Arena. Click START AUTO-DUEL to battle the active zone guardian!</div>
+          </div>
+
+          <div class="grid-2" style="margin-top:18px;">
+            <div class="chamfer-panel">
+              <h2 class="panel-title">🗺️ STORY-ARC FARM ZONES</h2>
+              <div id="zonesList" class="stack"></div>
+            </div>
+            <div class="chamfer-panel">
+              <div class="row-between">
+                <h2 class="panel-title" style="margin:0;">📋 DAILY MISSIONS</h2>
+                <button class="btn-ghost sm" id="refreshQuestsBtn">Refresh</button>
+              </div>
+              <div id="dailyQuestsList" class="stack"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: BOOSTER PACK PEDESTAL & VAULT -->
+        <section id="tab-collection" class="tab-panel">
+          <div class="chamfer-panel pack-chamber">
+            <div class="pack-stage-grid">
+              <div class="pack-pedestal" id="packPedestal" title="Click to open a 5-card Booster Pack!">
+                <div class="pack-aura"></div>
+                <img src="assets/booster-pack.jpg" alt="Booster Pack" class="pack-foil-img" id="packFoilImg" />
+                <div class="pack-flash hidden" id="packFlash"></div>
+              </div>
+              <div class="pack-controls">
+                <h2 class="panel-title">🎁 MILLENNIUM BOOSTER CHAMBER</h2>
+                <p class="muted">Tear open a 5-card holographic booster pack from 14,709+ synced Yu-Gi-Oh! cards. Focus a specific archetype or pull from the full vault.</p>
+                <div class="field" style="max-width:340px;">
+                  <label>ARCHETYPE FOCUS (OPTIONAL)</label>
+                  <input id="packArchetype" type="text" placeholder="e.g. Blue-Eyes, Dark Magician, HERO" />
+                </div>
+                <div class="btn-row">
+                  <button class="btn-cyan" id="openPackDPBtn">🎴 OPEN PACK (200 DP)</button>
+                  <button class="btn-gold" id="openPackSCBtn">💎 PREMIUM PULL (50 SC)</button>
+                </div>
+              </div>
+            </div>
+            <div id="packResultsGrid" class="cards-grid"></div>
+          </div>
+
+          <div class="chamfer-panel" style="margin-top:18px;">
             <div class="row-between">
-              <h2>🏗️ My Saved Decks</h2>
-              <button class="btn gold sm" id="claimStarterDeckBtn">🎁 Claim Free 40-Card Starter Deck</button>
+              <h2 class="panel-title" style="margin:0;">🎒 DUELIST CARD VAULT</h2>
+              <button class="btn-ghost sm" id="refreshCollectionBtn">Refresh</button>
             </div>
-            <div id="savedDecksList" class="stack"></div>
+            <div id="myCardsGrid" class="cards-grid"></div>
           </div>
-          <div class="card">
-            <h2>⚙️ Deck Strategy & Editor</h2>
-            <div class="field">
-              <label>Deck Name</label>
-              <input id="deckNameInput" type="text" value="My Custom Deck" />
+        </section>
+
+        <!-- TAB 3: DECK BUILDER -->
+        <section id="tab-decks" class="tab-panel">
+          <div class="grid-2">
+            <div class="chamfer-panel">
+              <div class="row-between">
+                <h2 class="panel-title" style="margin:0;">🏗️ SAVED DECKS</h2>
+                <button class="btn-gold sm" id="claimStarterDeckBtn">🎁 Claim 40-Card Starter Deck</button>
+              </div>
+              <div id="savedDecksList" class="stack"></div>
+            </div>
+            <div class="chamfer-panel">
+              <h2 class="panel-title">⚙️ DECK STRATEGY & EDITOR</h2>
+              <div class="field"><label>DECK NAME</label><input id="deckNameInput" type="text" value="My Custom Deck" /></div>
+              <div class="btn-row" style="margin-bottom:12px;">
+                <select id="deckSlotSelect" style="max-width:120px;">
+                  <option value="1">Slot 1</option><option value="2">Slot 2</option>
+                  <option value="3">Slot 3</option><option value="4">Slot 4</option><option value="5">Slot 5</option>
+                </select>
+                <select id="deckStrategySelect" style="max-width:190px;">
+                  <option value="Balanced">Balanced</option>
+                  <option value="Aggressive">Aggressive (+10% ATK)</option>
+                  <option value="Control">Control (ATK/DEF avg)</option>
+                  <option value="Exodia">Exodia</option>
+                </select>
+                <button class="btn-cyan" id="saveDeckBtn">Save Active Deck</button>
+              </div>
+              <div id="deckCounterBox" class="status-box">Main Deck: 0 / 40–60 cards.</div>
+              <div id="deckCardsList" class="stack" style="max-height:280px;overflow-y:auto;"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: CARD CODEX -->
+        <section id="tab-cards" class="tab-panel">
+          <div class="chamfer-panel">
+            <div class="row-between">
+              <h2 class="panel-title" style="margin:0;">🃏 OFFICIAL CARD CODEX</h2>
+              <div class="btn-row">
+                <input id="cardArchetype" type="text" placeholder="Search archetype..." style="max-width:220px;" />
+                <select id="cardAttribute" style="max-width:150px;">
+                  <option value="">All Attributes</option>
+                  <option>DARK</option><option>LIGHT</option><option>FIRE</option>
+                  <option>WATER</option><option>EARTH</option><option>WIND</option><option>DIVINE</option>
+                </select>
+                <button class="btn-gold" id="searchCardsBtn">Search</button>
+              </div>
+            </div>
+            <div id="cardsGrid" class="cards-grid"></div>
+          </div>
+        </section>
+
+        <!-- TAB 5: RANKED PVP & KOG -->
+        <section id="tab-pvp" class="tab-panel">
+          <div class="grid-2">
+            <div class="chamfer-panel">
+              <h2 class="panel-title">⚔️ RANKED PVP ARENA</h2>
+              <div id="pvpRankBox" class="status-box">Loading rank...</div>
+              <button class="btn-gold full" id="playPvPBtn">👑 FIND RANK-MATCHED AUTO-DUEL</button>
+              <div id="pvpLastMatch" class="duel-log" style="margin-top:12px;">No PvP duel played yet this session.</div>
+            </div>
+            <div class="chamfer-panel">
+              <div class="row-between">
+                <h2 class="panel-title" style="margin:0;">👑 KING OF GAMES LEADERBOARD</h2>
+                <button class="btn-ghost sm" id="refreshLeaderboardBtn">Refresh</button>
+              </div>
+              <div id="leaderboardList" class="stack"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: GUILDS -->
+        <section id="tab-guilds" class="tab-panel">
+          <div class="grid-2">
+            <div class="chamfer-panel">
+              <h2 class="panel-title">🏰 MY GUILD</h2>
+              <div id="myGuildBox" class="status-box">Not in a guild yet.</div>
+              <div class="btn-row" style="margin-top:10px;">
+                <button class="btn-gold" id="warBattleBtn">⚔️ Fight Guild War</button>
+                <button class="btn-cyan" id="donateVaultBtn">Donate 50 DP</button>
+              </div>
+              <hr />
+              <h3 class="cinzel" style="font-size:0.95rem;color:var(--gold);">FOUND A NEW GUILD</h3>
+              <div class="btn-row">
+                <input id="guildName" type="text" placeholder="Guild Name" style="flex:1;" />
+                <input id="guildTag" type="text" placeholder="TAG" style="max-width:90px;" />
+                <button class="btn-cyan" id="createGuildBtn">Create</button>
+              </div>
+            </div>
+            <div class="chamfer-panel">
+              <div class="row-between">
+                <h2 class="panel-title" style="margin:0;">🌐 TOP GUILDS</h2>
+                <button class="btn-ghost sm" id="refreshGuildsBtn">Refresh</button>
+              </div>
+              <div id="guildsList" class="stack"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 7: MARKET, TRADE & RMT -->
+        <section id="tab-market" class="tab-panel">
+          <div class="grid-2">
+            <div class="chamfer-panel">
+              <div class="row-between">
+                <h2 class="panel-title" style="margin:0;">💹 PLAYER DP MARKET</h2>
+                <button class="btn-ghost sm" id="refreshMarketBtn">Refresh</button>
+              </div>
+              <div id="dpMarketList" class="stack"></div>
+            </div>
+            <div class="chamfer-panel">
+              <div class="row-between">
+                <h2 class="panel-title" style="margin:0;">💰 OFFICIAL RMT EXCHANGE (USD)</h2>
+                <button class="btn-ghost sm" id="refreshRMTBtn">Refresh</button>
+              </div>
+              <div id="rmtWalletBox" class="status-box">Loading RMT wallet...</div>
+              <div class="btn-row" style="margin-bottom:12px;">
+                <button class="btn-cyan sm" id="verifyKYCBtn">Verify KYC (Dev)</button>
+                <button class="btn-gold sm" id="requestPayoutBtn">Withdraw $10.00</button>
+              </div>
+              <div id="rmtMarketList" class="stack"></div>
+            </div>
+          </div>
+          <div class="chamfer-panel" style="margin-top:18px;">
+            <div class="row-between">
+              <h2 class="panel-title" style="margin:0;">🤝 DIRECT ESCROW TRADE</h2>
+              <button class="btn-ghost sm" id="refreshTradesBtn">Refresh</button>
             </div>
             <div class="btn-row" style="margin-bottom:12px;">
-              <select id="deckSlotSelect" style="max-width:130px;">
-                <option value="1">Slot 1</option><option value="2">Slot 2</option>
-                <option value="3">Slot 3</option><option value="4">Slot 4</option><option value="5">Slot 5</option>
-              </select>
-              <select id="deckStrategySelect" style="max-width:180px;">
-                <option value="Balanced">Balanced</option>
-                <option value="Aggressive">Aggressive (+10% ATK)</option>
-                <option value="Control">Control (ATK/DEF avg)</option>
-                <option value="Exodia">Exodia</option>
-              </select>
-              <button class="btn primary" id="saveDeckBtn">Save Active Deck</button>
+              <input id="tradeReceiverId" type="text" placeholder="Receiver Account UUID" style="max-width:260px;" />
+              <input id="tradeOfferCardId" type="number" placeholder="Offered Card ID" style="max-width:160px;" />
+              <input id="tradeRequestCardId" type="number" placeholder="Requested Card ID" style="max-width:160px;" />
+              <button class="btn-cyan" id="sendTradeBtn">Send Offer</button>
             </div>
-            <div id="deckCounterBox" class="status-box">Main Deck: 0 / 40–60 cards. Click a saved deck or claim your free Starter Deck to edit!</div>
-            <div id="deckCardsList" class="stack" style="max-height:260px;overflow-y:auto;"></div>
+            <div id="tradesList" class="stack"></div>
           </div>
-        </div>
-      </div>
+        </section>
 
-      <!-- TAB 2: CARD DATABASE -->
-      <div id="tab-cards" class="tab-panel">
-        <div class="card">
-          <div class="row-between">
-            <h2>🃏 YGOProDeck Card Database</h2>
-            <div class="btn-row">
-              <input id="cardArchetype" type="text" placeholder="Archetype (e.g. Blue-Eyes, Dark Magician)" />
-              <select id="cardAttribute">
-                <option value="">All Attributes</option>
-                <option>DARK</option><option>LIGHT</option><option>FIRE</option>
-                <option>WATER</option><option>EARTH</option><option>WIND</option><option>DIVINE</option>
-              </select>
-              <button class="btn primary" id="searchCardsBtn">Search</button>
+        <!-- TAB 8: STORE & DUEL PASS -->
+        <section id="tab-store" class="tab-panel">
+          <div class="grid-2">
+            <div class="chamfer-panel">
+              <h2 class="panel-title">💎 SOUL CRYSTAL SHOP</h2>
+              <button class="btn-gold full" id="dailyBonusBtn" style="margin-bottom:14px;">🎁 CLAIM DAILY +15 SOUL CRYSTALS</button>
+              <div id="storeItemsList" class="stack"></div>
+            </div>
+            <div class="chamfer-panel">
+              <h2 class="panel-title">🎫 SEASONAL DUEL PASS</h2>
+              <div id="duelPassBox" class="status-box">Loading Duel Pass...</div>
+              <div class="btn-row" style="margin-top:12px;">
+                <button class="btn-gold" id="subGoldPassBtn">Activate Gold Pass ($9.99 / +500 SC)</button>
+                <button class="btn-cyan" id="subShadowPassBtn">Activate Shadow Pass ($19.99 / +1000 SC)</button>
+              </div>
             </div>
           </div>
-          <div id="cardsGrid" class="cards-grid"></div>
-        </div>
-      </div>
+        </section>
+      </main>
+    </div>
 
-      <!-- TAB 3: PVP & KOG -->
-      <div id="tab-pvp" class="tab-panel">
-        <div class="grid-2">
-          <div class="card">
-            <h2>🏆 Ranked PvP Arena</h2>
-            <div id="pvpRankBox" class="status-box">Loading rank...</div>
-            <button class="btn primary full" id="playPvPBtn">⚔️ Find Rank-Matched Auto-Duel</button>
-            <div id="pvpLastMatch" class="duel-log" style="margin-top:12px;">No PvP match played yet.</div>
-          </div>
-          <div class="card">
-            <div class="row-between">
-              <h2>👑 King of Games Leaderboard</h2>
-              <button class="btn sm ghost" id="refreshLeaderboardBtn">Refresh</button>
-            </div>
-            <div id="leaderboardList" class="stack"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB 4: GUILDS -->
-      <div id="tab-guilds" class="tab-panel">
-        <div class="grid-2">
-          <div class="card">
-            <h2>🏰 My Guild</h2>
-            <div id="myGuildBox" class="status-box">Not in a guild yet.</div>
-            <div class="btn-row" id="guildActions" style="margin-top:10px;">
-              <button class="btn gold" id="warBattleBtn">⚔️ Fight Guild War</button>
-              <button class="btn primary" id="donateVaultBtn">Donate 50 DP</button>
-            </div>
-            <hr />
-            <h3>Create New Guild</h3>
-            <div class="btn-row">
-              <input id="guildName" type="text" placeholder="Guild Name" />
-              <input id="guildTag" type="text" placeholder="TAG" style="max-width:90px" />
-              <button class="btn primary" id="createGuildBtn">Create</button>
-            </div>
-          </div>
-          <div class="card">
-            <div class="row-between">
-              <h2>🌐 Top Guilds</h2>
-              <button class="btn sm ghost" id="refreshGuildsBtn">Refresh</button>
-            </div>
-            <div id="guildsList" class="stack"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- TAB 5: MARKET & RMT -->
-      <div id="tab-market" class="tab-panel">
-        <div class="grid-2">
-          <div class="card">
-            <div class="row-between">
-              <h2>💹 Player DP Market</h2>
-              <button class="btn sm ghost" id="refreshMarketBtn">Refresh</button>
-            </div>
-            <div id="dpMarketList" class="stack"></div>
-          </div>
-          <div class="card">
-            <div class="row-between">
-              <h2>💰 Official RMT Marketplace (USD)</h2>
-              <button class="btn sm ghost" id="refreshRMTBtn">Refresh</button>
-            </div>
-            <div id="rmtWalletBox" class="status-box">Loading RMT wallet...</div>
-            <div class="btn-row" style="margin:10px 0;">
-              <button class="btn primary" id="verifyKYCBtn">Verify KYC (Dev)</button>
-              <button class="btn gold" id="requestPayoutBtn">Withdraw $10.00</button>
-            </div>
-            <div id="rmtMarketList" class="stack"></div>
-          </div>
-        </div>
-        <div class="card" style="margin-top:18px;">
-          <div class="row-between">
-            <h2>🤝 Direct Player Trade (Escrow)</h2>
-            <button class="btn sm ghost" id="refreshTradesBtn">Refresh</button>
-          </div>
-          <div class="btn-row" style="margin-bottom:12px;">
-            <input id="tradeReceiverId" type="text" placeholder="Receiver Account UUID" style="max-width:260px;" />
-            <input id="tradeOfferCardId" type="number" placeholder="Offered Card ID" style="max-width:160px;" />
-            <input id="tradeRequestCardId" type="number" placeholder="Requested Card ID" style="max-width:160px;" />
-            <button class="btn primary" id="sendTradeBtn">Send Trade Offer</button>
-          </div>
-          <div id="tradesList" class="stack"></div>
-        </div>
-      </div>
-
-      <!-- TAB 6: STORE & DUEL PASS -->
-      <div id="tab-store" class="tab-panel">
-        <div class="grid-2">
-          <div class="card">
-            <h2>💎 Pay-to-Fast Store (Soul Crystals)</h2>
-            <button class="btn gold full" id="dailyBonusBtn" style="margin-bottom:12px;">🎁 Claim Daily +15 Soul Crystals</button>
-            <div id="storeItemsList" class="stack"></div>
-          </div>
-          <div class="card">
-            <h2>🎫 Seasonal Duel Pass</h2>
-            <div id="duelPassBox" class="status-box">Loading Duel Pass...</div>
-            <div class="btn-row" style="margin-top:12px;">
-              <button class="btn gold" id="subGoldPassBtn">Activate Gold Pass ($9.99 / +500 SC)</button>
-              <button class="btn primary" id="subShadowPassBtn">Activate Shadow Pass ($19.99 / +1000 SC)</button>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
-
-  <!-- Persistent Bottom Live Status Dock -->
-  <footer id="statusDock" class="status-dock hidden">
-    <div class="dock-inner">
+    <!-- BOTTOM PERSISTENT LIVE IDLE DOCK -->
+    <footer id="statusDock" class="status-dock">
       <div class="dock-farm">
         <span class="pulse-dot"></span>
         <span id="dockFarmText">🌾 Idle Farm: Inactive</span>
         <span class="dock-timer" id="dockFarmTimer">00:00:00</span>
         <span class="dock-est" id="dockFarmEst"></span>
-        <button class="btn sm gold" id="dockCollectBtn">Collect</button>
+        <button class="btn-gold sm" id="dockCollectBtn">COLLECT</button>
       </div>
       <div class="dock-pills">
         <button class="dock-pill" id="dockDeckBtn">🏗️ <span id="dockDeckName">No Active Deck</span></button>
         <button class="dock-pill" id="dockCardsBtn">🎒 <span id="dockCardsCount">0</span> Cards</button>
         <button class="dock-pill gold" id="dockQuestsBtn">📋 Quests: <span id="dockQuestsCount">0</span></button>
       </div>
-    </div>
-  </footer>
+    </footer>
+  </div>
 
+  <!-- TOAST & CARD ZOOM MODAL -->
+  <div id="toast" class="toast hidden"></div>
   <div id="cardModal" class="modal-backdrop hidden">
     <div class="modal-card">
       <img id="modalCardImg" src="" alt="Card" />
       <div>
-        <div class="row-between" style="margin-bottom:4px;">
-          <h3 id="modalCardName">Card</h3>
-          <button class="btn sm ghost" id="closeModalBtn">✕</button>
+        <div class="row-between" style="margin-bottom:6px;">
+          <h3 id="modalCardName" class="cinzel">Card</h3>
+          <button class="btn-ghost sm" id="closeModalBtn">✕</button>
         </div>
         <div id="modalCardMeta" class="muted" style="margin-bottom:8px;"></div>
-        <div id="modalCardStats" style="color:var(--gold);font-weight:700;margin-bottom:10px;"></div>
+        <div id="modalCardStats" class="rajdhani" style="color:var(--gold);font-size:1.15rem;font-weight:700;margin-bottom:10px;"></div>
         <div id="modalCardDesc" class="modal-desc"></div>
       </div>
     </div>
