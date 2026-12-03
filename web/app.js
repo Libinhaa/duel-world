@@ -235,7 +235,7 @@ async function ensureDuelArt() {
 function renderSummonedOnSlot(slotId, cardObj, isOpp) {
   const el = document.getElementById(slotId);
   if (!el) return;
-  const img = cardObj?.image_url_small || 'assets/card-back.jpg';
+  const img = cardObj?.image_url_small || 'assets/card-back.jpg?v=ygo';
   const atk = cardObj?.atk != null ? `ATK ${cardObj.atk}` : (cardObj?.name || 'MONSTER').slice(0, 9);
   el.innerHTML = `<div class="summoned-card ${isOpp ? 'opp-card' : ''}"><img src="${img}" alt="" /><div class="summoned-atk">${atk}</div></div>`;
 }
@@ -503,7 +503,7 @@ function renderManualBoard(st, playFX = true) {
     const isDef = m.position === 'DEF';
     const statVal = isDef ? `DEF ${m.def}` : `ATK ${m.atk + (st.spell_buff_atk || 0)}`;
     const canAtt = st.can_attack_turn && !isDef && !m.has_attacked && !st.finished;
-    const imgSrc = m.face_down ? 'assets/card-back.jpg' : (m.image_url_small || 'assets/card-back.jpg');
+    const imgSrc = m.face_down ? 'assets/card-back.jpg?v=ygo' : (m.image_url_small || 'assets/card-back.jpg?v=ygo');
     slotEl.innerHTML = `<div class="summoned-card ${isDef ? 'def-mode' : ''} ${canAtt ? 'can-attack' : ''}" title="${m.name} (${m.position}) — Click to Attack or ⇄ to switch position"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div><button class="pos-btn" title="Switch ATK/DEF">⇄</button></div>`;
     const cardDiv = slotEl.querySelector('.summoned-card');
     cardDiv.querySelector('.pos-btn').onclick = (e) => {
@@ -519,7 +519,7 @@ function renderManualBoard(st, playFX = true) {
   (st.player_traps || []).forEach((tr, idx) => {
     const slotEl = document.getElementById(YOU_ST_SLOTS[idx]);
     if (!slotEl) return;
-    slotEl.innerHTML = `<img src="assets/card-back.jpg" class="set-trap-card" title="Set Trap: ${tr.name}" alt="" />`;
+    slotEl.innerHTML = `<img src="assets/card-back.jpg?v=ygo" class="set-trap-card" title="Set Trap: ${tr.name}" alt="" />`;
   });
 
   // Render Opponent's 5 Monster Zones (clickable to Target Lock)
@@ -528,7 +528,7 @@ function renderManualBoard(st, playFX = true) {
     if (!slotEl) return;
     const isDef = m.position === 'DEF';
     const statVal = isDef ? `DEF ${m.def}` : `ATK ${m.atk}`;
-    slotEl.innerHTML = `<div class="summoned-card opp-card ${isDef ? 'def-mode' : ''} ${idx === selectedTargetSlot ? 'targeted' : ''}" title="Click to Target ${m.name}"><img src="${m.image_url_small || 'assets/card-back.jpg'}" alt="" /><div class="summoned-atk">${statVal}</div></div>`;
+    slotEl.innerHTML = `<div class="summoned-card opp-card ${isDef ? 'def-mode' : ''} ${idx === selectedTargetSlot ? 'targeted' : ''}" title="Click to Target ${m.name}"><img src="${m.image_url_small || 'assets/card-back.jpg?v=ygo'}" alt="" /><div class="summoned-atk">${statVal}</div></div>`;
     slotEl.querySelector('.summoned-card').onclick = () => {
       selectedTargetSlot = idx;
       window.DuelSFX.click();
@@ -546,7 +546,7 @@ function renderManualBoard(st, playFX = true) {
     const el = document.createElement('div');
     el.className = `hand-card ${isSpell ? 'spell-card' : (isTrap ? 'trap-card' : '')}`;
     el.innerHTML = `
-      <img src="${c.image_url_small || 'assets/card-back.jpg'}" alt="${c.name}" />
+      <img src="${c.image_url_small || 'assets/card-back.jpg?v=ygo'}" alt="${c.name}" />
       <div class="hc-name">${c.name}</div>
       <div class="hc-stat">${!isSpell && !isTrap ? `Lv.${c.level} • ${c.atk}/${c.def}` : c.type}</div>
       ${isSpell ? '<div class="hc-tag">✨ ACTIVATE</div>' :
