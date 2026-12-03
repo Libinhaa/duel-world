@@ -128,3 +128,17 @@ func (h *Handler) ClaimStarterDeck(c *fiber.Ctx) error {
 	}
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"deck": deck})
 }
+
+func (h *Handler) DeleteDeck(c *fiber.Ctx) error {
+	if err := h.svc.DeleteDeck(c.Context(), c.Locals("account_id").(string), c.Params("id")); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(fiber.Map{"status": "deleted"})
+}
+
+func (h *Handler) ActivateDeck(c *fiber.Ctx) error {
+	if err := h.svc.ActivateDeck(c.Context(), c.Locals("account_id").(string), c.Params("id")); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(fiber.Map{"status": "activated"})
+}

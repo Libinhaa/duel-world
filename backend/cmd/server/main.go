@@ -145,6 +145,8 @@ func main() {
 	p.Get("/me/decks",       cardH.ListDecks)
 	p.Post("/me/decks",      cardH.SaveDeck)
 	p.Put("/me/decks/:id",   cardH.UpdateDeck)
+	p.Delete("/me/decks/:id", cardH.DeleteDeck)
+	p.Post("/me/decks/:id/activate", cardH.ActivateDeck)
 
 	p.Get("/cards",                        cardH.ListCards)
 	p.Get("/editions",                     cardH.ListEditions)
@@ -274,3 +276,4 @@ func runCardSync(ctx context.Context, svc *cards.Service) {
 		}
 	}
 }
+

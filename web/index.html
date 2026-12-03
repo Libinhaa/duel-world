@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203d" />
+  <link rel="stylesheet" href="styles.css?v=20261203e" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -328,7 +328,7 @@
           <div class="chamfer-panel" style="margin-top:18px;">
             <div class="row-between">
               <h2 class="panel-title" style="margin:0;">🎒 DUELIST CARD VAULT</h2>
-              <button class="btn-ghost sm" id="refreshCollectionBtn">Refresh</button>
+              <div class="btn-row"><button class="btn-cyan sm" id="openManagerFromVaultBtn">🗂️ Manage Collection &amp; Decks</button><button class="btn-ghost sm" id="refreshCollectionBtn">Refresh</button></div>
             </div>
             <div id="myCardsGrid" class="cards-grid"></div>
           </div>
@@ -336,40 +336,18 @@
 
         <!-- TAB 3: DECK BUILDER -->
         <section id="tab-decks" class="tab-panel">
-          <div class="grid-2">
-            <div class="chamfer-panel">
-              <div class="row-between">
-                <h2 class="panel-title" style="margin:0;">🏗️ SAVED DECKS</h2>
+          <div class="chamfer-panel">
+            <div class="row-between" style="flex-wrap:wrap;gap:10px;">
+              <div>
+                <h2 class="panel-title" style="margin:0;">🏗️ DECK LOADOUTS</h2>
+                <div id="deckCollectionSummary" class="muted" style="font-size:0.78rem;margin-top:3px;">Loading collection...</div>
+              </div>
+              <div class="btn-row">
                 <button class="btn-gold sm" id="claimStarterDeckBtn">🎁 Claim 40-Card Starter Deck</button>
+                <button class="btn-cyan" id="openManagerBtn">🗂️ Open Collection &amp; Deck Manager</button>
               </div>
-              <div id="savedDecksList" class="stack"></div>
             </div>
-            <div class="chamfer-panel">
-              <h2 class="panel-title">⚙️ DECK STRATEGY & EDITOR</h2>
-              <div class="field"><label>DECK NAME</label><input id="deckNameInput" type="text" value="My Custom Deck" /></div>
-              <div class="btn-row" style="margin-bottom:12px;">
-                <select id="deckSlotSelect" style="max-width:120px;">
-                  <option value="1">Slot 1</option><option value="2">Slot 2</option>
-                  <option value="3">Slot 3</option><option value="4">Slot 4</option>
-                  <option value="5">Slot 5</option><option value="6">Slot 6</option>
-                </select>
-                <select id="deckStrategySelect" style="max-width:190px;">
-                  <option value="Balanced">Balanced</option>
-                  <option value="Aggressive">Aggressive (+10% ATK)</option>
-                  <option value="Control">Control (ATK/DEF avg)</option>
-                  <option value="Exodia">Exodia</option>
-                </select>
-                <button class="btn-cyan" id="saveDeckBtn">Save Active Deck</button>
-              </div>
-              <div id="deckCounterBox" class="status-box">Main Deck: 0 / 40–60 cards.</div>
-              <div id="deckCardsList" class="stack" style="max-height:220px;overflow-y:auto;"></div>
-              <hr />
-              <div class="row-between" style="margin-bottom:8px;">
-                <strong class="cinzel" style="font-size:0.86rem;color:var(--cyan);">ADD FROM YOUR VAULT</strong>
-                <input id="deckVaultSearch" type="text" placeholder="Filter owned cards..." style="max-width:190px;padding:5px 9px;" />
-              </div>
-              <div id="deckVaultPicker" class="stack" style="max-height:200px;overflow-y:auto;"></div>
-            </div>
+            <div id="deckSlotsGrid" class="dm-slots"></div>
           </div>
         </section>
 
@@ -585,7 +563,8 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203d"></script>
-  <script src="app.js?v=20261203d"></script>
+  <script src="fx.js?v=20261203e"></script>
+  <script src="app.js?v=20261203e"></script>
+  <script src="deckmgr.js?v=20261203e"></script>
 </body>
 </html>

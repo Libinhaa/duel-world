@@ -57,8 +57,7 @@ function resetClientState() {
   manualActionPending = false;
   hudFarmStart = null;
   activityFeed.length = 0;
-  if (typeof editingDeckCards !== 'undefined') editingDeckCards.length = 0;
-  if (typeof ownedVaultCache !== 'undefined') ownedVaultCache.length = 0;
+  window.DeckMgr?.reset();
   hideDuelCardPreview();
   document.getElementById('manualHandTray')?.classList.add('hidden');
   document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
@@ -994,103 +993,7 @@ async function loadMyCards() {
 }
 document.getElementById('refreshCollectionBtn').onclick = loadMyCards;
 
-// ==================== 3. DECK BUILDER ====================
-let editingDeckCards = [];
-let ownedVaultCache = [];
-
-async function loadDecks() {
-  const [{ decks }, { data: myCards }] = await Promise.all([api('/me/decks'), api('/me/cards')]);
-  ownedVaultCache = myCards || [];
-  renderVaultPicker();
-
-  const box = document.getElementById('savedDecksList');
-  box.innerHTML = '';
-  if (!decks || !decks.length) { box.innerHTML = '<div class="muted">No saved decks — claim your free 40-card Starter Deck!</div>'; return; }
-  decks.forEach(d => {
-    const total = (d.cards || []).reduce((a, c) => a + c.quantity, 0);
-    const div = document.createElement('div');
-    div.className = 'list-item';
-    div.innerHTML = `
-      <div><strong>Slot ${d.slot}: ${escapeHtml(d.name)}</strong> ${d.is_active ? '<span style="color:var(--green)">[ACTIVE]</span>' : ''}<div class="muted">${escapeHtml(d.strategy)} • ${total} cards</div></div>
-      <button class="btn-cyan sm">Edit</button>
-    `;
-    div.querySelector('button').onclick = () => {
-      document.getElementById('deckNameInput').value = d.name;
-      document.getElementById('deckSlotSelect').value = String(d.slot);
-      document.getElementById('deckStrategySelect').value = d.strategy;
-      editingDeckCards = (d.cards || []).map(c => ({ card_id: c.card_id, zone: c.zone, quantity: c.quantity, name: c.card?.name || `#${c.card_id}` }));
-      renderDeckEditor();
-    };
-    box.appendChild(div);
-  });
-}
-
-function renderDeckEditor() {
-  const mainCount = editingDeckCards.filter(c => c.zone === 'main').reduce((a, b) => a + b.quantity, 0);
-  const extraCount = editingDeckCards.filter(c => c.zone === 'extra').reduce((a, b) => a + b.quantity, 0);
-  document.getElementById('deckCounterBox').innerHTML =
-    `Main: <strong>${mainCount}</strong>/40–60 • Extra: <strong>${extraCount}</strong>/15 (${mainCount >= 40 && mainCount <= 60 ? '✅ Ready' : '⚠️ Need 40–60 Main'})`;
-  const listEl = document.getElementById('deckCardsList');
-  listEl.innerHTML = '';
-  if (!editingDeckCards.length) { listEl.innerHTML = '<div class="muted">Add cards from your Vault below or click Edit on a saved deck.</div>'; return; }
-  editingDeckCards.forEach((c, idx) => {
-    const div = document.createElement('div');
-    div.className = 'list-item';
-    div.style.padding = '7px 10px';
-    div.innerHTML = `<span>${c.name} <small class="muted">(${c.zone})</small></span><div class="btn-row"><strong>x${c.quantity}</strong><button class="btn-ghost sm rem-c">−</button></div>`;
-    div.querySelector('.rem-c').onclick = () => {
-      if (c.quantity > 1) c.quantity--;
-      else editingDeckCards.splice(idx, 1);
-      renderDeckEditor();
-    };
-    listEl.appendChild(div);
-  });
-}
-
-function renderVaultPicker() {
-  const q = (document.getElementById('deckVaultSearch')?.value || '').toLowerCase();
-  const picker = document.getElementById('deckVaultPicker');
-  if (!picker) return;
-  picker.innerHTML = '';
-  const filtered = ownedVaultCache.filter(pc => (pc.card?.name || '').toLowerCase().includes(q)).slice(0, 30);
-  if (!filtered.length) { picker.innerHTML = '<div class="muted">No matching owned cards. Open Booster Packs first!</div>'; return; }
-  filtered.forEach(pc => {
-    const c = pc.card || {};
-    const isExtra = /Fusion|Synchro|XYZ|Link/i.test(c.type || '');
-    const zone = isExtra ? 'extra' : 'main';
-    const div = document.createElement('div');
-    div.className = 'list-item';
-    div.style.padding = '6px 10px';
-    div.innerHTML = `<span>${c.name} <small class="muted">(own x${pc.quantity})</small></span><button class="btn-cyan sm">+ Add</button>`;
-    div.querySelector('button').onclick = () => {
-      const existing = editingDeckCards.find(x => x.card_id === pc.card_id && x.zone === zone);
-      const curTotal = editingDeckCards.filter(x => x.card_id === pc.card_id).reduce((a, b) => a + b.quantity, 0);
-      if (curTotal >= Math.min(3, pc.quantity)) { toast(`Cannot add more copies of ${c.name}`); return; }
-      if (existing) existing.quantity++;
-      else editingDeckCards.push({ card_id: pc.card_id, zone, quantity: 1, name: c.name });
-      window.DuelSFX.click();
-      renderDeckEditor();
-    };
-    picker.appendChild(div);
-  });
-}
-document.getElementById('deckVaultSearch').oninput = renderVaultPicker;
-document.getElementById('claimStarterDeckBtn').onclick = async () => {
-  try { const { deck } = await api('/cards/starter-deck', 'POST', {}); toast(`Claimed "${deck.name}" (40 cards)!`); refreshHUD(); loadDecks(); }
-  catch (e) { toast(e.message); }
-};
-document.getElementById('saveDeckBtn').onclick = async () => {
-  try {
-    await api('/me/decks', 'POST', {
-      name: document.getElementById('deckNameInput').value.trim(),
-      slot: parseInt(document.getElementById('deckSlotSelect').value, 10),
-      strategy: document.getElementById('deckStrategySelect').value,
-      is_active: true,
-      cards: editingDeckCards.map((c, idx) => ({ card_id: c.card_id, zone: c.zone, quantity: c.quantity, position: idx + 1 })),
-    });
-    toast('Active deck saved!'); refreshHUD(); loadDecks();
-  } catch (e) { toast(e.message); }
-};
+// ==================== 3. DECK BUILDER → see deckmgr.js (Collection & Deck Manager window) ====================
 
 // ==================== 4. CARD CODEX (WITH PAGINATION) ====================
 let codexOffset = 0;

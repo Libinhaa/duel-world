@@ -241,3 +241,45 @@ func (s *Service) SaveDeck(ctx context.Context, accountID string, deckID string,
 		Cards:     req.Cards,
 	}, nil
 }
+
+// DeleteDeck removes a saved deck (and its cards) owned by the account.
+func (s *Service) DeleteDeck(ctx context.Context, accountID, deckID string) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var owner string
+	if err := tx.QueryRow(ctx, `SELECT account_id::text FROM player_decks WHERE id = $1 FOR UPDATE`, deckID).Scan(&owner); err != nil || owner != accountID {
+		return fmt.Errorf("deck not found or unauthorized")
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM deck_cards WHERE deck_id = $1`, deckID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `DELETE FROM player_decks WHERE id = $1 AND account_id = $2`, deckID, accountID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
+
+// ActivateDeck marks one saved deck as the active duel deck.
+func (s *Service) ActivateDeck(ctx context.Context, accountID, deckID string) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var owner string
+	if err := tx.QueryRow(ctx, `SELECT account_id::text FROM player_decks WHERE id = $1 FOR UPDATE`, deckID).Scan(&owner); err != nil || owner != accountID {
+		return fmt.Errorf("deck not found or unauthorized")
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_decks SET is_active = FALSE WHERE account_id = $1`, accountID); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE player_decks SET is_active = TRUE, updated_at = NOW() WHERE id = $1`, deckID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}
