@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203f" />
+  <link rel="stylesheet" href="styles.css?v=20261203g" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -105,6 +105,7 @@
           </div>
           <div class="stamina-track"><div class="stamina-fill" id="hudStaminaBar"></div></div>
         </div>
+        <button class="vip-hud-badge" id="hudVipBtn" title="VIP Auto-Farm Status — Click to open VIP Center">👑 VIP 0</button>
         <div class="pass-badge" id="hudPassTier">FREE</div>
         <button class="icon-btn" id="hudSfxBtn" title="Toggle Sound FX">🔊</button>
         <button class="icon-btn" id="hudBellBtn" title="Activity Feed">🔔<span class="bell-dot hidden" id="hudBellDot"></span></button>
@@ -265,9 +266,9 @@
               <div class="btn-row">
                 <select id="rivalSelect" style="max-width:190px;padding:7px 10px;" title="Select Zone Guardian Rival"></select>
                 <select id="duelDifficultySelect" style="max-width:130px;padding:7px 8px;" title="PvE Difficulty Tier">
-                  <option value="normal" selected>Normal (5⚡)</option>
-                  <option value="hard">Hard (10⚡ • 2.2x)</option>
-                  <option value="shadow">Shadow (15⚡ • 3.8x)</option>
+                  <option value="normal" selected>Normal (1.0x)</option>
+                  <option value="hard">Hard (2.2x)</option>
+                  <option value="shadow">Shadow (3.8x)</option>
                 </select>
                 <select id="duelSpeedSelect" style="max-width:74px;padding:7px 8px;" title="Auto-Duel Animation Speed">
                   <option value="280">1x</option>
@@ -275,10 +276,16 @@
                   <option value="70">4x</option>
                 </select>
                 <button class="btn-cyan" id="collectFarmBtn">🌾 Collect</button>
-                <button class="btn-gold" id="startPvEDuelBtn">⚔️ AUTO-DUEL (-5⚡)</button>
-                <button class="btn-cyan" id="startManualPvEBtn">🎮 MANUAL PvE (-5⚡)</button>
+                <button class="btn-gold" id="startPvEDuelBtn">⚔️ AUTO-DUEL</button>
+                <button class="btn-cyan" id="startManualPvEBtn">🎮 MANUAL PvE</button>
                 <button class="btn-ghost" id="autoDuelX3Btn">🔁 x3</button>
+                <button class="btn-vip" id="vipAutoFarmToggleBtn" title="VIP 1+ Continuous Auto-Farm Loop">🤖 VIP AUTO-FARM: OFF</button>
               </div>
+            </div>
+            <div id="vipAutoFarmBanner" class="vip-live-banner hidden">
+              <span class="pulse-dot"></span>
+              <span id="vipAutoFarmStats">🤖 VIP Auto-Farm Active • 0W / 0L • +0 DP • 0 Drops</span>
+              <button class="btn-ghost sm" id="vipStopBannerBtn">⏹ Stop</button>
             </div>
             <div id="duelLog" class="duel-log">Ready in the Duel Arena. Click START AUTO-DUEL to battle the active zone guardian!</div>
           </div>
@@ -307,7 +314,7 @@
                   <span class="pve-pill ok" id="towerLPBadge">Carry-Over LP: 8000 / 8000</span>
                 </div>
                 <div class="btn-row">
-                  <button class="btn-gold" id="towerFightBtn">⚔️ CLIMB FLOOR (-5⚡)</button>
+                  <button class="btn-gold" id="towerFightBtn">⚔️ CLIMB FLOOR</button>
                   <button class="btn-ghost sm" data-blessing="reset">↺ Reset Run</button>
                 </div>
               </div>
@@ -553,8 +560,24 @@
           </div>
         </section>
 
-        <!-- TAB 8: STORE & DUEL PASS -->
+        <!-- TAB 8: STORE, VIP AUTO-FARM & DUEL PASS -->
         <section id="tab-store" class="tab-panel">
+          <div class="chamfer-panel" style="margin-bottom:18px;">
+            <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+              <div>
+                <h2 class="panel-title" style="margin:0;">👑 VIP AUTO-FARM CENTER</h2>
+                <div class="muted" style="font-size:0.78rem;margin-top:3px;">Unlock continuous hands-free PvE Auto-Farm, Auto-Collect Idle Rewards, up to 3.0x Farm Speed &amp; 72h Offline Cap (1 SC = 1 VIP Pt • +25 Free Daily VIP Pts).</div>
+              </div>
+              <div class="btn-row">
+                <button class="btn-cyan sm" id="vipDailyClaimBtn">🎁 Daily +25 VIP Pts</button>
+                <button class="btn-gold sm" id="vipUpgrade100Btn">⬆️ Upgrade +100 SC</button>
+                <button class="btn-gold sm" id="vipUpgrade250Btn">⬆️ Upgrade +250 SC</button>
+              </div>
+            </div>
+            <div id="vipStatusBox" class="status-box" style="margin-bottom:12px;">Loading VIP status...</div>
+            <div id="vipTiersGrid" class="vip-tiers-grid"></div>
+          </div>
+
           <div class="grid-2">
             <div class="chamfer-panel">
               <h2 class="panel-title">💎 SOUL CRYSTAL SHOP</h2>
@@ -622,9 +645,10 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203f"></script>
-  <script src="app.js?v=20261203f"></script>
-  <script src="deckmgr.js?v=20261203f"></script>
-  <script src="pve.js?v=20261203f"></script>
+  <script src="fx.js?v=20261203g"></script>
+  <script src="app.js?v=20261203g"></script>
+  <script src="deckmgr.js?v=20261203g"></script>
+  <script src="pve.js?v=20261203g"></script>
+  <script src="vip.js?v=20261203g"></script>
 </body>
 </html>

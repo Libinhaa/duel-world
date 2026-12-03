@@ -22,13 +22,11 @@
     switchPveMode(btn.dataset.pve);
   });
 
-  // Update stamina cost labels when difficulty changes
+  // Energy cost is currently disabled (0⚡) across all PvE modes
   const diffSel = $('duelDifficultySelect');
   function syncDifficultyLabels() {
-    const d = diffSel?.value || 'normal';
-    const cost = d === 'shadow' ? 15 : d === 'hard' ? 10 : 5;
-    if ($('startPvEDuelBtn')) $('startPvEDuelBtn').textContent = `⚔️ AUTO-DUEL (-${cost}⚡)`;
-    if ($('startManualPvEBtn')) $('startManualPvEBtn').textContent = `🎮 MANUAL PvE (-${cost}⚡)`;
+    if ($('startPvEDuelBtn')) $('startPvEDuelBtn').textContent = '⚔️ AUTO-DUEL';
+    if ($('startManualPvEBtn')) $('startManualPvEBtn').textContent = '🎮 MANUAL PvE';
   }
   diffSel?.addEventListener('change', syncDifficultyLabels);
 

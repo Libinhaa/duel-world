@@ -939,3 +939,88 @@ body.dm-lock { overflow: hidden; }
 .gold-txt { color: var(--gold-bright); }
 .cyan-txt { color: var(--cyan); }
 .purp-txt { color: var(--purple); }
+
+/* ==================== VIP AUTO-FARM UI ==================== */
+.vip-hud-badge {
+  background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(245, 185, 53, 0.28));
+  border: 1px solid rgba(245, 185, 53, 0.65);
+  color: var(--gold-bright);
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  font-size: 0.78rem;
+  letter-spacing: 0.05em;
+  padding: 5px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.vip-hud-badge:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 0 12px rgba(245, 185, 53, 0.45);
+}
+.vip-hud-badge.active-vip {
+  background: linear-gradient(135deg, rgba(245, 185, 53, 0.35), rgba(168, 85, 247, 0.4));
+  box-shadow: 0 0 10px rgba(245, 185, 53, 0.35);
+}
+.btn-vip {
+  background: linear-gradient(135deg, #6d28d9, #b45309);
+  border: 1px solid rgba(245, 185, 53, 0.75);
+  color: #fff;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 8px 13px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: filter 0.15s ease, box-shadow 0.15s ease;
+}
+.btn-vip:hover { filter: brightness(1.12); box-shadow: 0 0 12px rgba(168, 85, 247, 0.45); }
+.btn-vip.running {
+  background: linear-gradient(135deg, #059669, #0284c7);
+  border-color: #34d399;
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.55);
+}
+.vip-live-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(16, 185, 129, 0.16), rgba(139, 92, 246, 0.18));
+  border: 1px solid rgba(52, 211, 153, 0.5);
+  font-size: 0.82rem;
+  color: #e2e8f0;
+}
+.vip-progress-track {
+  margin-top: 8px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.vip-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #a855f7, #f5b935);
+  transition: width 0.3s ease;
+}
+.vip-tiers-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 10px;
+}
+.vip-tier-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  padding: 11px 13px;
+}
+.vip-tier-card.unlocked {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+.vip-tier-card.current {
+  border-color: rgba(245, 185, 53, 0.85);
+  background: linear-gradient(135deg, rgba(245, 185, 53, 0.12), rgba(168, 85, 247, 0.12));
+  box-shadow: 0 0 14px rgba(245, 185, 53, 0.22);
+}

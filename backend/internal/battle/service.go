@@ -480,6 +480,9 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 }
 
 func (s *Service) consumeStamina(ctx context.Context, accountID string, cost int) error {
+	if cost <= 0 {
+		return nil
+	}
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return err

@@ -83,12 +83,26 @@ func (s *Service) StartFarm(ctx context.Context, accountID string, zoneID, subZo
 		accountID); err != nil {
 		return nil, fmt.Errorf("deactivate: %w", err)
 	}
+	// Apply player's VIP tier speed multiplier & offline cap when starting a farm session
+	vipMult := 1.0
+	vipCap := 12
+	var vipLvl int
+	if err := tx.QueryRow(ctx, `SELECT vip_level FROM player_vip WHERE account_id = $1`, accountID).Scan(&vipLvl); err == nil && vipLvl > 0 {
+		mults := []float64{1.0, 1.25, 1.5, 2.0, 2.5, 3.0}
+		caps := []int{12, 18, 24, 36, 48, 72}
+		if vipLvl > 5 {
+			vipLvl = 5
+		}
+		vipMult = mults[vipLvl]
+		vipCap = caps[vipLvl]
+	}
+
 	var sess FarmSession
 	err = tx.QueryRow(ctx, `
-		INSERT INTO player_farm_sessions (account_id,zone_id,subzone_id,speed_multiplier,is_active)
-		VALUES ($1,$2,$3,1.0,TRUE)
+		INSERT INTO player_farm_sessions (account_id,zone_id,subzone_id,offline_cap_hours,speed_multiplier,is_active)
+		VALUES ($1,$2,$3,$4,$5,TRUE)
 		RETURNING id,account_id,zone_id,subzone_id,started_at,last_collected,offline_cap_hours,speed_multiplier,is_active`,
-		accountID, zoneID, subArg,
+		accountID, zoneID, subArg, vipCap, vipMult,
 	).Scan(&sess.ID, &sess.AccountID, &sess.ZoneID, &sess.SubZoneID,
 		&sess.StartedAt, &sess.LastCollected, &sess.OfflineCapHours, &sess.SpeedMultiplier, &sess.IsActive)
 	if err != nil {
@@ -143,6 +157,15 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 	isSpotlight := rotWeek >= 0 && rotWeek == (isoWeek%3)
 
 	reward := s.calcRewards(hours, zoneBaseSpeed*effectiveMult)
+	// Apply VIP DP bonus (+10% .. +75%)
+	var vipLvl int
+	if err := tx.QueryRow(ctx, `SELECT vip_level FROM player_vip WHERE account_id = $1`, accountID).Scan(&vipLvl); err == nil && vipLvl > 0 {
+		dpBonuses := []float64{1.0, 1.10, 1.20, 1.35, 1.50, 1.75}
+		if vipLvl > 5 {
+			vipLvl = 5
+		}
+		reward.DuelPoints = int64(float64(reward.DuelPoints) * dpBonuses[vipLvl])
+	}
 	if isSpotlight {
 		reward.DuelPoints = int64(float64(reward.DuelPoints) * 1.5)
 		if len(reward.CardsDropped) > 0 {

@@ -36,9 +36,11 @@ type HUDSnapshot struct {
 	ActiveDeckStrat   string     `json:"active_deck_strategy"`
 	GuildTag          string     `json:"guild_tag"`
 	GuildName         string     `json:"guild_name"`
-	DuelPassTier      string     `json:"duel_pass_tier"`
-	QuestsReadyCount  int        `json:"quests_ready_count"`
-	TotalCardsOwned   int        `json:"total_cards_owned"`
+	DuelPassTier       string     `json:"duel_pass_tier"`
+	VIPLevel           int        `json:"vip_level"`
+	VIPAutoFarmEnabled bool       `json:"vip_autofarm_enabled"`
+	QuestsReadyCount   int        `json:"quests_ready_count"`
+	TotalCardsOwned    int        `json:"total_cards_owned"`
 }
 
 func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSnapshot, error) {
@@ -125,6 +127,11 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 		WHERE account_id = $1 AND is_active = TRUE AND expires_at > NOW()
 		ORDER BY activated_at DESC LIMIT 1`, accountID,
 	).Scan(&h.DuelPassTier)
+
+	// VIP Auto-Farm status
+	_ = s.db.QueryRow(ctx, `
+		SELECT vip_level, autofarm_enabled FROM player_vip WHERE account_id = $1`, accountID,
+	).Scan(&h.VIPLevel, &h.VIPAutoFarmEnabled)
 
 	// Total cards owned
 	_ = s.db.QueryRow(ctx, `

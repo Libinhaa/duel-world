@@ -24,11 +24,11 @@ type DifficultyConfig struct {
 func NormalizeDifficulty(d string) DifficultyConfig {
 	switch strings.ToLower(strings.TrimSpace(d)) {
 	case "hard":
-		return DifficultyConfig{Key: "hard", StaminaCost: 10, RewardMult: 2.2, NPCATKBonus: 200, ShadowEss: 1}
+		return DifficultyConfig{Key: "hard", StaminaCost: 0, RewardMult: 2.2, NPCATKBonus: 200, ShadowEss: 1}
 	case "shadow":
-		return DifficultyConfig{Key: "shadow", StaminaCost: 15, RewardMult: 3.8, NPCATKBonus: 400, ShadowEss: 3}
+		return DifficultyConfig{Key: "shadow", StaminaCost: 0, RewardMult: 3.8, NPCATKBonus: 400, ShadowEss: 3}
 	default:
-		return DifficultyConfig{Key: "normal", StaminaCost: 5, RewardMult: 1.0, NPCATKBonus: 0, ShadowEss: 0}
+		return DifficultyConfig{Key: "normal", StaminaCost: 0, RewardMult: 1.0, NPCATKBonus: 0, ShadowEss: 0}
 	}
 }
 
@@ -320,9 +320,6 @@ type TowerFightResult struct {
 }
 
 func (s *Service) FightTowerFloor(ctx context.Context, accountID string) (*TowerFightResult, error) {
-	if err := s.consumeStamina(ctx, accountID, 5); err != nil {
-		return nil, err
-	}
 	deckCards, _, err := s.loadPlayerDeck(ctx, accountID, "")
 	if err != nil {
 		return nil, err

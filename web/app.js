@@ -58,6 +58,7 @@ function resetClientState() {
   hudFarmStart = null;
   activityFeed.length = 0;
   window.DeckMgr?.reset();
+  window.VIPHub?.stopLoop();
   hideDuelCardPreview();
   document.getElementById('manualHandTray')?.classList.add('hidden');
   document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
@@ -224,6 +225,11 @@ async function refreshHUD() {
     document.getElementById('hudEssence').textContent = h.shadow_essence.toLocaleString();
     document.getElementById('hudUSD').textContent = `$${(h.rmt_usd_cents / 100).toFixed(2)}`;
     document.getElementById('hudPassTier').textContent = `${(h.duel_pass_tier || 'free').toUpperCase()} PASS`;
+    const vipBtn = document.getElementById('hudVipBtn');
+    if (vipBtn) {
+      vipBtn.textContent = `👑 VIP ${h.vip_level || 0}${h.vip_autofarm_enabled ? ' • AUTO' : ''}`;
+      vipBtn.classList.toggle('active-vip', (h.vip_level || 0) >= 1);
+    }
 
     if (h.active_farm_zone && h.farm_last_collected) {
       document.getElementById('dockFarmText').textContent = `🌾 ${h.active_farm_zone} (${h.active_farm_speed.toFixed(1)}x)`;
@@ -253,6 +259,7 @@ async function enterApp() {
     await loadFarmStatus();
     await loadDailyQuests();
     window.PvEHub?.loadPveCampaign();
+    window.VIPHub?.loadVIP();
   } catch (e) {
     resetClientState();
   }
@@ -622,7 +629,8 @@ async function executePvEDuel(fastMode = false) {
     logEl.textContent += `\n=== ${duel.player_won ? '🏆 VICTORY' : '💀 DEFEAT'} (${duel.turns_played} turns) ===\n+${duel.dp_awarded} DP | +${duel.xp_awarded} XP (Lv.${duel.new_duelist_level})${dropTxt}\n`;
     logEl.scrollTop = logEl.scrollHeight;
     refreshHUD(); loadDailyQuests();
-  } catch (e) { toast(e.message); }
+    return duel;
+  } catch (e) { toast(e.message); return null; }
   finally { duelRunning = false; }
 }
 
@@ -1261,6 +1269,7 @@ document.getElementById('sendTradeBtn').onclick = async () => {
 
 // ==================== 8. STORE & DUEL PASS ====================
 async function loadStore() {
+  window.VIPHub?.loadVIP();
   const [cat, pass] = await Promise.all([api('/store/catalog'), api('/pass/status')]);
   document.getElementById('duelPassBox').innerHTML = `Season ${pass.season} • Active Tier: <strong style="color:var(--gold-bright)">${escapeHtml(pass.tier.toUpperCase())}</strong> • Level ${pass.tier_reached}`;
   const box = document.getElementById('storeItemsList');

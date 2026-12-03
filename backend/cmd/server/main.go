@@ -219,10 +219,14 @@ func main() {
 	p.Post("/rmt/payout",           rmtH.RequestPayout)
 	p.Post("/rmt/kyc/verify",       rmtH.VerifyKYC)
 
-	// Phase 3: Pay-to-Fast Store & Duel Pass
+	// Phase 3: Pay-to-Fast Store, Duel Pass & VIP Auto-Farm
 	p.Get("/store/catalog",        monH.GetCatalog)
 	p.Post("/store/daily-bonus",   monH.ClaimDailyBonus)
 	p.Post("/store/spend",         monH.SpendSC)
+	p.Get("/vip/status",           monH.GetVIPStatus)
+	p.Post("/vip/upgrade",         monH.UpgradeVIP)
+	p.Post("/vip/autofarm/toggle", monH.ToggleVIPAutoFarm)
+	p.Post("/vip/daily-claim",     monH.ClaimDailyVIP)
 	p.Get("/pass/status",          monH.GetDuelPass)
 	p.Post("/pass/subscribe",      monH.SubscribeDuelPass)
 	p.Get("/quests/daily",         monH.GetDailyQuests)
