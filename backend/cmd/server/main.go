@@ -156,8 +156,10 @@ func main() {
 	p.Put("/trades/:id/confirm",  tradeH.ConfirmTrade)
 	p.Put("/trades/:id/cancel",   tradeH.CancelTrade)
 
-	p.Post("/duels/pve",          battleH.StartPvEDuel)
-	p.Get("/duels/logs",          battleH.ListLogs)
+	p.Post("/duels/pve",              battleH.StartPvEDuel)
+	p.Post("/duels/pve/manual/start", battleH.StartManualPvE)
+	p.Post("/duels/pve/manual/:id/action", battleH.DoManualAction)
+	p.Get("/duels/logs",              battleH.ListLogs)
 
 	// Phase 2: PvP Arena & King of Games Ranking
 	p.Post("/pvp/match",          pvpH.PlayMatch)

@@ -217,7 +217,8 @@
                 </div>
               </div>
 
-              <!-- Live Attack Beam, Clash Banner, Floating Damage & Result Overlay -->
+              <!-- Live Attack Beam, Field Spell/Trap FX, Clash Banner, Floating Damage & Result Overlay -->
+              <div id="fieldFxOverlay" class="field-fx-overlay hidden"></div>
               <div id="attackBeam" class="attack-beam hidden"></div>
               <div id="battleClashBanner" class="clash-banner hidden">⚔️ DIRECT ATTACK!</div>
               <div id="floatingDmg" class="floating-dmg hidden">-1500</div>
@@ -227,17 +228,34 @@
               </div>
             </div>
 
+            <!-- INTERACTIVE MANUAL PVE HAND TRAY (PvE ONLY) -->
+            <div id="manualHandTray" class="manual-hand-tray hidden">
+              <div class="manual-bar-top">
+                <div>
+                  <span style="color:var(--gold-bright);">🎮 MANUAL PvE DUEL</span>
+                  <span id="manualTurnInfo" class="muted" style="margin-left:8px;">Turn 1 • Click a card in Hand to Play, or click your glowing Green Monster on the field to Attack!</span>
+                </div>
+                <div class="btn-row">
+                  <span class="z-pill speed" id="manualDeckLeft">Deck: 35</span>
+                  <span class="z-pill" id="manualTrapsSet">Traps Set: 0</span>
+                  <button class="btn-gold sm" id="manualEndTurnBtn">⏭️ END TURN</button>
+                </div>
+              </div>
+              <div id="manualHandCards" class="hand-cards-row"></div>
+            </div>
+
             <div class="stage-controls">
               <div id="farmStatusBox" class="farm-inline-status">No active farm session — select a Story-Arc Zone below.</div>
               <div class="btn-row">
-                <select id="rivalSelect" style="max-width:210px;padding:7px 10px;" title="Select Zone Guardian Rival"></select>
-                <select id="duelSpeedSelect" style="max-width:86px;padding:7px 8px;" title="Duel Animation Speed">
-                  <option value="260">1x</option>
-                  <option value="140" selected>2x</option>
-                  <option value="60">4x</option>
+                <select id="rivalSelect" style="max-width:200px;padding:7px 10px;" title="Select Zone Guardian Rival"></select>
+                <select id="duelSpeedSelect" style="max-width:78px;padding:7px 8px;" title="Auto-Duel Animation Speed">
+                  <option value="280">1x</option>
+                  <option value="160" selected>2x</option>
+                  <option value="70">4x</option>
                 </select>
                 <button class="btn-cyan" id="collectFarmBtn">🌾 Collect</button>
                 <button class="btn-gold" id="startPvEDuelBtn">⚔️ AUTO-DUEL (-5⚡)</button>
+                <button class="btn-cyan" id="startManualPvEBtn">🎮 MANUAL PvE (-5⚡)</button>
                 <button class="btn-ghost" id="autoDuelX3Btn">🔁 x3</button>
               </div>
             </div>

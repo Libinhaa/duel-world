@@ -343,10 +343,72 @@ document.getElementById('duelOutcomeOverlay').onclick = () => {
   document.getElementById('duelOutcomeOverlay').classList.add('hidden');
 };
 
+function animateSlot(slotId, cls) {
+  const el = document.getElementById(slotId)?.querySelector('.summoned-card');
+  if (!el) return;
+  el.classList.remove('lunge-up', 'lunge-down', 'hit-flash', 'tribute-burst');
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+
+function triggerFieldWave(cls) {
+  const fx = document.getElementById('fieldFxOverlay');
+  if (!fx) return;
+  fx.className = `field-fx-overlay ${cls}`;
+  void fx.offsetWidth;
+  setTimeout(() => fx.classList.add('hidden'), 560);
+}
+
+function playDuelEventVisual(ev, youSlot, oppSlot) {
+  const beam = document.getElementById('attackBeam');
+  const dmg = ev.damage || 0;
+  const isPlayer = ev.actor === 'player';
+
+  if (ev.card && ev.action !== 'trap_set') {
+    renderSummonedOnSlot(youSlot, { name: ev.card, image_url_small: ev.card_image, atk: ev.card_atk || null }, false);
+  }
+  if (ev.opp_card) {
+    renderSummonedOnSlot(oppSlot, { name: ev.opp_card, image_url_small: ev.opp_card_image, atk: ev.opp_card_atk || null }, true);
+  }
+
+  if (ev.action === 'tribute_summon' || ev.action === 'summon') {
+    window.DuelSFX.summon();
+    animateSlot(isPlayer ? youSlot : oppSlot, ev.action === 'tribute_summon' ? 'tribute-burst' : 'lunge-up');
+    triggerDuelFX(ev.action === 'tribute_summon' ? `★ TRIBUTE SUMMON: ${ev.card}` : `⚔️ SUMMON: ${ev.card || ev.opp_card}`, 0, ev.action === 'tribute_summon');
+  } else if (ev.action === 'spell') {
+    window.DuelSFX.summon();
+    triggerFieldWave('spell-wave');
+    triggerDuelFX(`✨ SPELL: ${ev.card}`, dmg, dmg >= 500);
+  } else if (ev.action === 'trap_chain') {
+    window.DuelSFX.summon();
+    triggerFieldWave('trap-chain-fx');
+    beam.className = 'attack-beam';
+    void beam.offsetWidth;
+    animateSlot(oppSlot, 'hit-flash');
+    triggerDuelFX(`⚡ CHAIN LINK 2: ${ev.card}!`, dmg, true);
+  } else if (ev.action === 'synergy') {
+    triggerDuelFX(`✦ SYNERGY ACTIVE`, 0, false);
+  } else if (ev.action === 'attack' || ev.action === 'direct_attack') {
+    beam.className = `attack-beam ${isPlayer ? '' : 'opp-beam'}`;
+    void beam.offsetWidth;
+    window.DuelSFX.attack();
+    if (isPlayer) {
+      animateSlot(youSlot, 'lunge-up');
+      animateSlot(oppSlot, 'hit-flash');
+    } else {
+      animateSlot(oppSlot, 'lunge-down');
+      animateSlot(youSlot, 'hit-flash');
+    }
+    const prefix = ev.action === 'direct_attack' ? '💥 DIRECT ATTACK: ' : '⚔️ ';
+    triggerDuelFX(`${prefix}${ev.card || ev.opp_card || ev.action}`, dmg, dmg >= 700 || ev.action === 'direct_attack');
+  }
+}
+
 let duelRunning = false;
 async function executePvEDuel(fastMode = false) {
   if (duelRunning) return;
   duelRunning = true;
+  document.getElementById('manualHandTray').classList.add('hidden');
   try {
     window.DuelSFX.summon();
     document.getElementById('duelOutcomeOverlay').classList.add('hidden');
@@ -358,39 +420,14 @@ async function executePvEDuel(fastMode = false) {
 
     const youSlots = ['youCenterSlot', 'youSlotL', 'youSlotR'];
     const oppSlots = ['oppCenterSlot', 'oppSlotL', 'oppSlotR'];
-    const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '140', 10);
-    const stepDelay = fastMode ? Math.min(75, speedVal) : speedVal;
+    const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10);
+    const stepDelay = fastMode ? Math.min(80, speedVal) : speedVal;
 
     for (let i = 0; i < (duel.events || []).length; i++) {
       const ev = duel.events[i];
       await new Promise(r => setTimeout(r, stepDelay));
-      const dmg = ev.damage || 0;
-      const isPlayer = ev.actor === 'player';
       updateLPBars(ev.player_lp, ev.opponent_lp);
-
-      // Render the REAL cards from the server's battle events!
-      if (ev.card) {
-        renderSummonedOnSlot(youSlots[i % 3], { name: ev.card, image_url_small: ev.card_image, atk: ev.card_atk || null }, false);
-      }
-      if (ev.opp_card) {
-        renderSummonedOnSlot(oppSlots[i % 3], { name: ev.opp_card, image_url_small: ev.opp_card_image, atk: ev.opp_card_atk || null }, true);
-      }
-
-      if (ev.action === 'trap_chain') {
-        beam.className = 'attack-beam';
-        void beam.offsetWidth;
-        window.DuelSFX.summon();
-        triggerDuelFX(`⚡ CHAIN LINK 2: ${ev.card}!`, dmg, true);
-      } else if (ev.action === 'synergy') {
-        triggerDuelFX(`✦ SYNERGY: ${duel.archetype_bonus}`, 0, false);
-      } else {
-        beam.className = `attack-beam ${isPlayer ? '' : 'opp-beam'}`;
-        void beam.offsetWidth;
-        window.DuelSFX.attack();
-        const prefix = ev.action === 'direct_attack' ? '💥 DIRECT ATTACK: ' : (ev.action === 'spell' ? '✨ SPELL: ' : '⚔️ ');
-        triggerDuelFX(`${prefix}${ev.card || ev.opp_card || ev.action}`, dmg, dmg >= 700 || ev.action === 'direct_attack');
-      }
-
+      playDuelEventVisual(ev, youSlots[i % 3], oppSlots[i % 3]);
       logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
       logEl.scrollTop = logEl.scrollHeight;
     }
@@ -424,6 +461,100 @@ document.getElementById('autoDuelX3Btn').onclick = async () => {
   }
   toast('✅ 3x Auto-Duel Blitz complete!');
 };
+
+// ==================== MANUAL PvE DUEL MODE ====================
+let manualState = null;
+
+function renderManualBoard(st) {
+  manualState = st;
+  updateLPBars(st.player_lp, st.opponent_lp, st.opponent_name);
+  document.getElementById('manualHandTray').classList.remove('hidden');
+  document.getElementById('manualDeckLeft').textContent = `Deck: ${st.deck_remaining}`;
+  document.getElementById('manualTrapsSet').textContent = `Traps Set: ${(st.player_traps || []).length}`;
+  document.getElementById('manualTurnInfo').textContent =
+    `Turn ${st.turn} • ${st.summoned_this_turn ? 'Summon used' : 'Can Summon'} • Click Hand cards to Play, or Glowing Green Monsters to Attack!`;
+
+  const youSlots = ['youCenterSlot', 'youSlotL', 'youSlotR'];
+  const oppSlots = ['oppCenterSlot', 'oppSlotL', 'oppSlotR'];
+  youSlots.forEach(id => { document.getElementById(id).innerHTML = ''; });
+  oppSlots.forEach(id => { document.getElementById(id).innerHTML = ''; });
+
+  (st.player_field || []).forEach((m, idx) => {
+    const slotEl = document.getElementById(youSlots[idx]);
+    if (!slotEl) return;
+    const atk = m.atk + (st.spell_buff_atk || 0);
+    const canAtt = !m.has_attacked && !st.finished;
+    slotEl.innerHTML = `<div class="summoned-card ${canAtt ? 'can-attack' : ''}" title="${canAtt ? 'Click to Attack!' : 'Already attacked'}"><img src="${m.image_url_small || 'assets/card-back.jpg'}" alt="" /><div class="summoned-atk">${atk}</div></div>`;
+    if (canAtt) {
+      slotEl.querySelector('.summoned-card').onclick = () => sendManualAction({ action: 'attack', attacker_slot: idx, target_slot: 0 });
+    }
+  });
+
+  (st.opponent_field || []).forEach((m, idx) => {
+    const slotEl = document.getElementById(oppSlots[idx]);
+    if (!slotEl) return;
+    slotEl.innerHTML = `<div class="summoned-card opp-card"><img src="${m.image_url_small || 'assets/card-back.jpg'}" alt="" /><div class="summoned-atk">${m.atk}</div></div>`;
+  });
+
+  // Render interactive Hand
+  const handEl = document.getElementById('manualHandCards');
+  handEl.innerHTML = '';
+  (st.hand || []).forEach((c, idx) => {
+    const isSpell = /Spell/i.test(c.type || '');
+    const isTrap = /Trap/i.test(c.type || '');
+    const tag = isSpell ? '✨ ACTIVATE' : (isTrap ? '🟣 SET TRAP' : (c.level >= 5 ? `★ TRIBUTE (Lv.${c.level})` : `⚔️ SUMMON (Lv.${c.level})`));
+    const el = document.createElement('div');
+    el.className = `hand-card ${isSpell ? 'spell-card' : (isTrap ? 'trap-card' : '')}`;
+    el.innerHTML = `
+      <img src="${c.image_url_small || 'assets/card-back.jpg'}" alt="${c.name}" />
+      <div class="hc-name">${c.name}</div>
+      <div class="hc-stat">${!isSpell && !isTrap ? `ATK ${c.atk} / DEF ${c.def}` : c.type}</div>
+      <div class="hc-tag">${tag}</div>
+    `;
+    el.onclick = () => sendManualAction({ action: 'play_card', hand_index: idx });
+    handEl.appendChild(el);
+  });
+
+  // Play animations & append logs for latest events
+  const logEl = document.getElementById('duelLog');
+  (st.last_events || []).forEach(ev => {
+    playDuelEventVisual(ev, youSlots[0], oppSlots[0]);
+    logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
+  });
+  logEl.scrollTop = logEl.scrollHeight;
+
+  if (st.finished) {
+    document.getElementById('manualHandTray').classList.add('hidden');
+    const outEl = document.getElementById('duelOutcomeOverlay');
+    outEl.className = `duel-outcome ${st.player_won ? '' : 'defeat'}`;
+    document.getElementById('outcomeTitle').textContent = st.player_won ? 'VICTORY' : 'DEFEAT';
+    const dropTxt = st.card_dropped ? ` • 🎁 CARD DROP: ${st.card_dropped.name}!` : '';
+    document.getElementById('outcomeSub').textContent = `+${st.dp_awarded} DP • +${st.xp_awarded} XP • Lv.${st.new_duelist_level}${dropTxt}`;
+    if (st.player_won) window.DuelSFX.victory(); else window.DuelSFX.defeat();
+    if (st.card_dropped) toast(`🎁 Manual Duel Drop: ${st.card_dropped.name}!`);
+    refreshHUD(); loadDailyQuests();
+  }
+}
+
+async function sendManualAction(payload) {
+  if (!manualState || manualState.finished) return;
+  try {
+    const { duel } = await api(`/duels/pve/manual/${manualState.duel_id}/action`, 'POST', payload);
+    renderManualBoard(duel);
+  } catch (e) { toast(e.message); }
+}
+
+document.getElementById('startManualPvEBtn').onclick = async () => {
+  try {
+    window.DuelSFX.summon();
+    document.getElementById('duelOutcomeOverlay').classList.add('hidden');
+    document.getElementById('duelLog').textContent = '';
+    const { duel } = await api('/duels/pve/manual/start', 'POST', { zone_id: activeZoneId, subzone_id: activeSubZoneId });
+    renderManualBoard(duel);
+    refreshHUD();
+  } catch (e) { toast(e.message); }
+};
+document.getElementById('manualEndTurnBtn').onclick = () => sendManualAction({ action: 'end_turn' });
 
 async function loadDailyQuests() {
   try {
