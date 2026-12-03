@@ -167,53 +167,54 @@
               </div>
             </div>
 
-            <!-- 3D Perspective Holographic Duel Field with Deck Stacks & Live Summoned Monsters -->
+            <!-- OFFICIAL 7-COLUMN YU-GI-OH! DUEL PLAYMAT (Mirrored Opponent + EMZ + Player) -->
             <div class="holo-field-wrap">
               <div class="holo-field" id="holoField">
-                <div class="field-board-grid">
-                  <!-- Left Extra Deck Stack -->
-                  <div class="deck-stack-col">
-                    <div class="deck-stack"><img src="assets/card-back.jpg" alt="Deck" /><span>EXTRA</span></div>
-                    <div class="deck-stack"><img src="assets/card-back.jpg" alt="Deck" /><span>EXTRA</span></div>
-                  </div>
+                <div class="ygo-mat">
+                  <!-- ROW 1: OPPONENT BACK ROW (Deck | 5 S/T Zones | Extra Deck) -->
+                  <div class="mat-zone special deck-zone"><img src="assets/card-back.jpg" class="stack-img" alt="" /><span class="z-lbl">OPP DECK</span></div>
+                  <div class="mat-zone st" id="oppST0"></div>
+                  <div class="mat-zone st" id="oppST1"></div>
+                  <div class="mat-zone st" id="oppST2"></div>
+                  <div class="mat-zone st" id="oppST3"></div>
+                  <div class="mat-zone st" id="oppST4"></div>
+                  <div class="mat-zone special extra-zone"><img src="assets/card-back.jpg" class="stack-img" alt="" /><span class="z-lbl">OPP EXTRA</span></div>
 
-                  <!-- Center 5x4 Battle Grid -->
-                  <div class="center-zones">
-                    <div class="field-row opp-st">
-                      <div class="zone st"><img src="assets/card-back.jpg" class="facedown-card" alt="" /></div>
-                      <div class="zone st"></div><div class="zone st"></div>
-                      <div class="zone st"><img src="assets/card-back.jpg" class="facedown-card" alt="" /></div>
-                      <div class="zone st"></div>
-                    </div>
-                    <div class="field-row opp-mon">
-                      <div class="zone mon" id="oppSlot3"></div>
-                      <div class="zone mon" id="oppSlotL"></div>
-                      <div class="zone mon active-slot" id="oppCenterSlot"></div>
-                      <div class="zone mon" id="oppSlotR"></div>
-                      <div class="zone mon" id="oppSlot4"></div>
-                    </div>
-                    <div class="field-divider"><span>✦ OFFICIAL TCG MASTER RULES • 5×5 DUEL FIELD ✦</span></div>
-                    <div class="field-row you-mon">
-                      <div class="zone mon" id="youSlot3"></div>
-                      <div class="zone mon" id="youSlotL"></div>
-                      <div class="zone mon active-slot" id="youCenterSlot"></div>
-                      <div class="zone mon" id="youSlotR"></div>
-                      <div class="zone mon" id="youSlot4"></div>
-                    </div>
-                    <div class="field-row you-st">
-                      <div class="zone st"></div>
-                      <div class="zone st"><img src="assets/card-back.jpg" class="facedown-card" alt="" /></div>
-                      <div class="zone st"></div>
-                      <div class="zone st"><img src="assets/card-back.jpg" class="facedown-card" alt="" /></div>
-                      <div class="zone st"></div>
-                    </div>
-                  </div>
+                  <!-- ROW 2: OPPONENT FRONT ROW (GY | 5 Monster Zones | Field Spell) -->
+                  <div class="mat-zone special gy-zone"><span class="gy-num" id="oppGYBadge">0</span><span class="z-lbl">OPP GY</span></div>
+                  <div class="mat-zone mon" id="oppSlot0"></div>
+                  <div class="mat-zone mon" id="oppSlot1"></div>
+                  <div class="mat-zone mon" id="oppSlot2"></div>
+                  <div class="mat-zone mon" id="oppSlot3"></div>
+                  <div class="mat-zone mon" id="oppSlot4"></div>
+                  <div class="mat-zone special field-zone" id="oppFieldSpell"><span class="z-lbl">FIELD</span></div>
 
-                  <!-- Right Main Deck Stack -->
-                  <div class="deck-stack-col">
-                    <div class="deck-stack main"><img src="assets/card-back.jpg" alt="Deck" /><span>DECK</span></div>
-                    <div class="deck-stack main"><img src="assets/card-back.jpg" alt="Deck" /><span>40</span></div>
-                  </div>
+                  <!-- ROW 3: EXTRA MONSTER ZONES (Aligned over Columns 2 & 4) -->
+                  <div class="mat-spacer"></div>
+                  <div class="mat-spacer"></div>
+                  <div class="mat-zone emz" id="emzLeft"><span class="z-lbl">EMZ</span></div>
+                  <div class="mat-center-emblem">✦</div>
+                  <div class="mat-zone emz" id="emzRight"><span class="z-lbl">EMZ</span></div>
+                  <div class="mat-spacer"></div>
+                  <div class="mat-spacer"></div>
+
+                  <!-- ROW 4: PLAYER FRONT ROW (Field Spell | 5 Monster Zones | GY) -->
+                  <div class="mat-zone special field-zone" id="youFieldSpell"><span class="z-lbl">FIELD</span></div>
+                  <div class="mat-zone mon" id="youSlot0"></div>
+                  <div class="mat-zone mon" id="youSlot1"></div>
+                  <div class="mat-zone mon" id="youSlot2"></div>
+                  <div class="mat-zone mon" id="youSlot3"></div>
+                  <div class="mat-zone mon" id="youSlot4"></div>
+                  <div class="mat-zone special gy-zone"><span class="gy-num" id="youGYBadge">0</span><span class="z-lbl">GY</span></div>
+
+                  <!-- ROW 5: PLAYER BACK ROW (Extra Deck | 5 S/T Zones | Main Deck) -->
+                  <div class="mat-zone special extra-zone"><img src="assets/card-back.jpg" class="stack-img" alt="" /><span class="z-lbl">EXTRA</span></div>
+                  <div class="mat-zone st" id="youST0"></div>
+                  <div class="mat-zone st" id="youST1"></div>
+                  <div class="mat-zone st" id="youST2"></div>
+                  <div class="mat-zone st" id="youST3"></div>
+                  <div class="mat-zone st" id="youST4"></div>
+                  <div class="mat-zone special deck-zone"><img src="assets/card-back.jpg" class="stack-img" alt="" /><span class="z-lbl" id="youDeckBadge">DECK 40</span></div>
                 </div>
               </div>
 

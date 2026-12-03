@@ -359,16 +359,31 @@ function triggerFieldWave(cls) {
   setTimeout(() => fx.classList.add('hidden'), 560);
 }
 
-function playDuelEventVisual(ev, youSlot, oppSlot) {
+const YOU_MON_SLOTS = ['youSlot2', 'youSlot1', 'youSlot3', 'youSlot0', 'youSlot4'];
+const OPP_MON_SLOTS = ['oppSlot2', 'oppSlot1', 'oppSlot3', 'oppSlot0', 'oppSlot4'];
+const YOU_ST_SLOTS  = ['youST2', 'youST1', 'youST3', 'youST0', 'youST4'];
+const OPP_ST_SLOTS  = ['oppST2', 'oppST1', 'oppST3', 'oppST0', 'oppST4'];
+
+function clearBoardZones() {
+  [...YOU_MON_SLOTS, ...OPP_MON_SLOTS, ...YOU_ST_SLOTS, ...OPP_ST_SLOTS].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = '';
+  });
+}
+
+// Plays ONLY animations, beams, banners & SFX (never overwrites Manual PvE board DOM!)
+function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
   const beam = document.getElementById('attackBeam');
   const dmg = ev.damage || 0;
   const isPlayer = ev.actor === 'player';
 
-  if (ev.card && ev.action !== 'trap_set') {
-    renderSummonedOnSlot(youSlot, { name: ev.card, image_url_small: ev.card_image, atk: ev.card_atk || null }, false);
-  }
-  if (ev.opp_card) {
-    renderSummonedOnSlot(oppSlot, { name: ev.opp_card, image_url_small: ev.opp_card_image, atk: ev.opp_card_atk || null }, true);
+  if (updateSlotsForAuto) {
+    if (ev.card && ev.action !== 'trap_set') {
+      renderSummonedOnSlot(youSlot, { name: ev.card, image_url_small: ev.card_image, atk: ev.card_atk || null }, false);
+    }
+    if (ev.opp_card) {
+      renderSummonedOnSlot(oppSlot, { name: ev.opp_card, image_url_small: ev.opp_card_image, atk: ev.opp_card_atk || null }, true);
+    }
   }
 
   if (ev.action === 'tribute_summon' || ev.action === 'summon') {
@@ -409,6 +424,7 @@ async function executePvEDuel(fastMode = false) {
   if (duelRunning) return;
   duelRunning = true;
   document.getElementById('manualHandTray').classList.add('hidden');
+  clearBoardZones();
   try {
     window.DuelSFX.summon();
     document.getElementById('duelOutcomeOverlay').classList.add('hidden');
@@ -418,8 +434,6 @@ async function executePvEDuel(fastMode = false) {
     updateLPBars(8000, 8000, duel.opponent_name);
     logEl.textContent = `⚔️ DUEL START vs ${duel.opponent_name}!${duel.archetype_bonus ? ` [SYNERGY: ${duel.archetype_bonus}]` : ''}\n`;
 
-    const youSlots = ['youCenterSlot', 'youSlotL', 'youSlotR'];
-    const oppSlots = ['oppCenterSlot', 'oppSlotL', 'oppSlotR'];
     const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10);
     const stepDelay = fastMode ? Math.min(80, speedVal) : speedVal;
 
@@ -427,7 +441,7 @@ async function executePvEDuel(fastMode = false) {
       const ev = duel.events[i];
       await new Promise(r => setTimeout(r, stepDelay));
       updateLPBars(ev.player_lp, ev.opponent_lp);
-      playDuelEventVisual(ev, youSlots[i % 3], oppSlots[i % 3]);
+      playDuelEventFX(ev, YOU_MON_SLOTS[i % 5], OPP_MON_SLOTS[i % 5], true);
       logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
       logEl.scrollTop = logEl.scrollHeight;
     }
@@ -466,24 +480,25 @@ document.getElementById('autoDuelX3Btn').onclick = async () => {
 let manualState = null;
 let selectedTargetSlot = 0;
 
-function renderManualBoard(st) {
+function renderManualBoard(st, playFX = true) {
   manualState = st;
   if (selectedTargetSlot >= (st.opponent_field || []).length) selectedTargetSlot = 0;
   updateLPBars(st.player_lp, st.opponent_lp, st.opponent_name);
   document.getElementById('manualHandTray').classList.remove('hidden');
   document.getElementById('manualDeckLeft').textContent = `Deck: ${st.deck_remaining}`;
+  document.getElementById('youDeckBadge').textContent = `DECK ${st.deck_remaining}`;
+  document.getElementById('youGYBadge').textContent = st.player_gy_count || 0;
+  document.getElementById('oppGYBadge').textContent = st.opponent_gy_count || 0;
   document.getElementById('manualGYInfo').textContent = `GY: ${st.player_gy_count || 0} / ${st.opponent_gy_count || 0}`;
   document.getElementById('manualTrapsSet').textContent = `Traps: ${(st.player_traps || []).length}/5`;
   document.getElementById('manualTurnInfo').textContent =
     `Turn ${st.turn} • ${st.can_attack_turn ? 'Battle Phase Ready' : 'Turn 1 (No Battle Phase)'} • ${st.summoned_this_turn ? 'Normal Summon Used' : 'Can Summon/Set'}`;
 
-  const youSlots = ['youCenterSlot', 'youSlotL', 'youSlotR', 'youSlot3', 'youSlot4'];
-  const oppSlots = ['oppCenterSlot', 'oppSlotL', 'oppSlotR', 'oppSlot3', 'oppSlot4'];
-  youSlots.forEach(id => { document.getElementById(id).innerHTML = ''; });
-  oppSlots.forEach(id => { document.getElementById(id).innerHTML = ''; });
+  clearBoardZones();
 
+  // Render Player's 5 Monster Zones
   (st.player_field || []).forEach((m, idx) => {
-    const slotEl = document.getElementById(youSlots[idx]);
+    const slotEl = document.getElementById(YOU_MON_SLOTS[idx]);
     if (!slotEl) return;
     const isDef = m.position === 'DEF';
     const statVal = isDef ? `DEF ${m.def}` : `ATK ${m.atk + (st.spell_buff_atk || 0)}`;
@@ -500,8 +515,16 @@ function renderManualBoard(st) {
     }
   });
 
+  // Render Player's Real Set Traps in the 5 Spell/Trap Zones
+  (st.player_traps || []).forEach((tr, idx) => {
+    const slotEl = document.getElementById(YOU_ST_SLOTS[idx]);
+    if (!slotEl) return;
+    slotEl.innerHTML = `<img src="assets/card-back.jpg" class="set-trap-card" title="Set Trap: ${tr.name}" alt="" />`;
+  });
+
+  // Render Opponent's 5 Monster Zones (clickable to Target Lock)
   (st.opponent_field || []).forEach((m, idx) => {
-    const slotEl = document.getElementById(oppSlots[idx]);
+    const slotEl = document.getElementById(OPP_MON_SLOTS[idx]);
     if (!slotEl) return;
     const isDef = m.position === 'DEF';
     const statVal = isDef ? `DEF ${m.def}` : `ATK ${m.atk}`;
@@ -509,11 +532,11 @@ function renderManualBoard(st) {
     slotEl.querySelector('.summoned-card').onclick = () => {
       selectedTargetSlot = idx;
       window.DuelSFX.click();
-      renderManualBoard(manualState);
+      renderManualBoard(manualState, false);
     };
   });
 
-  // Render interactive Hand with ATK Summon / DEF Set buttons (Official Tribute counts)
+  // Render interactive Hand with ATK Summon / DEF Set buttons
   const handEl = document.getElementById('manualHandCards');
   handEl.innerHTML = '';
   (st.hand || []).forEach((c, idx) => {
@@ -539,13 +562,15 @@ function renderManualBoard(st) {
     handEl.appendChild(el);
   });
 
-  // Play animations & append logs for latest events
-  const logEl = document.getElementById('duelLog');
-  (st.last_events || []).forEach(ev => {
-    playDuelEventVisual(ev, youSlots[0], oppSlots[0]);
-    logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
-  });
-  logEl.scrollTop = logEl.scrollHeight;
+  // Play ONLY FX/SFX/logs when new events arrive (updateSlotsForAuto = false so Manual board & click handlers are NEVER overwritten!)
+  if (playFX) {
+    const logEl = document.getElementById('duelLog');
+    (st.last_events || []).forEach(ev => {
+      playDuelEventFX(ev, YOU_MON_SLOTS[0], OPP_MON_SLOTS[selectedTargetSlot] || OPP_MON_SLOTS[0], false);
+      logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
+    });
+    logEl.scrollTop = logEl.scrollHeight;
+  }
 
   if (st.finished) {
     document.getElementById('manualHandTray').classList.add('hidden');
@@ -554,9 +579,11 @@ function renderManualBoard(st) {
     document.getElementById('outcomeTitle').textContent = st.player_won ? 'VICTORY' : 'DEFEAT';
     const dropTxt = st.card_dropped ? ` • 🎁 CARD DROP: ${st.card_dropped.name}!` : '';
     document.getElementById('outcomeSub').textContent = `+${st.dp_awarded} DP • +${st.xp_awarded} XP • Lv.${st.new_duelist_level}${dropTxt}`;
-    if (st.player_won) window.DuelSFX.victory(); else window.DuelSFX.defeat();
-    if (st.card_dropped) toast(`🎁 Manual Duel Drop: ${st.card_dropped.name}!`);
-    refreshHUD(); loadDailyQuests();
+    if (playFX) {
+      if (st.player_won) window.DuelSFX.victory(); else window.DuelSFX.defeat();
+      if (st.card_dropped) toast(`🎁 Manual Duel Drop: ${st.card_dropped.name}!`);
+      refreshHUD(); loadDailyQuests();
+    }
   }
 }
 
