@@ -88,7 +88,7 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 	// 3. Build NPC deck from zone archetype
 	npcDeck := s.loadNPCDeck(ctx, archetypeFocus, zoneTier)
 
-	// 4. Simulate tactical Yu-Gi-Oh! auto-duel
+	// 4. Simulate authentic board-state Yu-Gi-Oh! auto-duel (Hand, Normal/Tribute Summons, Persistent Field, Direct Attacks, Spells, Trap Chains, Exodia)
 	playerLP, npcLP := startingLP, startingLP
 	var events []DuelEvent
 	if activeSynergy != "" {
@@ -99,55 +99,163 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		})
 	}
 
+	// Build shuffled deck & 5-card opening hand
+	pDeck := make([]duelCard, len(deckCards))
+	copy(pDeck, deckCards)
+	rand.Shuffle(len(pDeck), func(i, j int) { pDeck[i], pDeck[j] = pDeck[j], pDeck[i] })
+	var pHand []duelCard
+	drawCards := func(n int) {
+		for k := 0; k < n && len(pDeck) > 0; k++ {
+			pHand = append(pHand, pDeck[0])
+			pDeck = pDeck[1:]
+		}
+	}
+	drawCards(5)
+
+	var pField, nField []duelCard
 	turn := 0
 	maxTurns := 16
 	spellBuffATK := 0
+	exodiaWin := false
 
 	for playerLP > 0 && npcLP > 0 && turn < maxTurns {
 		turn++
-		pMon := pMonsters[rand.Intn(len(pMonsters))]
-		nMon := npcDeck[rand.Intn(len(npcDeck))]
-
-		// Optional Spell activation (25% chance if deck has spells)
-		if len(pSpells) > 0 && rand.Float64() < 0.25 {
-			sp := pSpells[rand.Intn(len(pSpells))]
-			if strings.Contains(sp.CardType, "Equip") || strings.Contains(sp.CardType, "Field") || strings.Contains(sp.CardType, "Continuous") {
-				spellBuffATK += 400
-				events = append(events, DuelEvent{
-					Turn: turn, Actor: "player", Action: "spell",
-					Card: sp.Name, CardImage: sp.ImageURL,
-					PlayerLP: playerLP, OpponentLP: npcLP,
-					Details: fmt.Sprintf("✨ Activated %s! Your monsters gain +400 ATK!", sp.Name),
-				})
-			} else {
-				burn := 500 + rand.Intn(400)
-				npcLP = maxInt(0, npcLP-burn)
-				events = append(events, DuelEvent{
-					Turn: turn, Actor: "player", Action: "spell",
-					Card: sp.Name, CardImage: sp.ImageURL, Damage: burn,
-					PlayerLP: playerLP, OpponentLP: npcLP,
-					Details: fmt.Sprintf("✨ Activated %s dealing %d effect damage!", sp.Name, burn),
-				})
-				if npcLP == 0 {
-					break
-				}
-			}
+		// Draw Phase (Exodia strategy draws 2 cards/turn)
+		if strategy == "Exodia" {
+			drawCards(2)
+		} else {
+			drawCards(1)
 		}
 
+		// Check Exodia 5-piece instant win
+		exodiaPieces := 0
+		for _, hc := range pHand {
+			if strings.Contains(hc.Name, "Forbidden One") {
+				exodiaPieces++
+			}
+		}
+		if exodiaPieces >= 5 {
+			npcLP = 0
+			exodiaWin = true
+			events = append(events, DuelEvent{
+				Turn: turn, Actor: "player", Action: "direct_attack",
+				Card: "Exodia the Forbidden One", Damage: 8000,
+				PlayerLP: playerLP, OpponentLP: 0,
+				Details: "✨ EXODIA, OBLITERATE!! All 5 pieces assembled in hand — INSTANT VICTORY!",
+			})
+			break
+		}
+
+		// Main Phase 1: Play a Spell from hand if available
+		for idx, hc := range pHand {
+			if strings.Contains(hc.CardType, "Spell") {
+				pHand = append(pHand[:idx], pHand[idx+1:]...)
+				if strings.Contains(hc.CardType, "Equip") || strings.Contains(hc.CardType, "Field") || strings.Contains(hc.CardType, "Continuous") {
+					spellBuffATK += 400
+					events = append(events, DuelEvent{
+						Turn: turn, Actor: "player", Action: "spell",
+						Card: hc.Name, CardImage: hc.ImageURL,
+						PlayerLP: playerLP, OpponentLP: npcLP,
+						Details: fmt.Sprintf("✨ Activated %s! All your monsters gain +400 ATK!", hc.Name),
+					})
+				} else if strings.Contains(hc.Name, "Hole") || strings.Contains(hc.Name, "Raigeki") || strings.Contains(hc.Name, "Fissure") {
+					nField = nil
+					events = append(events, DuelEvent{
+						Turn: turn, Actor: "player", Action: "spell",
+						Card: hc.Name, CardImage: hc.ImageURL,
+						PlayerLP: playerLP, OpponentLP: npcLP,
+						Details: fmt.Sprintf("💥 Activated %s! Destroyed all opponent monsters!", hc.Name),
+					})
+				} else {
+					burn := 500 + rand.Intn(350)
+					npcLP = maxInt(0, npcLP-burn)
+					events = append(events, DuelEvent{
+						Turn: turn, Actor: "player", Action: "spell",
+						Card: hc.Name, CardImage: hc.ImageURL, Damage: burn,
+						PlayerLP: playerLP, OpponentLP: npcLP,
+						Details: fmt.Sprintf("✨ Activated %s dealing %d effect damage!", hc.Name, burn),
+					})
+				}
+				break
+			}
+		}
+		if npcLP == 0 {
+			break
+		}
+
+		// Main Phase 1: Normal Summon (Lv 1-4) or Tribute Summon (Lv 5+ if monster on field)
+		bestIdx := -1
+		bestATK := -1
+		isTribute := false
+		for idx, hc := range pHand {
+			if strings.Contains(hc.CardType, "Spell") || strings.Contains(hc.CardType, "Trap") {
+				continue
+			}
+			canSummon := hc.Level <= 4 || (hc.Level >= 5 && len(pField) >= 1)
+			if canSummon && hc.ATK > bestATK {
+				bestATK = hc.ATK
+				bestIdx = idx
+				isTribute = hc.Level >= 5
+			}
+		}
+		if bestIdx >= 0 && len(pField) < 3 {
+			summoned := pHand[bestIdx]
+			pHand = append(pHand[:bestIdx], pHand[bestIdx+1:]...)
+			if isTribute && len(pField) > 0 {
+				tributed := pField[0]
+				pField = append(pField[1:], summoned)
+				events = append(events, DuelEvent{
+					Turn: turn, Actor: "player", Action: "summon",
+					Card: summoned.Name, CardImage: summoned.ImageURL, CardATK: summoned.ATK,
+					PlayerLP: playerLP, OpponentLP: npcLP,
+					Details: fmt.Sprintf("★ TRIBUTE SUMMON! Tributed %s to summon %s (%d ATK)!", tributed.Name, summoned.Name, summoned.ATK),
+				})
+			} else {
+				pField = append(pField, summoned)
+			}
+		} else if len(pField) == 0 {
+			// Fallback summon from monster pool so board never stalls
+			pField = append(pField, pMonsters[rand.Intn(len(pMonsters))])
+		}
+
+		// Opponent summons a monster if their board has room
+		if len(nField) < 2 {
+			nField = append(nField, npcDeck[rand.Intn(len(npcDeck))])
+		}
+
+		// Battle Phase: strongest monster on each side clashes
+		pMon := pField[len(pField)-1]
 		pPower := effectivePower(pMon, strategy, true) + spellBuffATK
 		if activeSynergy != "" && pMon.Archetype == activeSynergy {
 			pPower += synergyBonusATK
 		}
-		// Foil evolution bonus (+5% per foil level)
 		if pMon.FoilLevel > 0 {
 			pPower += (pPower * pMon.FoilLevel * 5) / 100
 		}
-		nPower := effectivePower(nMon, "Balanced", false) + (zoneTier-1)*220
+
+		// Direct attack if opponent's board was wiped!
+		if len(nField) == 0 {
+			dmg := maxInt(500, pPower)
+			npcLP = maxInt(0, npcLP-dmg)
+			events = append(events, DuelEvent{
+				Turn: turn, Actor: "player", Action: "direct_attack",
+				Card: pMon.Name, CardImage: pMon.ImageURL, CardATK: pPower,
+				Damage: dmg, PlayerLP: playerLP, OpponentLP: npcLP,
+				Details: fmt.Sprintf("💥 DIRECT ATTACK! %s struck directly for %d damage!", pMon.Name, dmg),
+			})
+			continue
+		}
+
+		nMon := nField[len(nField)-1]
+		nPower := effectivePower(nMon, "Balanced", false) + (zoneTier-1)*200
 
 		if pPower >= nPower {
 			dmg := maxInt(350, pPower-nPower)
+			nField = nField[:len(nField)-1] // opponent monster sent to Graveyard
 			action := "attack"
-			if pPower >= nPower+1000 {
+			if len(pField) >= 2 {
+				// Second monster on board follows up with a bonus direct strike!
+				dmg += 350
 				action = "direct_attack"
 			}
 			npcLP = maxInt(0, npcLP-dmg)
@@ -159,26 +267,27 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 				Details: fmt.Sprintf("%s (%d ATK) destroyed %s (%d ATK) for %d damage!", pMon.Name, pPower, nMon.Name, nPower, dmg),
 			})
 		} else {
-			// Reactive Trap Chain Link 2! (30% chance if deck has traps; 45% on Control strategy)
 			trapChance := 0.30
 			if strategy == "Control" {
-				trapChance = 0.45
+				trapChance = 0.48
 			}
 			if len(pTraps) > 0 && rand.Float64() < trapChance {
 				tr := pTraps[rand.Intn(len(pTraps))]
-				reflectDmg := maxInt(400, nPower/2)
+				reflectDmg := maxInt(450, nPower/2)
+				nField = nField[:len(nField)-1]
 				npcLP = maxInt(0, npcLP-reflectDmg)
 				events = append(events, DuelEvent{
 					Turn: turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
 					Card: tr.Name, CardImage: tr.ImageURL,
 					OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
 					Damage: reflectDmg, PlayerLP: playerLP, OpponentLP: npcLP,
-					Details: fmt.Sprintf("⚡ CHAIN LINK 2! %s negated %s and reflected %d damage!", tr.Name, nMon.Name, reflectDmg),
+					Details: fmt.Sprintf("⚡ CHAIN LINK 2! %s negated & destroyed %s, reflecting %d damage!", tr.Name, nMon.Name, reflectDmg),
 				})
 				continue
 			}
 
 			dmg := maxInt(300, nPower-pPower)
+			pField = pField[:len(pField)-1] // your monster sent to Graveyard
 			playerLP = maxInt(0, playerLP-dmg)
 			events = append(events, DuelEvent{
 				Turn: turn, Actor: "opponent", Action: "attack",
@@ -190,7 +299,7 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		}
 	}
 
-	playerWon := npcLP == 0 || (playerLP >= npcLP && npcLP > 0)
+	playerWon := exodiaWin || npcLP == 0 || (playerLP >= npcLP && npcLP > 0)
 	var xpAwarded, dpAwarded int64
 	if playerWon {
 		xpAwarded = int64(120 * zoneTier)
@@ -241,17 +350,20 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		return nil, err
 	}
 
-	// Victory Card Drop (35% chance)
+	// Victory Card Drop (35% chance — locked to Season 1 unlocked Editions matching zone tier)
 	var dropped *DroppedCard
 	if playerWon && rand.Float64() < cardDropChance {
 		var dc DroppedCard
-		q := `SELECT id, name, card_type, COALESCE(image_url_small,'') FROM cards ORDER BY RANDOM() LIMIT 1`
-		var qErr error
-		if archetypeFocus != "" {
-			qErr = tx.QueryRow(ctx, `SELECT id, name, card_type, COALESCE(image_url_small,'') FROM cards WHERE archetype ILIKE $1 ORDER BY RANDOM() LIMIT 1`, "%"+archetypeFocus+"%").Scan(&dc.ID, &dc.Name, &dc.CardType, &dc.Image)
-		}
-		if archetypeFocus == "" || qErr != nil {
-			qErr = tx.QueryRow(ctx, q).Scan(&dc.ID, &dc.Name, &dc.CardType, &dc.Image)
+		qErr := tx.QueryRow(ctx, `
+			SELECT c.id, c.name, c.card_type, COALESCE(c.image_url_small,'')
+			FROM cards c
+			JOIN card_set_membership csm ON csm.card_id = c.id
+			JOIN editions e ON e.set_name = csm.set_name
+			WHERE e.is_unlocked = TRUE AND e.farm_zone_tier <= $1
+			ORDER BY RANDOM() LIMIT 1`, zoneTier,
+		).Scan(&dc.ID, &dc.Name, &dc.CardType, &dc.Image)
+		if qErr != nil {
+			qErr = tx.QueryRow(ctx, `SELECT id, name, card_type, COALESCE(image_url_small,'') FROM cards ORDER BY RANDOM() LIMIT 1`).Scan(&dc.ID, &dc.Name, &dc.CardType, &dc.Image)
 		}
 		if qErr == nil && dc.ID > 0 {
 			tag, uErr := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, dc.ID)

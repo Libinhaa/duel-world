@@ -32,6 +32,18 @@ func (s *Service) ListZones(ctx context.Context) ([]Zone, error) {
 	for rows.Next() {
 		var z Zone
 		rows.Scan(&z.ID,&z.Slug,&z.Name,&z.StoryArc,&z.Tier,&z.UnlockLevel,&z.UnlockRank,&z.BaseSpeed,&z.DropPoolMinRarity)
+		subRows, sErr := s.db.Query(ctx, `
+			SELECT id, zone_id, slug, name, npc_name, COALESCE(archetype_focus,''), rotation_week
+			FROM farm_subzones WHERE zone_id = $1 ORDER BY rotation_week ASC`, z.ID)
+		if sErr == nil {
+			for subRows.Next() {
+				var sz SubZone
+				if subRows.Scan(&sz.ID, &sz.ZoneID, &sz.Slug, &sz.Name, &sz.NPCName, &sz.ArchetypeFocus, &sz.RotationWeek) == nil {
+					z.SubZones = append(z.SubZones, sz)
+				}
+			}
+			subRows.Close()
+		}
 		zones = append(zones, z)
 	}
 	return zones, nil
@@ -97,9 +109,18 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 		return nil, err
 	}
 
-	// Replace placeholder drop IDs with real synced YGOProDeck cards and credit player_cards
+	// Replace placeholder drop IDs with real Season 1 Edition cards matching this zone tier
 	if dropCount := len(reward.CardsDropped); dropCount > 0 {
-		rows, err := tx.Query(ctx, `SELECT id FROM cards ORDER BY RANDOM() LIMIT $1`, dropCount)
+		rows, err := tx.Query(ctx, `
+			SELECT DISTINCT c.id
+			FROM cards c
+			JOIN card_set_membership csm ON csm.card_id = c.id
+			JOIN editions e ON e.set_name = csm.set_name
+			WHERE e.is_unlocked = TRUE AND e.farm_zone_tier <= $1
+			ORDER BY RANDOM() LIMIT $2`, sess.ZoneID, dropCount)
+		if err != nil {
+			rows, err = tx.Query(ctx, `SELECT id FROM cards ORDER BY RANDOM() LIMIT $1`, dropCount)
+		}
 		if err == nil {
 			var realIDs []int64
 			for rows.Next() {

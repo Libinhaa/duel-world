@@ -230,9 +230,15 @@
             <div class="stage-controls">
               <div id="farmStatusBox" class="farm-inline-status">No active farm session — select a Story-Arc Zone below.</div>
               <div class="btn-row">
-                <button class="btn-cyan" id="collectFarmBtn">🌾 Collect Idle Rewards</button>
-                <button class="btn-gold" id="startPvEDuelBtn">⚔️ START AUTO-DUEL (-5⚡)</button>
-                <button class="btn-ghost" id="autoDuelX3Btn">🔁 AUTO x3</button>
+                <select id="rivalSelect" style="max-width:210px;padding:7px 10px;" title="Select Zone Guardian Rival"></select>
+                <select id="duelSpeedSelect" style="max-width:86px;padding:7px 8px;" title="Duel Animation Speed">
+                  <option value="260">1x</option>
+                  <option value="140" selected>2x</option>
+                  <option value="60">4x</option>
+                </select>
+                <button class="btn-cyan" id="collectFarmBtn">🌾 Collect</button>
+                <button class="btn-gold" id="startPvEDuelBtn">⚔️ AUTO-DUEL (-5⚡)</button>
+                <button class="btn-ghost" id="autoDuelX3Btn">🔁 x3</button>
               </div>
             </div>
             <div id="duelLog" class="duel-log">Ready in the Duel Arena. Click START AUTO-DUEL to battle the active zone guardian!</div>

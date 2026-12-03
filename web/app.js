@@ -240,11 +240,33 @@ function renderSummonedOnSlot(slotId, cardObj, isOpp) {
   el.innerHTML = `<div class="summoned-card ${isOpp ? 'opp-card' : ''}"><img src="${img}" alt="" /><div class="summoned-atk">${atk}</div></div>`;
 }
 
+let zonesCache = [];
+let activeSubZoneId = 1;
+
+function populateRivalsForZone(zoneId) {
+  const sel = document.getElementById('rivalSelect');
+  if (!sel) return;
+  const z = zonesCache.find(x => x.id === zoneId) || zonesCache[0];
+  const subs = z?.subzones || [];
+  sel.innerHTML = subs.map(sz => `<option value="${sz.id}">${sz.npc_name} (${sz.archetype_focus})</option>`).join('');
+  if (subs.length > 0) {
+    activeSubZoneId = subs[0].id;
+    document.getElementById('oppNameVal').textContent = subs[0].npc_name.toUpperCase();
+  }
+}
+document.getElementById('rivalSelect').onchange = (e) => {
+  activeSubZoneId = parseInt(e.target.value, 10) || 1;
+  const txt = e.target.options[e.target.selectedIndex]?.text || 'GUARDIAN';
+  document.getElementById('oppNameVal').textContent = txt.split(' (')[0].toUpperCase();
+};
+
 async function loadZones() {
   const { zones } = await api('/zones');
+  zonesCache = zones || [];
+  populateRivalsForZone(activeZoneId);
   const box = document.getElementById('zonesList');
   box.innerHTML = '';
-  zones.forEach(z => {
+  zonesCache.forEach(z => {
     const stars = '★'.repeat(Math.min(5, z.tier));
     const div = document.createElement('div');
     div.className = `zone-banner tier-${z.tier} ${z.id === activeZoneId ? 'active-zone' : ''}`;
@@ -263,8 +285,10 @@ async function loadZones() {
     div.querySelector('button').onclick = async () => {
       try {
         window.DuelSFX.click();
-        await api('/farm/start', 'POST', { zone_id: z.id, subzone_id: (z.id - 1) * 3 + 1 });
+        const firstSub = z.subzones?.[0]?.id || ((z.id - 1) * 3 + 1);
+        await api('/farm/start', 'POST', { zone_id: z.id, subzone_id: firstSub });
         activeZoneId = z.id;
+        populateRivalsForZone(z.id);
         toast(`Deployed to ${z.name}!`);
         refreshHUD(); loadFarmStatus(); loadZones();
       } catch (e) { toast(e.message); }
@@ -326,7 +350,7 @@ async function executePvEDuel(fastMode = false) {
   try {
     window.DuelSFX.summon();
     document.getElementById('duelOutcomeOverlay').classList.add('hidden');
-    const { duel } = await api('/duels/pve', 'POST', { zone_id: activeZoneId, subzone_id: (activeZoneId - 1) * 3 + 1 });
+    const { duel } = await api('/duels/pve', 'POST', { zone_id: activeZoneId, subzone_id: activeSubZoneId });
     const logEl = document.getElementById('duelLog');
     const beam = document.getElementById('attackBeam');
     updateLPBars(8000, 8000, duel.opponent_name);
@@ -334,7 +358,8 @@ async function executePvEDuel(fastMode = false) {
 
     const youSlots = ['youCenterSlot', 'youSlotL', 'youSlotR'];
     const oppSlots = ['oppCenterSlot', 'oppSlotL', 'oppSlotR'];
-    const stepDelay = fastMode ? 85 : 220;
+    const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '140', 10);
+    const stepDelay = fastMode ? Math.min(75, speedVal) : speedVal;
 
     for (let i = 0; i < (duel.events || []).length; i++) {
       const ev = duel.events[i];

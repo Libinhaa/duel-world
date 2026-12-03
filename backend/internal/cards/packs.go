@@ -202,36 +202,70 @@ func (s *Service) CraftCard(ctx context.Context, accountID string, cardID int64)
 	return card, tx.Commit(ctx)
 }
 
-// ClaimStarterDeck grants a one-time 40-card starter deck of real synced cards and saves Slot 1 as active.
+// ClaimStarterDeck grants a balanced one-time 40-card Season 1 Duel Monsters starter deck
+// (24 Monsters + 10 Spells + 6 Traps from LOB/MRD/SRL) and saves Slot 1 as active.
 func (s *Service) ClaimStarterDeck(ctx context.Context, accountID string) (*Deck, error) {
 	var existing int
 	if err := s.db.QueryRow(ctx, `SELECT COUNT(*) FROM player_decks WHERE account_id = $1`, accountID).Scan(&existing); err == nil && existing > 0 {
 		return nil, fmt.Errorf("starter deck already claimed (you already have a saved deck)")
 	}
 
-	// Pull 40 real non-Extra-Deck cards (monsters/spells/traps)
-	rows, err := s.db.Query(ctx, `
-		SELECT id FROM cards
-		WHERE ban_status != 'Forbidden'
-		  AND card_type NOT ILIKE '%Fusion%'
-		  AND card_type NOT ILIKE '%Synchro%'
-		  AND card_type NOT ILIKE '%XYZ%'
-		  AND card_type NOT ILIKE '%Link%'
-		ORDER BY RANDOM() LIMIT 40`)
-	if err != nil {
-		return nil, err
+	pickByType := func(likePattern string, limit int) []int64 {
+		rows, err := s.db.Query(ctx, `
+			SELECT DISTINCT c.id
+			FROM cards c
+			JOIN card_set_membership csm ON csm.card_id = c.id
+			JOIN editions e ON e.set_name = csm.set_name
+			WHERE e.is_unlocked = TRUE
+			  AND c.ban_status != 'Forbidden'
+			  AND c.card_type ILIKE $1
+			  AND c.card_type NOT ILIKE '%Fusion%'
+			  AND c.card_type NOT ILIKE '%Synchro%'
+			  AND c.card_type NOT ILIKE '%XYZ%'
+			  AND c.card_type NOT ILIKE '%Link%'
+			ORDER BY RANDOM() LIMIT $2`, likePattern, limit)
+		if err != nil {
+			return nil
+		}
+		defer rows.Close()
+		var ids []int64
+		for rows.Next() {
+			var id int64
+			if rows.Scan(&id) == nil {
+				ids = append(ids, id)
+			}
+		}
+		return ids
 	}
+
 	var cardIDs []int64
-	for rows.Next() {
-		var id int64
-		if rows.Scan(&id) == nil {
-			cardIDs = append(cardIDs, id)
+	cardIDs = append(cardIDs, pickByType("%Monster%", 24)...)
+	cardIDs = append(cardIDs, pickByType("%Spell%", 10)...)
+	cardIDs = append(cardIDs, pickByType("%Trap%", 6)...)
+
+	// Fallback fill if any category was short
+	if len(cardIDs) < 40 {
+		need := 40 - len(cardIDs)
+		rows, err := s.db.Query(ctx, `
+			SELECT id FROM cards
+			WHERE ban_status != 'Forbidden'
+			  AND card_type NOT ILIKE '%Fusion%' AND card_type NOT ILIKE '%Synchro%'
+			  AND card_type NOT ILIKE '%XYZ%' AND card_type NOT ILIKE '%Link%'
+			ORDER BY RANDOM() LIMIT $1`, need)
+		if err == nil {
+			for rows.Next() {
+				var id int64
+				if rows.Scan(&id) == nil {
+					cardIDs = append(cardIDs, id)
+				}
+			}
+			rows.Close()
 		}
 	}
-	rows.Close()
 	if len(cardIDs) < 40 {
 		return nil, fmt.Errorf("not enough cards synced yet (%d/40)", len(cardIDs))
 	}
+	cardIDs = cardIDs[:40]
 
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
