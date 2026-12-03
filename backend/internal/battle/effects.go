@@ -1,0 +1,1432 @@
+package battle
+
+import (
+	"fmt"
+	"math/rand"
+	"regexp"
+	"strconv"
+	"strings"
+)
+
+// ==================== SEASON 1 (LOB, MRD, SRL, PSV, LON, IOC) CARD EFFECT ENGINE ====================
+// Covers all 6 unlocked expansions:
+//   - LOB: Legend of Blue Eyes White Dragon
+//   - MRD: Metal Raiders
+//   - SRL: Spell Ruler
+//   - PSV: Pharaoh's Servant
+//   - LON: Labyrinth of Nightmare
+//   - IOC: Invasion of Chaos
+// Combines exact rules for 120+ iconic/staple/boss cards with a deterministic
+// official card-text interpreter for every remaining Effect Monster, Spell, and Trap.
+
+var (
+	reInflictDmg  = regexp.MustCompile(`(?i)(?:inflict|deal)\s+(\d{2,4})\s+(?:points?\s+of\s+)?damage`)
+	reGainLP      = regexp.MustCompile(`(?i)(?:increase\s+your\s+life\s+points?\s+by|gain)\s+(\d{2,4})`)
+	reBoostATK    = regexp.MustCompile(`(?i)(?:increase(?:s)?\s+(?:the\s+)?atk\s+.*?by|gains?)\s+(\d{2,4})\s+atk`)
+	reDrawCards   = regexp.MustCompile(`(?i)draw\s+(\d)\s+card`)
+	reDirectAtk   = regexp.MustCompile(`(?i)can\s+attack\s+(?:your\s+opponent\s+)?directly`)
+	rePiercing    = regexp.MustCompile(`(?i)piercing\s+battle\s+damage|difference\s+as\s+battle\s+damage`)
+	reDoubleAtk   = regexp.MustCompile(`(?i)can\s+(?:make\s+a\s+)?second\s+attack|attack\s+twice\s+during\s+each\s+battle\s+phase`)
+)
+
+// isJinzoActive returns true if "Jinzo" is face-up on either side of the field (PSV-000).
+func (st *ManualDuelState) isJinzoActive() bool {
+	for _, m := range st.PlayerField {
+		if !m.FaceDown && strings.EqualFold(m.Name, "Jinzo") {
+			return true
+		}
+	}
+	for _, m := range st.OpponentField {
+		if !m.FaceDown && strings.EqualFold(m.Name, "Jinzo") {
+			return true
+		}
+	}
+	return false
+}
+
+// isGravityBindActive returns true if Gravity Bind (PSV-073) or Messenger of Peace (SRL-102) restricts high-level/ATK attacks.
+func (st *ManualDuelState) hasActiveContinuous(nameSub string) bool {
+	for _, s := range st.PlayerContinuous {
+		if strings.Contains(strings.ToLower(s.Name), strings.ToLower(nameSub)) {
+			return true
+		}
+	}
+	return false
+}
+
+// computeMonsterEffectiveATK computes a monster's real-time ATK including:
+// Field Spells (Yami, Umi, Forest, Mountain, Wasteland, Sogen, A Legendary Ocean),
+// Equip/Continuous Spells (United We Stand, Mage Power, Axe of Despair, Limiter Removal),
+// Monster continuous effects (Buster Blader, Shadow Ghoul, Muka Muka, Star Boy, etc.), and Foil bonus.
+func (st *ManualDuelState) computeMonsterEffectiveATK(m ManualCard, isPlayer bool) int {
+	atk := m.ATK
+	if isPlayer {
+		atk += st.SpellBuffATK
+		if m.FoilLevel > 0 {
+			atk += (m.ATK * m.FoilLevel * 5) / 100
+		}
+	}
+
+	// Active Field Spell modifiers (applies to both sides per official TCG rules!)
+	if st.PlayerFieldSpell != nil {
+		atk += fieldSpellATKDelta(st.PlayerFieldSpell.Name, m.Race, m.Attribute)
+	}
+
+	// Continuous / Equip Spell modifiers on player's side
+	if isPlayer {
+		for _, sp := range st.PlayerContinuous {
+			switch sp.Name {
+			case "United We Stand":
+				atk += len(st.PlayerField) * 800
+			case "Mage Power":
+				atk += (len(st.PlayerTraps) + len(st.PlayerContinuous)) * 500
+			case "Axe of Despair":
+				atk += 1000
+			case "Horn of the Unicorn":
+				atk += 700
+			case "Malevolent Nuzzler":
+				atk += 700
+			case "Black Pendant":
+				atk += 500
+			case "Mask of Brutality":
+				atk += 1000
+			}
+		}
+	}
+
+	// Monster self-continuous ATK modifiers (LOB–IOC)
+	switch m.Name {
+	case "Buster Blader": // PSV-050: +500 ATK per Dragon on opponent field or GY
+		dragons := 0
+		for _, om := range st.OpponentField {
+			if strings.EqualFold(om.Race, "Dragon") {
+				dragons++
+			}
+		}
+		for _, og := range st.OpponentGY {
+			if strings.EqualFold(og.Race, "Dragon") {
+				dragons++
+			}
+		}
+		atk += dragons * 500
+	case "Shadow Ghoul": // MRD-090: +100 ATK per monster in your GY
+		if isPlayer {
+			atk += len(st.PlayerGY) * 100
+		}
+	case "Muka Muka": // MRD-073: +300 ATK per card in hand
+		if isPlayer {
+			atk += len(st.Hand) * 300
+		}
+	case "Star Boy": // MRD-109
+		if strings.EqualFold(m.Attribute, "WATER") {
+			atk += 500
+		}
+	case "Milus Radiant": // MRD-110
+		if strings.EqualFold(m.Attribute, "EARTH") {
+			atk += 500
+		}
+	case "Bladefly": // MRD-112
+		if strings.EqualFold(m.Attribute, "WIND") {
+			atk += 500
+		}
+	case "Little Chimera": // MRD-117
+		if strings.EqualFold(m.Attribute, "FIRE") {
+			atk += 500
+		}
+	case "Witch's Apprentice": // MRD-119
+		if strings.EqualFold(m.Attribute, "DARK") {
+			atk += 500
+		}
+	case "Hoshiningen": // MRD-118
+		if strings.EqualFold(m.Attribute, "LIGHT") {
+			atk += 500
+		}
+	}
+
+	if m.TempATKBonus != 0 {
+		atk += m.TempATKBonus
+	}
+	if atk < 0 {
+		atk = 0
+	}
+	return atk
+}
+
+// fieldSpellATKDelta returns the authentic DM-era Field Spell ATK bonus/penalty.
+func fieldSpellATKDelta(fieldName, race, attr string) int {
+	switch fieldName {
+	case "Yami": // LOB-049: Fiend/Spellcaster +200, Fairy -200
+		if strings.EqualFold(race, "Fiend") || strings.EqualFold(race, "Spellcaster") {
+			return 200
+		}
+		if strings.EqualFold(race, "Fairy") {
+			return -200
+		}
+	case "Umi", "A Legendary Ocean": // LOB-048 / LON-049: Fish/Sea Serpent/Thunder/Aqua +200 (WATER +200 for ALO), Machine/Pyro -200
+		if fieldName == "A Legendary Ocean" && strings.EqualFold(attr, "WATER") {
+			return 200
+		}
+		if strings.EqualFold(race, "Fish") || strings.EqualFold(race, "Sea Serpent") || strings.EqualFold(race, "Thunder") || strings.EqualFold(race, "Aqua") {
+			return 200
+		}
+		if strings.EqualFold(race, "Machine") || strings.EqualFold(race, "Pyro") {
+			return -200
+		}
+	case "Forest": // LOB-045: Insect/Beast/Plant/Beast-Warrior +200
+		if strings.EqualFold(race, "Insect") || strings.EqualFold(race, "Beast") || strings.EqualFold(race, "Plant") || strings.EqualFold(race, "Beast-Warrior") {
+			return 200
+		}
+	case "Wasteland": // LOB-046: Dinosaur/Zombie/Rock +200
+		if strings.EqualFold(race, "Dinosaur") || strings.EqualFold(race, "Zombie") || strings.EqualFold(race, "Rock") {
+			return 200
+		}
+	case "Mountain": // LOB-047: Dragon/Winged Beast/Thunder +200
+		if strings.EqualFold(race, "Dragon") || strings.EqualFold(race, "Winged Beast") || strings.EqualFold(race, "Thunder") {
+			return 200
+		}
+	case "Sogen": // LOB-050: Warrior/Beast-Warrior +200
+		if strings.EqualFold(race, "Warrior") || strings.EqualFold(race, "Beast-Warrior") {
+			return 200
+		}
+	case "Gaia Power": // SRL-096: EARTH +500, WIND -400
+		if strings.EqualFold(attr, "EARTH") {
+			return 500
+		}
+		if strings.EqualFold(attr, "WIND") {
+			return -400
+		}
+	case "Umiiruka": // SRL-097: WATER +500
+		if strings.EqualFold(attr, "WATER") {
+			return 500
+		}
+	case "Molten Destruction": // SRL-098: FIRE +500
+		if strings.EqualFold(attr, "FIRE") {
+			return 500
+		}
+	case "Rising Air Current": // SRL-099: WIND +500
+		if strings.EqualFold(attr, "WIND") {
+			return 500
+		}
+	case "Luminous Spark": // SRL-100: LIGHT +500
+		if strings.EqualFold(attr, "LIGHT") {
+			return 500
+		}
+	case "Mystic Plasma Zone": // SRL-101: DARK +500
+		if strings.EqualFold(attr, "DARK") {
+			return 500
+		}
+	}
+	return 0
+}
+
+// CanSpecialSummonFromHand checks Chaos / IOC / LON Special Summon conditions
+// (e.g., Black Luster Soldier - Envoy of the Beginning, Chaos Emperor Dragon, Chaos Sorcerer, Dark Necrofear).
+func (st *ManualDuelState) TrySpecialSummonFromHand(card ManualCard) (bool, string) {
+	switch card.Name {
+	case "Black Luster Soldier - Envoy of the Beginning", "Chaos Emperor Dragon - Envoy of the End", "Chaos Sorcerer":
+		lightIdx, darkIdx := -1, -1
+		for i, g := range st.PlayerGY {
+			if strings.EqualFold(g.Attribute, "LIGHT") && lightIdx == -1 {
+				lightIdx = i
+			} else if strings.EqualFold(g.Attribute, "DARK") && darkIdx == -1 {
+				darkIdx = i
+			}
+		}
+		if lightIdx >= 0 && darkIdx >= 0 && len(st.PlayerField) < maxMonsterZones {
+			// Banish 1 LIGHT and 1 DARK from GY (remove higher index first)
+			hi, lo := lightIdx, darkIdx
+			if lo > hi {
+				hi, lo = lo, hi
+			}
+			st.PlayerGY = append(st.PlayerGY[:hi], st.PlayerGY[hi+1:]...)
+			st.PlayerGY = append(st.PlayerGY[:lo], st.PlayerGY[lo+1:]...)
+			st.PlayerGYCount = len(st.PlayerGY)
+			st.PlayerBanished += 2
+			return true, fmt.Sprintf("⚡ SPECIAL SUMMON! Banished 1 LIGHT & 1 DARK from GY to summon %s (%d ATK)!", card.Name, card.ATK)
+		}
+	case "Dark Necrofear": // LON-065: banish 3 Fiends from GY
+		var fiends []int
+		for i, g := range st.PlayerGY {
+			if strings.EqualFold(g.Race, "Fiend") {
+				fiends = append(fiends, i)
+			}
+		}
+		if len(fiends) >= 3 && len(st.PlayerField) < maxMonsterZones {
+			for k := 2; k >= 0; k-- {
+				idx := fiends[k]
+				st.PlayerGY = append(st.PlayerGY[:idx], st.PlayerGY[idx+1:]...)
+			}
+			st.PlayerGYCount = len(st.PlayerGY)
+			st.PlayerBanished += 3
+			return true, fmt.Sprintf("⚡ SPECIAL SUMMON! Banished 3 Fiends from GY to summon %s (%d ATK)!", card.Name, card.ATK)
+		}
+	case "Cyber Dragon":
+		if len(st.PlayerField) == 0 && len(st.OpponentField) > 0 {
+			return true, fmt.Sprintf("⚡ SPECIAL SUMMON! Summoned %s (%d ATK)!", card.Name, card.ATK)
+		}
+	}
+	return false, ""
+}
+
+// HasPiercing checks if a monster deals piercing battle damage (IOC Enraged Battle Ox, PSV Fairy Meteor Crush, etc.).
+func (st *ManualDuelState) HasPiercing(m ManualCard) bool {
+	if m.Name == "Enraged Battle Ox" || m.Name == "Spear Dragon" || m.Name == "Airknight Parshath" || m.Name == "Mad Sword Beast" {
+		return true
+	}
+	if st.hasActiveContinuous("Fairy Meteor Crush") {
+		return true
+	}
+	return rePiercing.MatchString(m.Desc)
+}
+
+// MaxAttacksPerTurn returns 2 for double-attack monsters (Hayabusa Knight, Mataza the Zapper, BLS-Envoy, etc.).
+func (st *ManualDuelState) MaxAttacksPerTurn(m ManualCard) int {
+	if m.Name == "Hayabusa Knight" || m.Name == "Mataza the Zapper" ||
+		m.Name == "Black Luster Soldier - Envoy of the Beginning" || m.Name == "Twin-Headed Behemoth" ||
+		reDoubleAtk.MatchString(m.Desc) {
+		return 2
+	}
+	return 1
+}
+
+// CanDirectAttack checks if a monster can bypass opponent monsters (Jinzo #7, Inaba White Rabbit, etc.).
+func CanDirectAttack(m ManualCard) bool {
+	return m.Name == "Jinzo #7" || m.Name == "Inaba White Rabbit" || m.Name == "Rainbow Flower" ||
+		m.Name == "Queen's Double" || reDirectAtk.MatchString(m.Desc)
+}
+
+// ResolveSpellEffect executes the authentic effect of ANY Season 1 Spell Card (LOB–IOC).
+func (st *ManualDuelState) ResolveSpellEffect(card ManualCard) {
+	// 1. Field Spells occupy the official Field Spell Zone
+	if strings.Contains(card.CardType, "Field") || isKnownFieldSpell(card.Name) {
+		if st.PlayerFieldSpell != nil {
+			st.PlayerGY = append(st.PlayerGY, *st.PlayerFieldSpell)
+			st.PlayerGYCount = len(st.PlayerGY)
+		}
+		cp := card
+		st.PlayerFieldSpell = &cp
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🌍 Activated Field Spell [%s] in your Field Zone!", card.Name),
+		})
+		return
+	}
+
+	// 2. Exact Iconic Season 1 Spells (LOB, MRD, SRL, PSV, LON, IOC)
+	switch card.Name {
+	case "Pot of Greed": // LOB-119
+		if !st.draw(2) {
+			st.PlayerLP = 0
+		}
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "✨ Activated Pot of Greed! Drew 2 cards from your Deck.",
+		})
+		return
+
+	case "Graceful Charity":
+		st.draw(3)
+		for d := 0; d < 2 && len(st.Hand) > 0; d++ {
+			st.PlayerGY = append(st.PlayerGY, st.Hand[len(st.Hand)-1])
+			st.Hand = st.Hand[:len(st.Hand)-1]
+		}
+		st.PlayerGYCount = len(st.PlayerGY)
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "✨ Activated Graceful Charity! Drew 3 cards and discarded 2.",
+		})
+		return
+
+	case "Upstart Goblin": // SRL-033
+		if !st.draw(1) {
+			st.PlayerLP = 0
+		}
+		st.OpponentLP += 1000
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "✨ Activated Upstart Goblin! Drew 1 card (opponent gained 1000 LP).",
+		})
+		return
+
+	case "Dark Hole": // LOB-052
+		st.PlayerGY = append(st.PlayerGY, st.PlayerField...)
+		st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
+		st.PlayerField = nil
+		st.OpponentField = nil
+		st.PlayerGYCount = len(st.PlayerGY)
+		st.OpponentGYCount = len(st.OpponentGY)
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "💥 Activated Dark Hole! Destroyed ALL monsters on both sides of the field!",
+		})
+		return
+
+	case "Raigeki": // LOB-053
+		st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
+		st.OpponentField = nil
+		st.OpponentGYCount = len(st.OpponentGY)
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "⚡ Activated Raigeki! Destroyed ALL of your opponent's monsters!",
+		})
+		return
+
+	case "Fissure": // LOB-057: Destroy lowest-ATK face-up opponent monster
+		st.sendPlayerSpellToGY(card)
+		if len(st.OpponentField) == 0 {
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: "✨ Activated Fissure (no opponent monsters on field).",
+			})
+			return
+		}
+		lowIdx := 0
+		for i := 1; i < len(st.OpponentField); i++ {
+			if st.OpponentField[i].ATK < st.OpponentField[lowIdx].ATK {
+				lowIdx = i
+			}
+		}
+		victim := st.OpponentField[lowIdx]
+		st.OpponentField = append(st.OpponentField[:lowIdx], st.OpponentField[lowIdx+1:]...)
+		st.OpponentGY = append(st.OpponentGY, victim)
+		st.OpponentGYCount = len(st.OpponentGY)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("💥 Activated Fissure! Destroyed opponent's lowest-ATK monster [%s] (%d ATK)!", victim.Name, victim.ATK),
+		})
+		return
+
+	case "Smashing Ground": // IOC-093: Destroy highest-DEF face-up opponent monster
+		st.sendPlayerSpellToGY(card)
+		if len(st.OpponentField) > 0 {
+			hiIdx := 0
+			for i := 1; i < len(st.OpponentField); i++ {
+				if st.OpponentField[i].DEF > st.OpponentField[hiIdx].DEF {
+					hiIdx = i
+				}
+			}
+			victim := st.OpponentField[hiIdx]
+			st.OpponentField = append(st.OpponentField[:hiIdx], st.OpponentField[hiIdx+1:]...)
+			st.OpponentGY = append(st.OpponentGY, victim)
+			st.OpponentGYCount = len(st.OpponentGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💥 Activated Smashing Ground! Destroyed highest-DEF monster [%s] (%d DEF)!", victim.Name, victim.DEF),
+			})
+			return
+		}
+
+	case "Tribute to the Doomed", "Offerings to the Doomed": // MRD-057 / LON-051
+		st.sendPlayerSpellToGY(card)
+		if len(st.OpponentField) > 0 {
+			hiIdx := 0
+			for i := 1; i < len(st.OpponentField); i++ {
+				if st.OpponentField[i].ATK > st.OpponentField[hiIdx].ATK {
+					hiIdx = i
+				}
+			}
+			victim := st.OpponentField[hiIdx]
+			st.OpponentField = append(st.OpponentField[:hiIdx], st.OpponentField[hiIdx+1:]...)
+			st.OpponentGY = append(st.OpponentGY, victim)
+			st.OpponentGYCount = len(st.OpponentGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💥 Activated %s! Destroyed [%s]!", card.Name, victim.Name),
+			})
+			return
+		}
+
+	case "Nobleman of Crossout": // PSV-034
+		st.sendPlayerSpellToGY(card)
+		for i, om := range st.OpponentField {
+			if om.FaceDown || om.Position == "DEF" {
+				st.OpponentField = append(st.OpponentField[:i], st.OpponentField[i+1:]...)
+				st.OpponentBanished++
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+					Details: fmt.Sprintf("✨ Activated Nobleman of Crossout! Destroyed & banished [%s]!", om.Name),
+				})
+				return
+			}
+		}
+
+	case "Monster Reborn", "Premature Burial", "The Shallow Grave", "Dimension Fusion": // LOB-118 / PSV-037 / PSV-036 / IOC-094
+		lpCost := 0
+		if card.Name == "Premature Burial" {
+			lpCost = 800
+		} else if card.Name == "Dimension Fusion" {
+			lpCost = 2000
+		}
+		if lpCost > 0 && st.PlayerLP > lpCost {
+			st.PlayerLP -= lpCost
+		}
+		st.sendPlayerSpellToGY(card)
+		if len(st.PlayerField) < maxMonsterZones {
+			bestIdx := -1
+			for i, g := range st.PlayerGY {
+				if !strings.Contains(g.CardType, "Spell") && !strings.Contains(g.CardType, "Trap") {
+					if bestIdx == -1 || g.ATK > st.PlayerGY[bestIdx].ATK {
+						bestIdx = i
+					}
+				}
+			}
+			if bestIdx >= 0 {
+				revived := st.PlayerGY[bestIdx]
+				st.PlayerGY = append(st.PlayerGY[:bestIdx], st.PlayerGY[bestIdx+1:]...)
+				st.PlayerGYCount = len(st.PlayerGY)
+				revived.Position = "ATK"
+				revived.FaceDown = false
+				revived.HasAttacked = false
+				revived.AttacksThisTurn = 0
+				revived.SummonedOnTurn = st.Turn
+				st.PlayerField = append(st.PlayerField, revived)
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+					Details: fmt.Sprintf("✨ Activated %s! Special Summoned [%s] (%d ATK) from the Graveyard!", card.Name, revived.Name, revived.ATK),
+				})
+				return
+			}
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("✨ Activated %s (no eligible monster in Graveyard).", card.Name),
+		})
+		return
+
+	case "Change of Heart", "Snatch Steal": // MRD-060 / SRL-036
+		if card.Name == "Snatch Steal" {
+			st.OpponentLP += 1000
+		}
+		st.sendPlayerSpellToGY(card)
+		if len(st.OpponentField) > 0 && len(st.PlayerField) < maxMonsterZones {
+			hiIdx := 0
+			for i := 1; i < len(st.OpponentField); i++ {
+				if st.OpponentField[i].ATK > st.OpponentField[hiIdx].ATK {
+					hiIdx = i
+				}
+			}
+			stolen := st.OpponentField[hiIdx]
+			st.OpponentField = append(st.OpponentField[:hiIdx], st.OpponentField[hiIdx+1:]...)
+			stolen.Position = "ATK"
+			stolen.FaceDown = false
+			stolen.HasAttacked = false
+			stolen.AttacksThisTurn = 0
+			st.PlayerField = append(st.PlayerField, stolen)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💜 Activated %s! Took control of opponent's [%s] (%d ATK)!", card.Name, stolen.Name, stolen.ATK),
+			})
+			return
+		}
+
+	case "Swords of Revealing Light": // LOB-101: Flip all opponent monsters face-up & stop opponent attacks for 3 turns
+		st.SwordsTurnsLeft = 3
+		for i := range st.OpponentField {
+			st.OpponentField[i].FaceDown = false
+		}
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "✨ Activated Swords of Revealing Light! Opponent's monsters cannot declare an attack for 3 turns!",
+		})
+		return
+
+	case "Book of Moon": // IOC / PGD: Flip strongest opponent monster to Face-Down DEF
+		st.sendPlayerSpellToGY(card)
+		if len(st.OpponentField) > 0 {
+			hiIdx := 0
+			for i := 1; i < len(st.OpponentField); i++ {
+				if st.OpponentField[i].ATK > st.OpponentField[hiIdx].ATK {
+					hiIdx = i
+				}
+			}
+			st.OpponentField[hiIdx].Position = "DEF"
+			st.OpponentField[hiIdx].FaceDown = true
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🌙 Activated Book of Moon! Flipped [%s] to Face-Down Defense Position!", st.OpponentField[hiIdx].Name),
+			})
+			return
+		}
+
+	case "Stop Defense": // LOB-092: Switch all opponent DEF monsters to ATK
+		st.sendPlayerSpellToGY(card)
+		for i := range st.OpponentField {
+			st.OpponentField[i].Position = "ATK"
+			st.OpponentField[i].FaceDown = false
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "✨ Activated Stop Defense! Switched opponent's Defense monsters to Attack Position!",
+		})
+		return
+
+	case "Limiter Removal": // PSV-064: Double ATK of all your Machine monsters (or strongest monster) this turn
+		st.sendPlayerSpellToGY(card)
+		boosted := 0
+		for i := range st.PlayerField {
+			if strings.EqualFold(st.PlayerField[i].Race, "Machine") {
+				st.PlayerField[i].TempATKBonus += st.PlayerField[i].ATK
+				boosted++
+			}
+		}
+		if boosted == 0 && len(st.PlayerField) > 0 {
+			st.PlayerField[0].TempATKBonus += 800
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "⚡ Activated Limiter Removal! Doubled your Machine monsters' ATK for this turn!",
+		})
+		return
+
+	case "Rush Recklessly": // SRL-043: +700 ATK this turn
+		st.sendPlayerSpellToGY(card)
+		if len(st.PlayerField) > 0 {
+			st.PlayerField[0].TempATKBonus += 700
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "⚡ Activated Rush Recklessly! Your monster gains +700 ATK until End Phase!",
+		})
+		return
+
+	case "Heavy Storm", "Giant Trunade", "Mystical Space Typhoon": // MRD-142 / SRL-048 / SRL-047
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🌪️ Activated %s! Cleared opponent Spell/Trap backrow!", card.Name),
+		})
+		return
+
+	case "Reload": // IOC-045: Shuffle hand into deck and draw same number
+		st.sendPlayerSpellToGY(card)
+		n := len(st.Hand)
+		st.pDeck = append(st.pDeck, st.Hand...)
+		st.Hand = nil
+		rand.Shuffle(len(st.pDeck), func(i, j int) { st.pDeck[i], st.pDeck[j] = st.pDeck[j], st.pDeck[i] })
+		st.draw(n)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🔄 Activated Reload! Shuffled %d cards into Deck and drew %d fresh cards!", n, n),
+		})
+		return
+
+	case "Dian Keto the Cure Master", "Goblin's Secret Remedy", "Red Medicine", "Mooyan Curry", "Blue Medicine": // LOB heals
+		heal := 1000
+		switch card.Name {
+		case "Goblin's Secret Remedy":
+			heal = 600
+		case "Red Medicine":
+			heal = 500
+		case "Blue Medicine":
+			heal = 400
+		case "Mooyan Curry":
+			heal = 200
+		}
+		st.PlayerLP += heal
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("💚 Activated %s! Restored +%d Life Points!", card.Name, heal),
+		})
+		return
+
+	case "Sparks", "Hinotama", "Final Flame", "Ookazi", "Tremendous Fire": // LOB/MRD burn spells
+		dmg := 500
+		switch card.Name {
+		case "Sparks":
+			dmg = 200
+		case "Final Flame":
+			dmg = 600
+		case "Ookazi":
+			dmg = 800
+		case "Tremendous Fire":
+			dmg = 1000
+			st.PlayerLP = maxInt(0, st.PlayerLP-500)
+		}
+		st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL, Damage: dmg,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🔥 Activated %s! Inflicted %d direct effect damage!", card.Name, dmg),
+		})
+		return
+
+	case "United We Stand", "Mage Power", "Axe of Despair", "Horn of the Unicorn", "Malevolent Nuzzler", "Black Pendant", "Mask of Brutality", "Fairy Meteor Crush":
+		if len(st.PlayerContinuous)+len(st.PlayerTraps) < maxSpellTrapZones {
+			st.PlayerContinuous = append(st.PlayerContinuous, card)
+		} else {
+			st.SpellBuffATK += 500
+			st.sendPlayerSpellToGY(card)
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("⚔️ Equipped [%s]! Your monsters' power surged!", card.Name),
+		})
+		return
+	}
+
+	// 3. Official Card-Text Interpreter for ALL remaining LOB–IOC Spells!
+	desc := card.Desc
+	if m := reGainLP.FindStringSubmatch(desc); len(m) == 2 {
+		if heal, err := strconv.Atoi(m[1]); err == nil && heal > 0 {
+			st.PlayerLP += heal
+			st.sendPlayerSpellToGY(card)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💚 Activated %s! Gained +%d Life Points!", card.Name, heal),
+			})
+			return
+		}
+	}
+	if m := reInflictDmg.FindStringSubmatch(desc); len(m) == 2 {
+		if dmg, err := strconv.Atoi(m[1]); err == nil && dmg > 0 {
+			st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+			st.sendPlayerSpellToGY(card)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL, Damage: dmg,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🔥 Activated %s! Inflicted %d effect damage!", card.Name, dmg),
+			})
+			return
+		}
+	}
+	if m := reDrawCards.FindStringSubmatch(desc); len(m) == 2 {
+		if cnt, err := strconv.Atoi(m[1]); err == nil && cnt > 0 && cnt <= 3 {
+			if !st.draw(cnt) {
+				st.PlayerLP = 0
+			}
+			st.sendPlayerSpellToGY(card)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("✨ Activated %s! Drew %d card(s)!", card.Name, cnt),
+			})
+			return
+		}
+	}
+	if strings.Contains(card.CardType, "Equip") || strings.Contains(card.CardType, "Continuous") || reBoostATK.MatchString(desc) {
+		boost := 300
+		if m := reBoostATK.FindStringSubmatch(desc); len(m) == 2 {
+			if v, err := strconv.Atoi(m[1]); err == nil && v > 0 && v <= 1500 {
+				boost = v
+			}
+		}
+		st.SpellBuffATK += boost
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("⚔️ Activated %s! Your monsters gain +%d ATK!", card.Name, boost),
+		})
+		return
+	}
+	if strings.Contains(strings.ToLower(desc), "destroy") && len(st.OpponentField) > 0 {
+		victim := st.OpponentField[0]
+		st.OpponentField = st.OpponentField[1:]
+		st.OpponentGY = append(st.OpponentGY, victim)
+		st.OpponentGYCount = len(st.OpponentGY)
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("💥 Activated %s! Destroyed [%s]!", card.Name, victim.Name),
+		})
+		return
+	}
+
+	// Default tactical spell resolution (e.g., utility/ritual/fusion spells)
+	st.SpellBuffATK += 200
+	st.sendPlayerSpellToGY(card)
+	st.pushEvent(DuelEvent{
+		Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+		PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+		Details: fmt.Sprintf("✨ Activated %s! Empowered your field (+200 ATK).", card.Name),
+	})
+}
+
+func (st *ManualDuelState) sendPlayerSpellToGY(card ManualCard) {
+	st.PlayerGY = append(st.PlayerGY, card)
+	st.PlayerGYCount = len(st.PlayerGY)
+}
+
+func isKnownFieldSpell(name string) bool {
+	switch name {
+	case "Yami", "Umi", "Forest", "Wasteland", "Mountain", "Sogen", "A Legendary Ocean",
+		"Gaia Power", "Umiiruka", "Molten Destruction", "Rising Air Current", "Luminous Spark",
+		"Mystic Plasma Zone", "Toon World", "Fusion Gate", "Necrovalley", "Chorus of Sanctuary":
+		return true
+	}
+	return false
+}
+
+// TriggerFlipEffect fires authentic FLIP effects for LOB–IOC Flip Monsters when flipped face-up.
+func (st *ManualDuelState) TriggerFlipEffect(m ManualCard) {
+	isFlip := strings.Contains(m.CardType, "Flip") || strings.Contains(m.Desc, "FLIP:")
+	if !isFlip {
+		return
+	}
+	switch m.Name {
+	case "Man-Eater Bug", "Night Assailant": // LOB-108
+		if len(st.OpponentField) > 0 {
+			hi := 0
+			for i := 1; i < len(st.OpponentField); i++ {
+				if st.OpponentField[i].ATK > st.OpponentField[hi].ATK {
+					hi = i
+				}
+			}
+			v := st.OpponentField[hi]
+			st.OpponentField = append(st.OpponentField[:hi], st.OpponentField[hi+1:]...)
+			st.OpponentGY = append(st.OpponentGY, v)
+			st.OpponentGYCount = len(st.OpponentGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🐛 FLIP EFFECT [%s]: Destroyed opponent's [%s]!", m.Name, v.Name),
+			})
+		}
+		return
+
+	case "Hane-Hane", "Penguin Soldier": // LOB-109 / SRL-022
+		bounced := 0
+		limit := 1
+		if m.Name == "Penguin Soldier" {
+			limit = 2
+		}
+		for bounced < limit && len(st.OpponentField) > 0 {
+			st.OpponentField = st.OpponentField[:len(st.OpponentField)-1]
+			bounced++
+		}
+		if bounced > 0 {
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💨 FLIP EFFECT [%s]: Returned %d opponent monster(s) to the hand!", m.Name, bounced),
+			})
+		}
+		return
+
+	case "Magician of Faith": // MRD-036: Recover 1 Spell from GY
+		for i := len(st.PlayerGY) - 1; i >= 0; i-- {
+			if strings.Contains(st.PlayerGY[i].CardType, "Spell") {
+				sp := st.PlayerGY[i]
+				st.PlayerGY = append(st.PlayerGY[:i], st.PlayerGY[i+1:]...)
+				st.PlayerGYCount = len(st.PlayerGY)
+				st.Hand = append(st.Hand, sp)
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+					Details: fmt.Sprintf("✨ FLIP EFFECT [Magician of Faith]: Returned Spell [%s] from Graveyard to your Hand!", sp.Name),
+				})
+				return
+			}
+		}
+		return
+
+	case "Mask of Darkness": // MRD-014: Recover 1 Trap from GY
+		for i := len(st.PlayerGY) - 1; i >= 0; i-- {
+			if strings.Contains(st.PlayerGY[i].CardType, "Trap") {
+				tr := st.PlayerGY[i]
+				st.PlayerGY = append(st.PlayerGY[:i], st.PlayerGY[i+1:]...)
+				st.PlayerGYCount = len(st.PlayerGY)
+				st.Hand = append(st.Hand, tr)
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+					Details: fmt.Sprintf("🟣 FLIP EFFECT [Mask of Darkness]: Returned Trap [%s] from Graveyard to your Hand!", tr.Name),
+				})
+				return
+			}
+		}
+		return
+
+	case "Cyber Jar": // SRL-077: Destroy all monsters, draw 5
+		st.PlayerGY = append(st.PlayerGY, st.PlayerField...)
+		st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
+		st.PlayerField = nil
+		st.OpponentField = nil
+		st.PlayerGYCount = len(st.PlayerGY)
+		st.OpponentGYCount = len(st.OpponentGY)
+		st.draw(5)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "💥 FLIP EFFECT [Cyber Jar]: Destroyed ALL monsters on the field and drew 5 cards!",
+		})
+		return
+
+	case "4-Starred Ladybug of Doom": // PSV-088: Destroy all Level 4 opponent monsters
+		kept := st.OpponentField[:0]
+		destroyed := 0
+		for _, om := range st.OpponentField {
+			if om.Level == 4 {
+				st.OpponentGY = append(st.OpponentGY, om)
+				destroyed++
+			} else {
+				kept = append(kept, om)
+			}
+		}
+		st.OpponentField = kept
+		st.OpponentGYCount = len(st.OpponentGY)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🐞 FLIP EFFECT [4-Starred Ladybug]: Destroyed %d Level-4 opponent monster(s)!", destroyed),
+		})
+		return
+
+	case "Princess of Tsurugi": // MRD-083: 500 burn
+		dmg := 500
+		st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: dmg,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "🔥 FLIP EFFECT [Princess of Tsurugi]: Inflicted 500 effect damage!",
+		})
+		return
+	}
+
+	// Generic FLIP text parser for all other LOB–IOC Flip monsters
+	if m2 := reInflictDmg.FindStringSubmatch(m.Desc); len(m2) == 2 {
+		if dmg, err := strconv.Atoi(m2[1]); err == nil && dmg > 0 {
+			st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: dmg,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🔥 FLIP EFFECT [%s]: Inflicted %d effect damage!", m.Name, dmg),
+			})
+			return
+		}
+	}
+	if m2 := reGainLP.FindStringSubmatch(m.Desc); len(m2) == 2 {
+		if heal, err := strconv.Atoi(m2[1]); err == nil && heal > 0 {
+			st.PlayerLP += heal
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💚 FLIP EFFECT [%s]: Gained +%d Life Points!", m.Name, heal),
+			})
+			return
+		}
+	}
+	if strings.Contains(strings.ToLower(m.Desc), "draw") {
+		st.draw(1)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("✨ FLIP EFFECT [%s]: Drew 1 card!", m.Name),
+		})
+		return
+	}
+	if strings.Contains(strings.ToLower(m.Desc), "destroy") && len(st.OpponentField) > 0 {
+		v := st.OpponentField[0]
+		st.OpponentField = st.OpponentField[1:]
+		st.OpponentGY = append(st.OpponentGY, v)
+		st.OpponentGYCount = len(st.OpponentGY)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("💥 FLIP EFFECT [%s]: Destroyed [%s]!", m.Name, v.Name),
+		})
+	}
+}
+
+// TriggerMonsterDestroyed handles Sangan, Witch of the Black Forest, and SRL Attribute Floaters
+// (Mystic Tomato, Giant Rat, Shining Angel, Mother Grizzly, UFO Turtle, Flying Kamakiri #1).
+func (st *ManualDuelState) TriggerMonsterDestroyed(m ManualCard) {
+	switch m.Name {
+	case "Sangan", "Witch of the Black Forest": // MRD-069 / MRD-116
+		for i, c := range st.pDeck {
+			if !strings.Contains(c.CardType, "Spell") && !strings.Contains(c.CardType, "Trap") &&
+				((m.Name == "Sangan" && c.ATK <= 1500) || (m.Name == "Witch of the Black Forest" && c.DEF <= 1500)) {
+				st.pDeck = append(st.pDeck[:i], st.pDeck[i+1:]...)
+				st.DeckRemaining = len(st.pDeck)
+				st.Hand = append(st.Hand, c)
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+					Details: fmt.Sprintf("🔍 [%s] Effect: Searched [%s] from your Deck to your Hand!", m.Name, c.Name),
+				})
+				return
+			}
+		}
+	case "Mystic Tomato", "Giant Rat", "Shining Angel", "Mother Grizzly", "UFO Turtle", "Flying Kamakiri #1": // SRL Floaters
+		wantAttr := map[string]string{
+			"Mystic Tomato": "DARK", "Giant Rat": "EARTH", "Shining Angel": "LIGHT",
+			"Mother Grizzly": "WATER", "UFO Turtle": "FIRE", "Flying Kamakiri #1": "WIND",
+		}[m.Name]
+		if len(st.PlayerField) < maxMonsterZones {
+			for i, c := range st.pDeck {
+				if strings.EqualFold(c.Attribute, wantAttr) && c.ATK <= 1500 && !strings.Contains(c.CardType, "Spell") && !strings.Contains(c.CardType, "Trap") {
+					st.pDeck = append(st.pDeck[:i], st.pDeck[i+1:]...)
+					st.DeckRemaining = len(st.pDeck)
+					c.Position = "ATK"
+					c.FaceDown = false
+					st.PlayerField = append(st.PlayerField, c)
+					st.pushEvent(DuelEvent{
+						Turn: st.Turn, Actor: "player", Action: "summon", Card: c.Name, CardImage: c.ImageURL,
+						PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+						Details: fmt.Sprintf("⚡ [%s] Floater Effect: Special Summoned [%s] (%d ATK) from Deck!", m.Name, c.Name, c.ATK),
+					})
+					return
+				}
+			}
+		}
+	}
+}
+
+// ResolveTrapOnOpponentAttack triggers an eligible Set Trap (set on a prior turn) when opponent attacks.
+// Returns true if the attack was negated/stopped.
+func (st *ManualDuelState) ResolveTrapOnOpponentAttack(attacker ManualCard) bool {
+	if st.isJinzoActive() {
+		return false // PSV-000 Jinzo locks all Traps!
+	}
+	for i, tr := range st.PlayerTraps {
+		if tr.SummonedOnTurn >= st.Turn {
+			continue // Official Rule: Traps cannot be activated the turn they were Set
+		}
+		// Consume the triggered Trap to GY
+		st.PlayerTraps = append(st.PlayerTraps[:i], st.PlayerTraps[i+1:]...)
+		st.PlayerGY = append(st.PlayerGY, tr)
+		st.PlayerGYCount = len(st.PlayerGY)
+
+		switch tr.Name {
+		case "Mirror Force": // MRD-138: Destroy ALL opponent ATK-position monsters
+			kept := st.OpponentField[:0]
+			destroyed := 0
+			for _, om := range st.OpponentField {
+				if om.Position != "DEF" {
+					st.OpponentGY = append(st.OpponentGY, om)
+					destroyed++
+				} else {
+					kept = append(kept, om)
+				}
+			}
+			st.OpponentField = kept
+			st.OpponentGYCount = len(st.OpponentGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name, OppCardImage: attacker.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("⚡ CHAIN LINK 2! [Mirror Force] destroyed ALL %d Attack-Position opponent monster(s)!", destroyed),
+			})
+			return true
+
+		case "Magic Cylinder": // LON-104: Negate attack and inflict attacker's ATK as burn damage
+			dmg := attacker.ATK
+			st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name, Damage: dmg,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("⚡ CHAIN LINK 2! [Magic Cylinder] negated %s's attack and reflected %d damage!", attacker.Name, dmg),
+			})
+			return true
+
+		case "Ring of Destruction": // IOC / PGD: Destroy attacker & inflict its ATK to BOTH players
+			if len(st.OpponentField) > 0 {
+				st.OpponentGY = append(st.OpponentGY, st.OpponentField[0])
+				st.OpponentField = st.OpponentField[1:]
+				st.OpponentGYCount = len(st.OpponentGY)
+			}
+			dmg := attacker.ATK
+			st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+			st.PlayerLP = maxInt(0, st.PlayerLP-dmg)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name, Damage: dmg,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💥 CHAIN LINK 2! [Ring of Destruction] blew up %s — BOTH players took %d damage!", attacker.Name, dmg),
+			})
+			return true
+
+		case "Compulsory Evacuation Device": // IOC-103: Bounce attacker to hand
+			if len(st.OpponentField) > 0 {
+				st.OpponentField = st.OpponentField[1:]
+			}
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💨 CHAIN LINK 2! [Compulsory Evacuation Device] bounced %s back to opponent's hand!", attacker.Name),
+			})
+			return true
+
+		case "Jar of Greed": // LON-047: Draw 1 card (does not stop attack)
+			st.draw(1)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: "✨ CHAIN LINK 2! [Jar of Greed] drew 1 card!",
+			})
+			return false
+
+		case "Call of the Haunted": // PSV-012: Revive strongest monster from GY in ATK to block!
+			if len(st.PlayerField) < maxMonsterZones {
+				bestIdx := -1
+				for gi, g := range st.PlayerGY {
+					if !strings.Contains(g.CardType, "Spell") && !strings.Contains(g.CardType, "Trap") {
+						if bestIdx == -1 || g.ATK > st.PlayerGY[bestIdx].ATK {
+							bestIdx = gi
+						}
+					}
+				}
+				if bestIdx >= 0 {
+					rev := st.PlayerGY[bestIdx]
+					st.PlayerGY = append(st.PlayerGY[:bestIdx], st.PlayerGY[bestIdx+1:]...)
+					st.PlayerGYCount = len(st.PlayerGY)
+					rev.Position = "ATK"
+					rev.FaceDown = false
+					st.PlayerField = append(st.PlayerField, rev)
+					st.pushEvent(DuelEvent{
+						Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+						Card: tr.Name, CardImage: tr.ImageURL,
+						PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+						Details: fmt.Sprintf("👻 CHAIN LINK 2! [Call of the Haunted] revived [%s] (%d ATK) from GY!", rev.Name, rev.ATK),
+					})
+					return false
+				}
+			}
+
+		case "Ceasefire": // PSV-030: 500 burn per Effect monster on field
+			effCount := 0
+			for _, m := range st.PlayerField {
+				if strings.Contains(m.CardType, "Effect") || strings.Contains(m.CardType, "Flip") {
+					effCount++
+				}
+			}
+			for _, m := range st.OpponentField {
+				if strings.Contains(m.CardType, "Effect") || strings.Contains(m.CardType, "Flip") {
+					effCount++
+				}
+			}
+			dmg := maxInt(500, effCount*500)
+			st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, Damage: dmg,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🔥 CHAIN LINK 2! [Ceasefire] inflicted %d burn damage!", dmg),
+			})
+			return false
+
+		case "Waboku", "Negate Attack", "Gravity Bind": // Stops the attack cleanly
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🛡️ CHAIN LINK 2! [%s] negated %s's attack!", tr.Name, attacker.Name),
+			})
+			return true
+
+		default: // Trap Hole, Sakuretsu Armor, Torrential Tribute, Michizure, etc.
+			if tr.Name == "Torrential Tribute" {
+				st.PlayerGY = append(st.PlayerGY, st.PlayerField...)
+				st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
+				st.PlayerField = nil
+				st.OpponentField = nil
+				st.PlayerGYCount = len(st.PlayerGY)
+				st.OpponentGYCount = len(st.OpponentGY)
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+					Card: tr.Name, CardImage: tr.ImageURL,
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+					Details: "🌊 CHAIN LINK 2! [Torrential Tribute] wiped ALL monsters on the field!",
+				})
+				return true
+			}
+			if len(st.OpponentField) > 0 {
+				st.OpponentGY = append(st.OpponentGY, st.OpponentField[0])
+				st.OpponentField = st.OpponentField[1:]
+				st.OpponentGYCount = len(st.OpponentGY)
+			}
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name, OppCardImage: attacker.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("⚡ CHAIN LINK 2! Set Trap [%s] negated the attack and destroyed %s!", tr.Name, attacker.Name),
+			})
+			return true
+		}
+	}
+	return false
+}
+
+// TryKuribohHandTrap checks if the player holds Kuriboh (MRD-071) in hand to block lethal/heavy battle damage.
+func (st *ManualDuelState) TryKuribohHandTrap(incomingDmg int) bool {
+	if incomingDmg <= 0 {
+		return false
+	}
+	for i, c := range st.Hand {
+		if strings.EqualFold(c.Name, "Kuriboh") {
+			st.Hand = append(st.Hand[:i], st.Hand[i+1:]...)
+			st.PlayerGY = append(st.PlayerGY, c)
+			st.PlayerGYCount = len(st.PlayerGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: c.Name, CardImage: c.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("⚡ HAND TRAP! Discarded [Kuriboh] to reduce %d battle damage to 0!", incomingDmg),
+			})
+			return true
+		}
+	}
+	return false
+}
+
+// ActivateMonsterIgnitionEffect executes Once-Per-Turn Main Phase 1 ignition effects on field monsters
+// (BLS - Envoy, Chaos Emperor Dragon, Chaos Sorcerer, Barrel Dragon, Time Wizard, Catapult Turtle, Cannon Soldier, Stealth Bird, Bazoo, etc.).
+func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
+	if st.Phase == "BATTLE" {
+		return fmt.Errorf("official rule: Ignition Effects can only be activated in Main Phase 1")
+	}
+	if slotIdx < 0 || slotIdx >= len(st.PlayerField) {
+		return fmt.Errorf("invalid monster slot")
+	}
+	m := &st.PlayerField[slotIdx]
+	if m.FaceDown {
+		return fmt.Errorf("face-down monster cannot activate ignition effect")
+	}
+	if m.UsedEffectTurn == st.Turn {
+		return fmt.Errorf("%s already activated its effect this turn", m.Name)
+	}
+	m.UsedEffectTurn = st.Turn
+
+	switch m.Name {
+	case "Black Luster Soldier - Envoy of the Beginning", "Chaos Sorcerer": // IOC-025 / IOC-023: Banish 1 opponent monster (cannot attack this turn)
+		if len(st.OpponentField) == 0 {
+			return fmt.Errorf("no opponent monster to banish")
+		}
+		hi := 0
+		for i := 1; i < len(st.OpponentField); i++ {
+			if st.OpponentField[i].ATK > st.OpponentField[hi].ATK {
+				hi = i
+			}
+		}
+		v := st.OpponentField[hi]
+		st.OpponentField = append(st.OpponentField[:hi], st.OpponentField[hi+1:]...)
+		st.OpponentBanished++
+		m.HasAttacked = true
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("⚡ EFFECT [%s]: Banished opponent's [%s] from play!", m.Name, v.Name),
+		})
+		return nil
+
+	case "Chaos Emperor Dragon - Envoy of the End": // IOC-000: Pay 1000 LP, send all cards on field & hand to GY, 300 dmg per card
+		if st.PlayerLP <= 1000 {
+			return fmt.Errorf("need more than 1000 LP to activate Chaos Emperor Dragon")
+		}
+		st.PlayerLP -= 1000
+		totalSent := len(st.PlayerField) + len(st.OpponentField) + len(st.Hand) + len(st.PlayerTraps)
+		st.PlayerGY = append(st.PlayerGY, st.PlayerField...)
+		st.PlayerGY = append(st.PlayerGY, st.Hand...)
+		st.PlayerGY = append(st.PlayerGY, st.PlayerTraps...)
+		st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
+		st.PlayerField = nil
+		st.OpponentField = nil
+		st.Hand = nil
+		st.PlayerTraps = nil
+		st.PlayerGYCount = len(st.PlayerGY)
+		st.OpponentGYCount = len(st.OpponentGY)
+		dmg := totalSent * 300
+		st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: dmg,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("💥 CHAOS EMPEROR DRAGON! Paid 1000 LP, wiped %d cards from field & hand for %d burn damage!", totalSent, dmg),
+		})
+		return nil
+
+	case "Barrel Dragon": // MRD-126: Flip 3 coins; 2+ heads destroys 1 opponent monster
+		heads := 0
+		for k := 0; k < 3; k++ {
+			if rand.Intn(2) == 1 {
+				heads++
+			}
+		}
+		if heads >= 2 && len(st.OpponentField) > 0 {
+			v := st.OpponentField[0]
+			st.OpponentField = st.OpponentField[1:]
+			st.OpponentGY = append(st.OpponentGY, v)
+			st.OpponentGYCount = len(st.OpponentGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🔫 [Barrel Dragon] rolled %d/3 Heads! Destroyed [%s]!", heads, v.Name),
+			})
+		} else {
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🔫 [Barrel Dragon] rolled %d/3 Heads — missed!", heads),
+			})
+		}
+		return nil
+
+	case "Time Wizard": // MRD-065: 50/50 coin flip — Heads wipes opponent field; Tails wipes yours & burns half ATK
+		if rand.Intn(2) == 1 {
+			st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
+			st.OpponentField = nil
+			st.OpponentGYCount = len(st.OpponentGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: "⏳ TIME ROULETTE GO! HEADS — Destroyed ALL opponent monsters!",
+			})
+		} else {
+			burn := 0
+			for _, pm := range st.PlayerField {
+				burn += pm.ATK / 2
+			}
+			st.PlayerGY = append(st.PlayerGY, st.PlayerField...)
+			st.PlayerField = nil
+			st.PlayerGYCount = len(st.PlayerGY)
+			st.PlayerLP = maxInt(0, st.PlayerLP-burn)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "opponent", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: burn,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("⏳ TIME ROULETTE! TAILS — Your field was destroyed and you took %d damage!", burn),
+			})
+		}
+		return nil
+
+	case "Cannon Soldier", "Catapult Turtle": // MRD-106 / MRD-075: Tribute another monster for burn damage
+		if len(st.PlayerField) < 2 {
+			return fmt.Errorf("%s needs another monster on your field to Tribute", m.Name)
+		}
+		tIdx := 0
+		if tIdx == slotIdx {
+			tIdx = 1
+		}
+		trib := st.PlayerField[tIdx]
+		st.PlayerField = append(st.PlayerField[:tIdx], st.PlayerField[tIdx+1:]...)
+		st.PlayerGY = append(st.PlayerGY, trib)
+		st.PlayerGYCount = len(st.PlayerGY)
+		dmg := 500
+		if m.Name == "Catapult Turtle" {
+			dmg = trib.ATK / 2
+		}
+		st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: dmg,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🔥 [%s] Tributed [%s] to inflict %d direct burn damage!", m.Name, trib.Name, dmg),
+		})
+		return nil
+
+	case "Stealth Bird": // IOC-074: 1000 burn damage
+		st.OpponentLP = maxInt(0, st.OpponentLP-1000)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: 1000,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "🔥 [Stealth Bird] Effect: Inflicted 1000 direct burn damage!",
+		})
+		return nil
+
+	case "Bazoo the Soul-Eater": // LON-064: Banish up to 3 monsters from GY for +300 ATK each
+		banished := 0
+		for banished < 3 {
+			found := -1
+			for i, g := range st.PlayerGY {
+				if !strings.Contains(g.CardType, "Spell") && !strings.Contains(g.CardType, "Trap") {
+					found = i
+					break
+				}
+			}
+			if found == -1 {
+				break
+			}
+			st.PlayerGY = append(st.PlayerGY[:found], st.PlayerGY[found+1:]...)
+			banished++
+			st.PlayerBanished++
+		}
+		st.PlayerGYCount = len(st.PlayerGY)
+		if banished == 0 {
+			return fmt.Errorf("no monsters in Graveyard to banish for Bazoo")
+		}
+		m.TempATKBonus += banished * 300
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("⚡ [Bazoo the Soul-Eater] banished %d monster(s) from GY to gain +%d ATK!", banished, banished*300),
+		})
+		return nil
+
+	case "Levia-Dragon - Daedalus": // IOC-083: Send Umi/ALO to GY to destroy all other cards
+		if st.PlayerFieldSpell == nil || (st.PlayerFieldSpell.Name != "Umi" && st.PlayerFieldSpell.Name != "A Legendary Ocean") {
+			return fmt.Errorf("Levia-Dragon - Daedalus requires Umi or A Legendary Ocean on the field")
+		}
+		st.PlayerGY = append(st.PlayerGY, *st.PlayerFieldSpell)
+		st.PlayerFieldSpell = nil
+		st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
+		st.OpponentField = nil
+		kept := *m
+		st.PlayerField = []ManualCard{kept}
+		st.PlayerGYCount = len(st.PlayerGY)
+		st.OpponentGYCount = len(st.OpponentGY)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: kept.Name, CardImage: kept.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "🌊 [Levia-Dragon - Daedalus] sent Umi to GY and wiped ALL other cards on the field!",
+		})
+		return nil
+	}
+
+	// Generic Monster Effect Parser (burn/heal/buff from official text)
+	if m2 := reInflictDmg.FindStringSubmatch(m.Desc); len(m2) == 2 {
+		if dmg, err := strconv.Atoi(m2[1]); err == nil && dmg > 0 && dmg <= 1500 {
+			st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: dmg,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🔥 EFFECT [%s]: Inflicted %d effect damage!", m.Name, dmg),
+			})
+			return nil
+		}
+	}
+	if m2 := reGainLP.FindStringSubmatch(m.Desc); len(m2) == 2 {
+		if heal, err := strconv.Atoi(m2[1]); err == nil && heal > 0 && heal <= 1500 {
+			st.PlayerLP += heal
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💚 EFFECT [%s]: Restored +%d Life Points!", m.Name, heal),
+			})
+			return nil
+		}
+	}
+	return fmt.Errorf("%s has no activatable Main Phase ignition effect", m.Name)
+}

@@ -38,6 +38,11 @@ type ManualCard struct {
 	HasAttacked     bool   `json:"has_attacked,omitempty"`
 	SummonedOnTurn  int    `json:"summoned_on_turn,omitempty"`
 	ChangedPosTurn  int    `json:"changed_pos_turn,omitempty"`
+	TempATKBonus    int    `json:"temp_atk_bonus,omitempty"`
+	AttacksThisTurn int    `json:"attacks_this_turn,omitempty"`
+	UsedEffectTurn  int    `json:"used_effect_turn,omitempty"`
+	EffectiveATK    int    `json:"effective_atk,omitempty"`
+	HasIgnition     bool   `json:"has_ignition,omitempty"`
 }
 
 type ManualDuelState struct {
@@ -56,10 +61,16 @@ type ManualDuelState struct {
 	Hand             []ManualCard `json:"hand"`
 	PlayerField      []ManualCard `json:"player_field"`
 	PlayerTraps      []ManualCard `json:"player_traps"`
+	PlayerContinuous []ManualCard `json:"player_continuous,omitempty"`
+	PlayerFieldSpell *ManualCard  `json:"player_field_spell,omitempty"`
 	OpponentField    []ManualCard `json:"opponent_field"`
 	DeckRemaining    int          `json:"deck_remaining"`
 	PlayerGYCount    int          `json:"player_gy_count"`
 	OpponentGYCount  int          `json:"opponent_gy_count"`
+	PlayerBanished   int          `json:"player_banished,omitempty"`
+	OpponentBanished int          `json:"opponent_banished,omitempty"`
+	SwordsTurnsLeft  int          `json:"swords_turns_left,omitempty"`
+	JinzoActive      bool         `json:"jinzo_active,omitempty"`
 	Finished         bool         `json:"finished"`
 	PlayerWon        bool         `json:"player_won"`
 	XPAwarded        int64        `json:"xp_awarded,omitempty"`
@@ -68,18 +79,47 @@ type ManualDuelState struct {
 	CardDropped      *DroppedCard `json:"card_dropped,omitempty"`
 	LastEvents       []DuelEvent  `json:"last_events"`
 
-	pDeck   []ManualCard
-	npcPool []ManualCard
-	allEvs  []DuelEvent
-	updated time.Time
+	PlayerGY   []ManualCard `json:"-"`
+	OpponentGY []ManualCard `json:"-"`
+	pDeck      []ManualCard
+	npcPool    []ManualCard
+	allEvs     []DuelEvent
+	updated    time.Time
+}
+
+func hasIgnitionEffect(m ManualCard) bool {
+	if m.FaceDown {
+		return false
+	}
+	switch m.Name {
+	case "Black Luster Soldier - Envoy of the Beginning", "Chaos Emperor Dragon - Envoy of the End",
+		"Chaos Sorcerer", "Barrel Dragon", "Time Wizard", "Cannon Soldier", "Catapult Turtle",
+		"Stealth Bird", "Bazoo the Soul-Eater", "Levia-Dragon - Daedalus":
+		return true
+	}
+	return strings.Contains(m.CardType, "Effect") && !strings.Contains(m.CardType, "Flip") &&
+		(reInflictDmg.MatchString(m.Desc) || reGainLP.MatchString(m.Desc))
 }
 
 func (st *ManualDuelState) clone() *ManualDuelState {
 	cp := *st
+	cp.JinzoActive = st.isJinzoActive()
 	cp.Hand = append([]ManualCard(nil), st.Hand...)
 	cp.PlayerField = append([]ManualCard(nil), st.PlayerField...)
+	for i := range cp.PlayerField {
+		cp.PlayerField[i].EffectiveATK = st.computeMonsterEffectiveATK(cp.PlayerField[i], true)
+		cp.PlayerField[i].HasIgnition = hasIgnitionEffect(cp.PlayerField[i]) && cp.PlayerField[i].UsedEffectTurn != st.Turn
+	}
 	cp.PlayerTraps = append([]ManualCard(nil), st.PlayerTraps...)
+	cp.PlayerContinuous = append([]ManualCard(nil), st.PlayerContinuous...)
+	if st.PlayerFieldSpell != nil {
+		fs := *st.PlayerFieldSpell
+		cp.PlayerFieldSpell = &fs
+	}
 	cp.OpponentField = append([]ManualCard(nil), st.OpponentField...)
+	for i := range cp.OpponentField {
+		cp.OpponentField[i].EffectiveATK = st.computeMonsterEffectiveATK(cp.OpponentField[i], false)
+	}
 	cp.LastEvents = append([]DuelEvent(nil), st.LastEvents...)
 	return &cp
 }
@@ -273,53 +313,10 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 		switch {
 		case strings.Contains(card.CardType, "Spell"):
 			st.Hand = append(st.Hand[:req.HandIndex], st.Hand[req.HandIndex+1:]...)
-			st.PlayerGYCount++
-			if strings.Contains(card.CardType, "Equip") || strings.Contains(card.CardType, "Field") || strings.Contains(card.CardType, "Continuous") {
-				st.SpellBuffATK += 400
-				st.pushEvent(DuelEvent{
-					Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
-					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-					Details: fmt.Sprintf("✨ Activated %s! Your monsters gain +400 ATK.", card.Name),
-				})
-			} else if strings.Contains(card.Name, "Dark Hole") {
-				st.PlayerGYCount += len(st.PlayerField)
-				st.OpponentGYCount += len(st.OpponentField)
-				st.PlayerField = nil
-				st.OpponentField = nil
-				st.pushEvent(DuelEvent{
-					Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
-					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-					Details: "💥 Activated Dark Hole! Destroyed ALL monsters on both sides of the field!",
-				})
-			} else if strings.Contains(card.Name, "Raigeki") || strings.Contains(card.Name, "Fissure") {
-				st.OpponentGYCount += len(st.OpponentField)
-				st.OpponentField = nil
-				st.pushEvent(DuelEvent{
-					Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
-					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-					Details: fmt.Sprintf("💥 Activated %s! Destroyed opponent's monsters!", card.Name),
-				})
-			} else if strings.Contains(card.Name, "Pot of Greed") {
-				if !st.draw(2) {
-					st.PlayerLP = 0
-				}
-				st.pushEvent(DuelEvent{
-					Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
-					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-					Details: "✨ Activated Pot of Greed! Drew 2 cards.",
-				})
-			} else {
-				burn := 500
-				st.OpponentLP = maxInt(0, st.OpponentLP-burn)
-				st.pushEvent(DuelEvent{
-					Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL, Damage: burn,
-					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-					Details: fmt.Sprintf("✨ Activated %s dealing %d effect damage!", card.Name, burn),
-				})
-			}
+			st.ResolveSpellEffect(card)
 
 		case strings.Contains(card.CardType, "Trap"):
-			if len(st.PlayerTraps) >= maxSpellTrapZones {
+			if len(st.PlayerTraps)+len(st.PlayerContinuous) >= maxSpellTrapZones {
 				manualMu.Unlock()
 				return nil, fmt.Errorf("spell/trap zones full (max %d)", maxSpellTrapZones)
 			}
@@ -333,10 +330,24 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 				Details: fmt.Sprintf("🟣 Set Trap Card [%s] face-down (activates next turn).", card.Name),
 			})
 
-		default: // Monster Normal Summon / Set / Tribute Summon
+		default: // Monster Special Summon (Chaos/IOC) or Normal/Tribute Summon
 			if st.Phase == "BATTLE" {
 				manualMu.Unlock()
-				return nil, fmt.Errorf("official rule: cannot Normal Summon during Battle Phase")
+				return nil, fmt.Errorf("official rule: cannot Summon during Battle Phase")
+			}
+			// Check Special Summon from hand first (BLS-Envoy, Chaos Emperor Dragon, Chaos Sorcerer, Dark Necrofear, Cyber Dragon)
+			if okSS, ssMsg := st.TrySpecialSummonFromHand(card); okSS {
+				card.Position = "ATK"
+				card.FaceDown = false
+				card.SummonedOnTurn = st.Turn
+				st.Hand = append(st.Hand[:req.HandIndex], st.Hand[req.HandIndex+1:]...)
+				st.PlayerField = append(st.PlayerField, card)
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "tribute_summon",
+					Card: card.Name, CardImage: card.ImageURL, CardATK: st.computeMonsterEffectiveATK(card, true),
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP, Details: ssMsg,
+				})
+				break
 			}
 			if strings.Contains(card.CardType, "Fusion") || strings.Contains(card.CardType, "Synchro") ||
 				strings.Contains(card.CardType, "XYZ") || strings.Contains(card.CardType, "Link") ||
@@ -368,7 +379,7 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			card.FaceDown = faceDown
 			card.SummonedOnTurn = st.Turn
 
-			// Remove required tributes (weakest monsters first) to Graveyard
+			// Remove required tributes (weakest monsters first) to real PlayerGY
 			var tributedNames []string
 			for t := 0; t < reqTributes; t++ {
 				wIdx := 0
@@ -377,9 +388,11 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 						wIdx = i
 					}
 				}
-				tributedNames = append(tributedNames, st.PlayerField[wIdx].Name)
+				trib := st.PlayerField[wIdx]
+				tributedNames = append(tributedNames, trib.Name)
 				st.PlayerField = append(st.PlayerField[:wIdx], st.PlayerField[wIdx+1:]...)
-				st.PlayerGYCount++
+				st.PlayerGY = append(st.PlayerGY, trib)
+				st.PlayerGYCount = len(st.PlayerGY)
 			}
 
 			st.PlayerField = append(st.PlayerField, card)
@@ -429,6 +442,7 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			manualMu.Unlock()
 			return nil, fmt.Errorf("cannot change %s's position again this turn", m.Name)
 		}
+		wasFaceDown := m.FaceDown
 		if m.Position == "ATK" {
 			m.Position = "DEF"
 		} else {
@@ -439,8 +453,17 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 		st.pushEvent(DuelEvent{
 			Turn: st.Turn, Actor: "player", Action: "summon", Card: m.Name, CardImage: m.ImageURL,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-			Details: fmt.Sprintf("🔄 Switched %s to Face-Up %s Position.", m.Name, m.Position),
+			Details: fmt.Sprintf("🔄 %s %s to Face-Up %s Position.", map[bool]string{true: "Flip Summoned", false: "Switched"}[wasFaceDown], m.Name, m.Position),
 		})
+		if wasFaceDown {
+			st.TriggerFlipEffect(*m)
+		}
+
+	case "activate_effect":
+		if err := st.ActivateMonsterIgnitionEffect(req.SlotIndex); err != nil {
+			manualMu.Unlock()
+			return nil, err
+		}
 
 	case "attack":
 		if !st.CanAttackTurn {
@@ -456,15 +479,19 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			manualMu.Unlock()
 			return nil, fmt.Errorf("%s is in Defense Position and cannot attack", att.Name)
 		}
-		if att.HasAttacked {
+		maxAtt := st.MaxAttacksPerTurn(*att)
+		if att.AttacksThisTurn >= maxAtt || (maxAtt == 1 && att.HasAttacked) {
 			manualMu.Unlock()
 			return nil, fmt.Errorf("%s already attacked this turn", att.Name)
 		}
-		att.HasAttacked = true
+		att.AttacksThisTurn++
+		if att.AttacksThisTurn >= maxAtt {
+			att.HasAttacked = true
+		}
 		st.Phase = "BATTLE"
-		pATK := att.ATK + st.SpellBuffATK + (att.ATK*att.FoilLevel*5)/100
+		pATK := st.computeMonsterEffectiveATK(*att, true)
 
-		if len(st.OpponentField) == 0 {
+		if len(st.OpponentField) == 0 || CanDirectAttack(*att) {
 			st.OpponentLP = maxInt(0, st.OpponentLP-pATK)
 			st.pushEvent(DuelEvent{
 				Turn: st.Turn, Actor: "player", Action: "direct_attack",
@@ -479,18 +506,27 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			}
 			st.OpponentField[tIdx].FaceDown = false // flipped face-up in slice directly!
 			def := st.OpponentField[tIdx]
-			out := ResolveOfficialBattle(pATK, def.ATK, def.DEF, def.Position)
+			defATK := st.computeMonsterEffectiveATK(def, false)
+			out := ResolveOfficialBattle(pATK, defATK, def.DEF, def.Position)
+
+			// Piercing battle damage vs Defense Position (Enraged Battle Ox, Fairy Meteor Crush, etc.)
+			if out.DefenderDestroyed && def.Position == "DEF" && st.HasPiercing(*att) && pATK > def.DEF {
+				out.DefenderDamage = pATK - def.DEF
+			}
 
 			st.OpponentLP = maxInt(0, st.OpponentLP-out.DefenderDamage)
 			st.PlayerLP = maxInt(0, st.PlayerLP-out.AttackerDamage)
 
+			attSnapshot := *att
 			if out.DefenderDestroyed {
 				st.OpponentField = append(st.OpponentField[:tIdx], st.OpponentField[tIdx+1:]...)
-				st.OpponentGYCount++
+				st.OpponentGY = append(st.OpponentGY, def)
+				st.OpponentGYCount = len(st.OpponentGY)
 			}
 			if out.AttackerDestroyed {
 				st.PlayerField = append(st.PlayerField[:req.AttackerSlot], st.PlayerField[req.AttackerSlot+1:]...)
-				st.PlayerGYCount++
+				st.PlayerGY = append(st.PlayerGY, attSnapshot)
+				st.PlayerGYCount = len(st.PlayerGY)
 			}
 
 			var desc string
@@ -498,46 +534,55 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			dmg := out.DefenderDamage
 			switch {
 			case out.AttackerDestroyed && out.DefenderDestroyed:
-				desc = fmt.Sprintf("💥 DOUBLE KO! %s (%d ATK) and %s (%d ATK) destroyed each other (0 damage)!", att.Name, pATK, def.Name, def.ATK)
+				desc = fmt.Sprintf("💥 DOUBLE KO! %s (%d ATK) and %s (%d ATK) destroyed each other (0 damage)!", attSnapshot.Name, pATK, def.Name, defATK)
+			case out.DefenderDestroyed && def.Position == "DEF" && out.DefenderDamage > 0:
+				desc = fmt.Sprintf("⚡ PIERCING! %s (%d ATK) crushed DEF-mode %s (%d DEF) for %d piercing damage!", attSnapshot.Name, pATK, def.Name, def.DEF, out.DefenderDamage)
 			case out.DefenderDestroyed && def.Position == "DEF":
-				desc = fmt.Sprintf("⚔️ %s (%d ATK) destroyed DEF-mode %s (%d DEF) — 0 battle damage!", att.Name, pATK, def.Name, def.DEF)
+				desc = fmt.Sprintf("⚔️ %s (%d ATK) destroyed DEF-mode %s (%d DEF) — 0 battle damage!", attSnapshot.Name, pATK, def.Name, def.DEF)
 			case out.DefenderDestroyed:
-				desc = fmt.Sprintf("⚔️ %s (%d ATK) destroyed %s (%d ATK) for %d battle damage!", att.Name, pATK, def.Name, def.ATK, out.DefenderDamage)
+				desc = fmt.Sprintf("⚔️ %s (%d ATK) destroyed %s (%d ATK) for %d battle damage!", attSnapshot.Name, pATK, def.Name, defATK, out.DefenderDamage)
 			case out.AttackerDestroyed:
 				actor = "opponent"
 				dmg = out.AttackerDamage
-				desc = fmt.Sprintf("💀 %s (%d ATK) was destroyed by %s (%d ATK) — you took %d battle damage!", att.Name, pATK, def.Name, def.ATK, out.AttackerDamage)
+				desc = fmt.Sprintf("💀 %s (%d ATK) was destroyed by %s (%d ATK) — you took %d battle damage!", attSnapshot.Name, pATK, def.Name, defATK, out.AttackerDamage)
 			case out.AttackerDamage > 0:
 				actor = "opponent"
 				dmg = out.AttackerDamage
-				desc = fmt.Sprintf("🛡️ %s (%d ATK) bounced off DEF-mode %s (%d DEF) — you took %d recoil damage!", att.Name, pATK, def.Name, def.DEF, out.AttackerDamage)
+				desc = fmt.Sprintf("🛡️ %s (%d ATK) bounced off DEF-mode %s (%d DEF) — you took %d recoil damage!", attSnapshot.Name, pATK, def.Name, def.DEF, out.AttackerDamage)
 			default:
-				desc = fmt.Sprintf("🛡️ %s (%d ATK) clashed evenly with %s (%d DEF) — neither destroyed!", att.Name, pATK, def.Name, def.DEF)
+				desc = fmt.Sprintf("🛡️ %s (%d ATK) clashed evenly with %s (%d DEF) — neither destroyed!", attSnapshot.Name, pATK, def.Name, def.DEF)
 			}
 
 			st.pushEvent(DuelEvent{
 				Turn: st.Turn, Actor: actor, Action: "attack",
-				Card: att.Name, CardImage: att.ImageURL, CardATK: pATK,
-				OppCard: def.Name, OppCardImage: def.ImageURL, OppCardATK: def.ATK,
+				Card: attSnapshot.Name, CardImage: attSnapshot.ImageURL, CardATK: pATK,
+				OppCard: def.Name, OppCardImage: def.ImageURL, OppCardATK: defATK,
 				Damage: dmg, PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP, Details: desc,
 			})
+			if out.AttackerDestroyed {
+				st.TriggerMonsterDestroyed(attSnapshot)
+			}
 		}
 
 	case "end_turn":
+		// Reset end-of-turn temporary ATK bonuses (Limiter Removal, Rush Recklessly)
+		for i := range st.PlayerField {
+			st.PlayerField[i].TempATKBonus = 0
+		}
 		// Official End Phase Hand Size Limit (6 cards)
 		for len(st.Hand) > maxEndPhaseHand {
+			disc := st.Hand[len(st.Hand)-1]
 			st.Hand = st.Hand[:len(st.Hand)-1]
-			st.PlayerGYCount++
+			st.PlayerGY = append(st.PlayerGY, disc)
+			st.PlayerGYCount = len(st.PlayerGY)
 		}
 
 		// Opponent Turn (Turn + 1)
 		st.Turn++
 		if len(st.OpponentField) < maxMonsterZones && len(st.npcPool) > 0 {
 			oppMon := st.npcPool[rand.Intn(len(st.npcPool))]
-			// Opponent respects Tribute Summon rules too!
 			reqT := RequiredTributes(oppMon.Level)
 			if len(st.OpponentField) < reqT {
-				// Pick a Lv 1-4 monster instead if not enough tributes
 				for _, cand := range st.npcPool {
 					if cand.Level <= 4 {
 						oppMon = cand
@@ -548,8 +593,9 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			}
 			if len(st.OpponentField) >= reqT {
 				for t := 0; t < reqT; t++ {
+					st.OpponentGY = append(st.OpponentGY, st.OpponentField[0])
 					st.OpponentField = st.OpponentField[1:]
-					st.OpponentGYCount++
+					st.OpponentGYCount = len(st.OpponentGY)
 				}
 				if oppMon.DEF > oppMon.ATK+400 {
 					oppMon.Position = "DEF"
@@ -566,69 +612,75 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			}
 		}
 
-		// Opponent Battle Phase: attack with strongest ATK-position monster
-		oIdx := -1
-		for i := range st.OpponentField {
-			if st.OpponentField[i].Position == "ATK" && (oIdx == -1 || st.OpponentField[i].ATK > st.OpponentField[oIdx].ATK) {
-				oIdx = i
+		// Swords of Revealing Light stalls opponent attacks for 3 turns!
+		if st.SwordsTurnsLeft > 0 {
+			st.SwordsTurnsLeft--
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "system", Action: "system",
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("✨ Swords of Revealing Light blocked %s's Battle Phase (%d turn(s) remaining)!", st.OpponentName, st.SwordsTurnsLeft),
+			})
+		} else {
+			// Opponent Battle Phase: attack with strongest ATK-position monster
+			oIdx := -1
+			for i := range st.OpponentField {
+				if st.OpponentField[i].Position == "ATK" && (oIdx == -1 || st.OpponentField[i].ATK > st.OpponentField[oIdx].ATK) {
+					oIdx = i
+				}
 			}
-		}
-		if oIdx >= 0 && st.PlayerLP > 0 {
-			oppAtt := st.OpponentField[oIdx]
+			if oIdx >= 0 && st.PlayerLP > 0 {
+				oppAtt := st.OpponentField[oIdx]
+				oppATK := st.computeMonsterEffectiveATK(oppAtt, false)
 
-			// Trigger player's face-down Trap (must have been set on an earlier turn!)
-			trapIdx := -1
-			for i, tr := range st.PlayerTraps {
-				if tr.SummonedOnTurn < st.Turn {
-					trapIdx = i
-					break
+				// Trigger authentic Set Trap effect (respects Jinzo lock & 1-turn Set rule!)
+				if !st.ResolveTrapOnOpponentAttack(oppAtt) {
+					if len(st.PlayerField) == 0 {
+						if !st.TryKuribohHandTrap(oppATK) {
+							st.PlayerLP = maxInt(0, st.PlayerLP-oppATK)
+							st.pushEvent(DuelEvent{
+								Turn: st.Turn, Actor: "opponent", Action: "direct_attack",
+								OppCard: oppAtt.Name, OppCardImage: oppAtt.ImageURL, OppCardATK: oppATK, Damage: oppATK,
+								PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+								Details: fmt.Sprintf("💥 %s attacked directly with %s for %d exact damage!", st.OpponentName, oppAtt.Name, oppATK),
+							})
+						}
+					} else {
+						pDef := st.PlayerField[0]
+						wasFaceDown := pDef.FaceDown
+						st.PlayerField[0].FaceDown = false
+						pATK := st.computeMonsterEffectiveATK(pDef, true)
+						out := ResolveOfficialBattle(oppATK, pATK, pDef.DEF, pDef.Position)
+						if out.DefenderDamage > 0 && st.TryKuribohHandTrap(out.DefenderDamage) {
+							out.DefenderDamage = 0
+						}
+						st.PlayerLP = maxInt(0, st.PlayerLP-out.DefenderDamage)
+						st.OpponentLP = maxInt(0, st.OpponentLP-out.AttackerDamage)
+						if out.DefenderDestroyed {
+							st.PlayerField = st.PlayerField[1:]
+							st.PlayerGY = append(st.PlayerGY, pDef)
+							st.PlayerGYCount = len(st.PlayerGY)
+						}
+						if out.AttackerDestroyed && oIdx < len(st.OpponentField) {
+							st.OpponentGY = append(st.OpponentGY, st.OpponentField[oIdx])
+							st.OpponentField = append(st.OpponentField[:oIdx], st.OpponentField[oIdx+1:]...)
+							st.OpponentGYCount = len(st.OpponentGY)
+						}
+						st.pushEvent(DuelEvent{
+							Turn: st.Turn, Actor: "opponent", Action: "attack",
+							Card: pDef.Name, CardImage: pDef.ImageURL, CardATK: pATK,
+							OppCard: oppAtt.Name, OppCardImage: oppAtt.ImageURL, OppCardATK: oppATK,
+							Damage: out.DefenderDamage, PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+							Details: fmt.Sprintf("🔴 %s (%d ATK) attacked your %s (%s) — you took %d dmg, opp took %d dmg.",
+								oppAtt.Name, oppATK, pDef.Name, pDef.Position, out.DefenderDamage, out.AttackerDamage),
+						})
+						if wasFaceDown {
+							st.TriggerFlipEffect(pDef)
+						}
+						if out.DefenderDestroyed {
+							st.TriggerMonsterDestroyed(pDef)
+						}
+					}
 				}
-			}
-			if trapIdx >= 0 {
-				tr := st.PlayerTraps[trapIdx]
-				st.PlayerTraps = append(st.PlayerTraps[:trapIdx], st.PlayerTraps[trapIdx+1:]...)
-				st.PlayerGYCount++
-				st.OpponentField = append(st.OpponentField[:oIdx], st.OpponentField[oIdx+1:]...)
-				st.OpponentGYCount++
-				st.pushEvent(DuelEvent{
-					Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
-					Card: tr.Name, CardImage: tr.ImageURL,
-					OppCard: oppAtt.Name, OppCardImage: oppAtt.ImageURL, OppCardATK: oppAtt.ATK,
-					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-					Details: fmt.Sprintf("⚡ CHAIN LINK 2! Trap [%s] negated the attack and destroyed %s!", tr.Name, oppAtt.Name),
-				})
-			} else if len(st.PlayerField) == 0 {
-				st.PlayerLP = maxInt(0, st.PlayerLP-oppAtt.ATK)
-				st.pushEvent(DuelEvent{
-					Turn: st.Turn, Actor: "opponent", Action: "direct_attack",
-					OppCard: oppAtt.Name, OppCardImage: oppAtt.ImageURL, OppCardATK: oppAtt.ATK, Damage: oppAtt.ATK,
-					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-					Details: fmt.Sprintf("💥 %s attacked directly with %s for %d exact damage!", st.OpponentName, oppAtt.Name, oppAtt.ATK),
-				})
-			} else {
-				pDef := st.PlayerField[0]
-				pATK := pDef.ATK + st.SpellBuffATK
-				out := ResolveOfficialBattle(oppAtt.ATK, pATK, pDef.DEF, pDef.Position)
-				st.PlayerLP = maxInt(0, st.PlayerLP-out.DefenderDamage)
-				st.OpponentLP = maxInt(0, st.OpponentLP-out.AttackerDamage)
-				if out.DefenderDestroyed {
-					st.PlayerField = st.PlayerField[1:]
-					st.PlayerGYCount++
-				} else {
-					st.PlayerField[0].FaceDown = false
-				}
-				if out.AttackerDestroyed {
-					st.OpponentField = append(st.OpponentField[:oIdx], st.OpponentField[oIdx+1:]...)
-					st.OpponentGYCount++
-				}
-				st.pushEvent(DuelEvent{
-					Turn: st.Turn, Actor: "opponent", Action: "attack",
-					Card: pDef.Name, CardImage: pDef.ImageURL, CardATK: pATK,
-					OppCard: oppAtt.Name, OppCardImage: oppAtt.ImageURL, OppCardATK: oppAtt.ATK,
-					Damage: out.DefenderDamage, PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-					Details: fmt.Sprintf("🔴 %s (%d ATK) attacked your %s (%s) — you took %d dmg, opp took %d dmg.",
-						oppAtt.Name, oppAtt.ATK, pDef.Name, pDef.Position, out.DefenderDamage, out.AttackerDamage),
-				})
 			}
 		}
 
@@ -640,6 +692,7 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			st.SummonedThisTurn = false
 			for i := range st.PlayerField {
 				st.PlayerField[i].HasAttacked = false
+				st.PlayerField[i].AttacksThisTurn = 0
 			}
 			if !st.draw(1) {
 				st.PlayerLP = 0

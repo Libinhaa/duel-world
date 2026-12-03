@@ -408,6 +408,8 @@ function clearBoardZones() {
     const el = document.getElementById(id);
     if (el) el.innerHTML = '';
   });
+  const fs = document.getElementById('youFieldSpell');
+  if (fs) fs.innerHTML = '<span class="z-lbl">FIELD</span>';
 }
 
 // Safe SFX wrapper — audio can NEVER throw or block gameplay
@@ -655,36 +657,65 @@ function renderManualBoard(st, playFX = true) {
   document.getElementById('manualGYInfo').textContent = `GY: ${st.player_gy_count || 0} / ${st.opponent_gy_count || 0}`;
   document.getElementById('manualTrapsSet').textContent = `Traps: ${(st.player_traps || []).length}/5`;
   const phaseLbl = st.phase === 'BATTLE' ? 'Battle Phase' : 'Main Phase 1';
+  const fxBadges = [];
+  if (st.swords_turns_left > 0) fxBadges.push(`✨ Swords: ${st.swords_turns_left}T`);
+  if (st.jinzo_active) fxBadges.push('⚡ JINZO (Traps Locked)');
   document.getElementById('manualTurnInfo').textContent =
-    `Turn ${st.turn} (${phaseLbl}) • ${st.can_attack_turn ? 'Battle Ready' : 'Turn 1 (No Battle Phase)'} • ${st.summoned_this_turn ? 'Normal Summon Used' : 'Can Summon/Set'}`;
+    `Turn ${st.turn} (${phaseLbl}) • ${st.can_attack_turn ? 'Battle Ready' : 'Turn 1 (No Battle Phase)'} • ${st.summoned_this_turn ? 'Normal Summon Used' : 'Can Summon/Set'}${fxBadges.length ? ' • ' + fxBadges.join(' • ') : ''}`;
 
   clearBoardZones();
 
-  // Render Player's 5 Monster Zones
+  // Render Active Field Spell in official Field Spell Zone (#youFieldSpell)
+  if (st.player_field_spell) {
+    const fsEl = document.getElementById('youFieldSpell');
+    const fs = st.player_field_spell;
+    if (fsEl) {
+      fsEl.innerHTML = `<div class="set-trap-wrap field-spell-card" title="Active Field Spell: ${escapeHtml(fs.name)}"><img src="${escapeHtml(fs.image_url_small || 'assets/card-back.jpg?v=ygo')}" class="set-trap-card" alt="" /><button class="zoom-btn-card" title="Zoom Field Spell">🔍</button></div>`;
+      const wrap = fsEl.querySelector('.set-trap-wrap');
+      bindCardZoom(wrap, fs, wrap.querySelector('.zoom-btn-card'));
+    }
+  }
+
+  // Render Player's 5 Monster Zones (with live EffectiveATK & Ignition Effect ⚡ button)
   (st.player_field || []).forEach((m, idx) => {
     const slotEl = document.getElementById(YOU_MON_SLOTS[idx]);
     if (!slotEl) return;
     const isDef = m.position === 'DEF';
-    const statVal = isDef ? `DEF ${m.def}` : `ATK ${m.atk + (st.spell_buff_atk || 0)}`;
+    const liveATK = m.effective_atk || (m.atk + (st.spell_buff_atk || 0));
+    const statVal = isDef ? `DEF ${m.def}` : `ATK ${liveATK}`;
     const canAtt = st.can_attack_turn && !isDef && !m.has_attacked && !st.finished;
+    const canEff = m.has_ignition && st.phase !== 'BATTLE' && !st.finished;
     const imgSrc = m.face_down ? 'assets/card-back.jpg?v=ygo' : (m.image_url_small || 'assets/card-back.jpg?v=ygo');
-    slotEl.innerHTML = `<div class="summoned-card ${isDef ? 'def-mode' : ''} ${canAtt ? 'can-attack' : ''}" title="${m.name} (${m.position}) — Click to Attack, 🔍 to Zoom, or ⇄ to switch position"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div><button class="zoom-btn-card" title="Zoom Card">🔍</button><button class="pos-btn" title="Switch ATK/DEF">⇄</button></div>`;
+    slotEl.innerHTML = `<div class="summoned-card ${isDef ? 'def-mode' : ''} ${canAtt ? 'can-attack' : ''}" title="${escapeHtml(m.name)} (${m.position}) — Click to Attack, ⚡ for Effect, 🔍 to Zoom, or ⇄ to switch position"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div><button class="zoom-btn-card" title="Zoom Card">🔍</button><button class="pos-btn" title="Switch ATK/DEF">⇄</button>${canEff ? '<button class="eff-btn" title="Activate Monster Effect">⚡</button>' : ''}</div>`;
     const cardDiv = slotEl.querySelector('.summoned-card');
     bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
     cardDiv.querySelector('.pos-btn').onclick = (e) => {
       e.stopPropagation();
       sendManualAction({ action: 'change_position', slot_index: idx });
     };
+    const effBtn = cardDiv.querySelector('.eff-btn');
+    if (effBtn) {
+      effBtn.onclick = (e) => {
+        e.stopPropagation();
+        sendManualAction({ action: 'activate_effect', slot_index: idx });
+      };
+    }
     if (canAtt) {
       cardDiv.onclick = () => sendManualAction({ action: 'attack', attacker_slot: idx, target_slot: selectedTargetSlot });
     }
   });
 
-  // Render Player's Real Set Traps in the 5 Spell/Trap Zones
-  (st.player_traps || []).forEach((tr, idx) => {
+  // Render Player's Real Set Traps + Active Continuous/Equip Spells in the 5 Spell/Trap Zones
+  const stCards = [
+    ...(st.player_traps || []).map(c => ({ ...c, _isTrap: true })),
+    ...(st.player_continuous || []).map(c => ({ ...c, _isTrap: false })),
+  ].slice(0, 5);
+  stCards.forEach((tr, idx) => {
     const slotEl = document.getElementById(YOU_ST_SLOTS[idx]);
     if (!slotEl) return;
-    slotEl.innerHTML = `<div class="set-trap-wrap" title="Set Trap: ${tr.name} (Hover or 🔍 to inspect)"><img src="assets/card-back.jpg?v=ygo" class="set-trap-card" alt="" /><button class="zoom-btn-card" title="Zoom Trap">🔍</button></div>`;
+    const src = tr._isTrap ? 'assets/card-back.jpg?v=ygo' : (tr.image_url_small || 'assets/card-back.jpg?v=ygo');
+    const lbl = tr._isTrap ? `Set Trap: ${tr.name}` : `Active Spell: ${tr.name}`;
+    slotEl.innerHTML = `<div class="set-trap-wrap" title="${escapeHtml(lbl)} (Hover or 🔍 to inspect)"><img src="${escapeHtml(src)}" class="set-trap-card ${tr._isTrap ? '' : 'active-spell-card'}" alt="" /><button class="zoom-btn-card" title="Zoom Card">🔍</button></div>`;
     const wrap = slotEl.querySelector('.set-trap-wrap');
     bindCardZoom(wrap, tr, wrap.querySelector('.zoom-btn-card'));
   });
@@ -694,7 +725,8 @@ function renderManualBoard(st, playFX = true) {
     const slotEl = document.getElementById(OPP_MON_SLOTS[idx]);
     if (!slotEl) return;
     const isDef = m.position === 'DEF';
-    const statVal = isDef ? `DEF ${m.def}` : `ATK ${m.atk}`;
+    const liveOppATK = m.effective_atk || m.atk;
+    const statVal = isDef ? `DEF ${m.def}` : `ATK ${liveOppATK}`;
     slotEl.innerHTML = `<div class="summoned-card opp-card ${isDef ? 'def-mode' : ''} ${idx === selectedTargetSlot ? 'targeted' : ''}" title="Click to Target ${m.name} • 🔍 to Zoom"><img src="${m.image_url_small || 'assets/card-back.jpg?v=ygo'}" alt="" /><div class="summoned-atk">${statVal}</div><button class="zoom-btn-card" title="Zoom Card">🔍</button></div>`;
     const cardDiv = slotEl.querySelector('.summoned-card');
     bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
