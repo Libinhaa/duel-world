@@ -183,6 +183,17 @@ func main() {
 	p.Post("/duels/pve/manual/:id/action", battleH.DoManualAction)
 	p.Get("/duels/logs",              battleH.ListLogs)
 
+	// PvE Progression: Campaign Mastery, Quick-Sweep, Millennium Tower, Duel Puzzles & Shadow Boss Raids
+	p.Get("/pve/campaign",            battleH.GetCampaign)
+	p.Post("/pve/sweep",              battleH.QuickSweep)
+	p.Get("/pve/tower",               battleH.GetTower)
+	p.Post("/pve/tower/fight",        battleH.FightTower)
+	p.Post("/pve/tower/blessing",     battleH.ChooseTowerBlessing)
+	p.Get("/pve/puzzles",             battleH.ListPuzzles)
+	p.Post("/pve/puzzles/:id/start",  battleH.StartPuzzle)
+	p.Get("/pve/raid",                battleH.GetBossRaid)
+	p.Post("/pve/raid/attack",        battleH.AttackBossRaid)
+
 	// Phase 2: PvP Arena & King of Games Ranking
 	p.Post("/pvp/match",          pvpH.PlayMatch)
 	p.Get("/pvp/rank",            pvpH.GetRank)

@@ -3,9 +3,10 @@ package battle
 import "time"
 
 type StartDuelRequest struct {
-	ZoneID    int    `json:"zone_id"`
-	SubZoneID int    `json:"subzone_id"`
-	DeckID    string `json:"deck_id,omitempty"`
+	ZoneID     int    `json:"zone_id"`
+	SubZoneID  int    `json:"subzone_id"`
+	DeckID     string `json:"deck_id,omitempty"`
+	Difficulty string `json:"difficulty,omitempty"` // "normal" | "hard" | "shadow"
 }
 
 type DuelEvent struct {
@@ -33,19 +34,23 @@ type DroppedCard struct {
 }
 
 type DuelResult struct {
-	DuelID         string       `json:"duel_id"`
-	PlayerWon      bool         `json:"player_won"`
-	OpponentName   string       `json:"opponent_name"`
-	ArchetypeBonus string       `json:"archetype_bonus,omitempty"`
-	TurnsPlayed    int          `json:"turns_played"`
-	PlayerLPLeft   int          `json:"player_lp_left"`
-	OpponentLPLeft int          `json:"opponent_lp_left"`
-	XPAwarded      int64        `json:"xp_awarded"`
-	DPAwarded      int64        `json:"dp_awarded"`
-	NewLevel       int          `json:"new_duelist_level"`
-	CardDropped    *DroppedCard `json:"card_dropped,omitempty"`
-	Events         []DuelEvent  `json:"events"`
-	CreatedAt      time.Time    `json:"created_at"`
+	DuelID          string       `json:"duel_id"`
+	PlayerWon       bool         `json:"player_won"`
+	OpponentName    string       `json:"opponent_name"`
+	Difficulty      string       `json:"difficulty,omitempty"`
+	StarsEarned     int          `json:"stars_earned,omitempty"`
+	FirstClearBonus bool         `json:"first_clear_bonus,omitempty"`
+	ShadowEssence   int64        `json:"shadow_essence,omitempty"`
+	ArchetypeBonus  string       `json:"archetype_bonus,omitempty"`
+	TurnsPlayed     int          `json:"turns_played"`
+	PlayerLPLeft    int          `json:"player_lp_left"`
+	OpponentLPLeft  int          `json:"opponent_lp_left"`
+	XPAwarded       int64        `json:"xp_awarded"`
+	DPAwarded       int64        `json:"dp_awarded"`
+	NewLevel        int          `json:"new_duelist_level"`
+	CardDropped     *DroppedCard `json:"card_dropped,omitempty"`
+	Events          []DuelEvent  `json:"events"`
+	CreatedAt       time.Time    `json:"created_at"`
 }
 
 type duelCard struct {

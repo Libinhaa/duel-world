@@ -49,7 +49,13 @@ type ManualDuelState struct {
 	DuelID           string       `json:"duel_id"`
 	AccountID        string       `json:"-"`
 	ZoneID           int          `json:"zone_id"`
+	SubZoneID        int          `json:"subzone_id,omitempty"`
 	ZoneTier         int          `json:"zone_tier"`
+	Difficulty       string       `json:"difficulty,omitempty"`
+	PuzzleID         string       `json:"puzzle_id,omitempty"`
+	StarsEarned      int          `json:"stars_earned,omitempty"`
+	FirstClearBonus  bool         `json:"first_clear_bonus,omitempty"`
+	ShadowEssence    int64        `json:"shadow_essence,omitempty"`
 	OpponentName     string       `json:"opponent_name"`
 	Turn             int          `json:"turn"`
 	Phase            string       `json:"phase"`           // "MAIN1" | "BATTLE"
@@ -221,8 +227,9 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 		return nil, err
 	}
 
-	// 2. Consume stamina atomically only after validation passes
-	if err := s.consumeStamina(ctx, accountID, duelStaminaCost); err != nil {
+	// 2. Consume difficulty-scaled stamina atomically only after validation passes
+	dc := NormalizeDifficulty(req.Difficulty)
+	if err := s.consumeStamina(ctx, accountID, dc.StaminaCost); err != nil {
 		return nil, err
 	}
 	rawNPC := s.loadNPCDeck(ctx, archetypeFocus, zoneTier)
@@ -236,7 +243,7 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 	npcPool := make([]ManualCard, 0, len(rawNPC))
 	for _, c := range rawNPC {
 		mc := toManualCard(c)
-		mc.ATK += (zoneTier - 1) * 150
+		mc.ATK += (zoneTier-1)*150 + dc.NPCATKBonus
 		npcPool = append(npcPool, mc)
 	}
 
@@ -244,7 +251,9 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 		DuelID:        uuid.New().String(),
 		AccountID:     accountID,
 		ZoneID:        req.ZoneID,
+		SubZoneID:     req.SubZoneID,
 		ZoneTier:      zoneTier,
+		Difficulty:    dc.Key,
 		OpponentName:  npcName,
 		Turn:          1,
 		Phase:         "MAIN1",
@@ -770,12 +779,15 @@ func (st *ManualDuelState) pushEvent(ev DuelEvent) {
 }
 
 func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState) error {
+	dc := NormalizeDifficulty(st.Difficulty)
 	xp := int64(30 * st.ZoneTier)
 	dp := int64(60 * st.ZoneTier)
+	var ess int64
 	winInc, lossInc := 0, 1
 	if st.PlayerWon {
-		xp = int64(140 * st.ZoneTier)
-		dp = int64(320 * st.ZoneTier)
+		xp = int64(float64(140*st.ZoneTier) * dc.RewardMult)
+		dp = int64(float64(320*st.ZoneTier) * dc.RewardMult)
+		ess = dc.ShadowEss
 		winInc, lossInc = 1, 0
 	}
 
@@ -785,9 +797,35 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 	}
 	defer tx.Rollback(ctx)
 
-	if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, dp, st.AccountID); err != nil {
+	// If this was a 1-Turn Lethal Puzzle, award one-time +50 SC & +100 Card Dust!
+	if st.PuzzleID != "" {
+		if st.PlayerWon {
+			tag, _ := tx.Exec(ctx, `
+				INSERT INTO player_puzzle_clears (account_id, puzzle_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
+				st.AccountID, st.PuzzleID)
+			if tag.RowsAffected() > 0 {
+				_, _ = tx.Exec(ctx, `
+					UPDATE account_wallets SET soul_crystals = soul_crystals + 50, card_dust = card_dust + 100, updated_at = NOW()
+					WHERE account_id = $1`, st.AccountID)
+				st.FirstClearBonus = true
+			}
+		}
+		st.XPAwarded = 0
+		st.DPAwarded = 0
+		return tx.Commit(ctx)
+	}
+
+	if _, err := tx.Exec(ctx, `
+		UPDATE account_wallets SET duel_points = duel_points + $1, shadow_essence = shadow_essence + $2, updated_at = NOW()
+		WHERE account_id = $3`, dp, ess, st.AccountID); err != nil {
 		return err
 	}
+	st.ShadowEssence = ess
+
+	// Record 3-Star Campaign Mastery, First-Clear Bonus (+500 DP, +25 SC), and Drop Pity
+	stars, firstClear, pityTriggered := s.RecordSubZoneProgress(ctx, tx, st.AccountID, st.SubZoneID, dc.Key, st.PlayerWon, st.PlayerLP, st.Turn, true)
+	st.StarsEarned = stars
+	st.FirstClearBonus = firstClear
 
 	var curLvl int
 	var curXP int64
@@ -807,7 +845,7 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 	}
 	st.NewLevel = curLvl
 
-	if st.PlayerWon && rand.Float64() < cardDropChance {
+	if st.PlayerWon && (pityTriggered || rand.Float64() < cardDropChance) {
 		var dc DroppedCard
 		if err := tx.QueryRow(ctx, `
 			SELECT c.id, c.name, c.card_type, COALESCE(c.image_url_small,'')

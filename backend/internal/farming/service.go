@@ -108,15 +108,20 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 	var zoneBaseSpeed float64
 	var zoneTier int
 	var boostExpiresAt *time.Time
+	var archetypeFocus string
+	var rotWeek int
 	err = tx.QueryRow(ctx, `
 		SELECT pfs.id,pfs.account_id,pfs.zone_id,pfs.last_collected,pfs.offline_cap_hours,
-		       pfs.speed_multiplier,pfs.boost_expires_at,fz.base_speed,fz.tier
+		       pfs.speed_multiplier,pfs.boost_expires_at,fz.base_speed,fz.tier,
+		       COALESCE(fs.archetype_focus, ''), COALESCE(fs.rotation_week, -1)
 		FROM player_farm_sessions pfs
 		JOIN farm_zones fz ON fz.id=pfs.zone_id
+		LEFT JOIN farm_subzones fs ON fs.id=pfs.subzone_id
 		WHERE pfs.account_id=$1 AND pfs.is_active=TRUE
 		FOR UPDATE OF pfs`, accountID,
 	).Scan(&sess.ID, &sess.AccountID, &sess.ZoneID, &sess.LastCollected,
-		&sess.OfflineCapHours, &sess.SpeedMultiplier, &boostExpiresAt, &zoneBaseSpeed, &zoneTier)
+		&sess.OfflineCapHours, &sess.SpeedMultiplier, &boostExpiresAt, &zoneBaseSpeed, &zoneTier,
+		&archetypeFocus, &rotWeek)
 	if err != nil {
 		return nil, fmt.Errorf("no active session: %w", err)
 	}
@@ -133,7 +138,17 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 		_, _ = tx.Exec(ctx, `UPDATE player_farm_sessions SET speed_multiplier = 1.0, boost_expires_at = NULL WHERE id = $1`, sess.ID)
 	}
 
+	// Weekly Spotlight Sub-Zone bonus (+50% DP & 2x card drops)
+	_, isoWeek := time.Now().UTC().ISOWeek()
+	isSpotlight := rotWeek >= 0 && rotWeek == (isoWeek%3)
+
 	reward := s.calcRewards(hours, zoneBaseSpeed*effectiveMult)
+	if isSpotlight {
+		reward.DuelPoints = int64(float64(reward.DuelPoints) * 1.5)
+		if len(reward.CardsDropped) > 0 {
+			reward.CardsDropped = append(reward.CardsDropped, reward.CardsDropped...)
+		}
+	}
 
 	_, err = tx.Exec(ctx, `
 		UPDATE account_wallets SET
@@ -149,24 +164,46 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 		return nil, err
 	}
 
-	// Replace placeholder drop IDs with real Season 1 Edition cards matching this zone tier
+	// Replace placeholder drop IDs with Archetype-Targeted Season 1 Edition cards!
 	if dropCount := len(reward.CardsDropped); dropCount > 0 {
 		var realIDs []int64
-		rows, err := tx.Query(ctx, `
-			SELECT DISTINCT c.id
-			FROM cards c
-			JOIN card_set_membership csm ON csm.card_id = c.id
-			JOIN editions e ON e.set_name = csm.set_name
-			WHERE e.is_unlocked = TRUE AND e.farm_zone_tier <= $1
-			ORDER BY RANDOM() LIMIT $2`, zoneTier, dropCount)
-		if err == nil {
-			for rows.Next() {
-				var cid int64
-				if rows.Scan(&cid) == nil {
-					realIDs = append(realIDs, cid)
+		if archetypeFocus != "" {
+			rowsA, errA := tx.Query(ctx, `
+				SELECT DISTINCT c.id
+				FROM cards c
+				JOIN card_set_membership csm ON csm.card_id = c.id
+				JOIN editions e ON e.set_name = csm.set_name
+				WHERE e.is_unlocked = TRUE AND e.farm_zone_tier <= $1
+				  AND (c.archetype ILIKE $2 OR c.race ILIKE $2 OR c.name ILIKE $2)
+				ORDER BY RANDOM() LIMIT $3`, zoneTier, "%"+archetypeFocus+"%", dropCount)
+			if errA == nil {
+				for rowsA.Next() {
+					var cid int64
+					if rowsA.Scan(&cid) == nil {
+						realIDs = append(realIDs, cid)
+					}
 				}
+				rowsA.Close()
 			}
-			rows.Close()
+		}
+		if len(realIDs) < dropCount {
+			need := dropCount - len(realIDs)
+			rows, err := tx.Query(ctx, `
+				SELECT DISTINCT c.id
+				FROM cards c
+				JOIN card_set_membership csm ON csm.card_id = c.id
+				JOIN editions e ON e.set_name = csm.set_name
+				WHERE e.is_unlocked = TRUE AND e.farm_zone_tier <= $1
+				ORDER BY RANDOM() LIMIT $2`, zoneTier, need)
+			if err == nil {
+				for rows.Next() {
+					var cid int64
+					if rows.Scan(&cid) == nil {
+						realIDs = append(realIDs, cid)
+					}
+				}
+				rows.Close()
+			}
 		}
 		if len(realIDs) == 0 {
 			rows2, err2 := tx.Query(ctx, `SELECT id FROM cards WHERE is_in_pool = TRUE ORDER BY RANDOM() LIMIT $1`, dropCount)

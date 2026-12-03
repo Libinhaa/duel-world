@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203e" />
+  <link rel="stylesheet" href="styles.css?v=20261203f" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -263,8 +263,13 @@
             <div class="stage-controls">
               <div id="farmStatusBox" class="farm-inline-status">No active farm session — select a Story-Arc Zone below.</div>
               <div class="btn-row">
-                <select id="rivalSelect" style="max-width:200px;padding:7px 10px;" title="Select Zone Guardian Rival"></select>
-                <select id="duelSpeedSelect" style="max-width:78px;padding:7px 8px;" title="Auto-Duel Animation Speed">
+                <select id="rivalSelect" style="max-width:190px;padding:7px 10px;" title="Select Zone Guardian Rival"></select>
+                <select id="duelDifficultySelect" style="max-width:130px;padding:7px 8px;" title="PvE Difficulty Tier">
+                  <option value="normal" selected>Normal (5⚡)</option>
+                  <option value="hard">Hard (10⚡ • 2.2x)</option>
+                  <option value="shadow">Shadow (15⚡ • 3.8x)</option>
+                </select>
+                <select id="duelSpeedSelect" style="max-width:74px;padding:7px 8px;" title="Auto-Duel Animation Speed">
                   <option value="280">1x</option>
                   <option value="160" selected>2x</option>
                   <option value="70">4x</option>
@@ -276,6 +281,60 @@
               </div>
             </div>
             <div id="duelLog" class="duel-log">Ready in the Duel Arena. Click START AUTO-DUEL to battle the active zone guardian!</div>
+          </div>
+
+          <!-- PVE MODES COMMAND HUB (CAMPAIGN MASTERY, MILLENNIUM TOWER, SHADOW BOSS RAID, DUEL PUZZLES) -->
+          <div class="chamfer-panel" style="margin-top:18px;">
+            <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:12px;">
+              <div class="pve-mode-tabs" id="pveModeTabs">
+                <button data-pve="campaign" class="active">🗺️ Campaign Mastery</button>
+                <button data-pve="tower">🗼 Millennium Tower</button>
+                <button data-pve="raid">👹 Shadow Boss Raid</button>
+                <button data-pve="puzzles">🧩 Duel Puzzles (Manual)</button>
+              </div>
+              <span id="pveTotalStars" class="pve-pill">★ 0 / 135 Campaign Stars</span>
+            </div>
+
+            <div id="pve-campaign" class="pve-subpanel">
+              <div id="pveCampaignGrid" class="pve-grid"></div>
+            </div>
+
+            <div id="pve-tower" class="pve-subpanel hidden">
+              <div class="row-between" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+                <div class="btn-row">
+                  <span class="pve-pill hot" id="towerFloorBadge">FLOOR 1 / 50</span>
+                  <span class="pve-pill" id="towerBestBadge">Best: F0</span>
+                  <span class="pve-pill ok" id="towerLPBadge">Carry-Over LP: 8000 / 8000</span>
+                </div>
+                <div class="btn-row">
+                  <button class="btn-gold" id="towerFightBtn">⚔️ CLIMB FLOOR (-5⚡)</button>
+                  <button class="btn-ghost sm" data-blessing="reset">↺ Reset Run</button>
+                </div>
+              </div>
+              <div id="towerBossInfo" class="status-box" style="margin-bottom:10px;">Loading Millennium Tower...</div>
+              <div id="towerSanctuaryBox" class="status-box hidden" style="border-color:var(--gold);margin-bottom:10px;">
+                <strong style="color:var(--gold-bright);">🏛️ SANCTUARY UNLOCKED! Choose 1 Blessing before continuing:</strong>
+                <div class="btn-row" style="margin-top:8px;">
+                  <button class="btn-cyan sm" data-blessing="heal">💚 Restore +3,000 LP</button>
+                  <button class="btn-gold sm" data-blessing="atk_250">⚔️ +250 ATK (Next 3 Floors)</button>
+                </div>
+              </div>
+              <div id="towerLogBox" class="duel-log">Climb all 50 floors with carry-over LP. Every 5th floor awards Soul Crystals, Shadow Essence &amp; a Sanctuary Blessing!</div>
+            </div>
+
+            <div id="pve-raid" class="pve-subpanel hidden">
+              <div id="raidHeaderBox" class="status-box" style="margin-bottom:12px;">Loading Weekly Shadow Boss Raid...</div>
+              <div class="btn-row" style="margin-bottom:10px;">
+                <button class="btn-gold" id="raidAttackBtn">👹 ATTACK RAID BOSS (1 Key)</button>
+              </div>
+              <div id="raidLogBox" class="duel-log" style="margin-bottom:12px;">Use your 3 daily Raid Keys to deal maximum 8-turn damage and unlock 5k / 15k / 25k milestone chests!</div>
+              <h3 class="cinzel" style="font-size:0.88rem;color:var(--gold-bright);margin:6px 0;">🏆 TOP RAID DAMAGE LEADERBOARD</h3>
+              <div id="raidLeaderboardBox" class="stack"></div>
+            </div>
+
+            <div id="pve-puzzles" class="pve-subpanel hidden">
+              <div id="pvePuzzlesGrid" class="pve-grid"></div>
+            </div>
           </div>
 
           <div class="grid-2" style="margin-top:18px;">
@@ -563,8 +622,9 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203e"></script>
-  <script src="app.js?v=20261203e"></script>
-  <script src="deckmgr.js?v=20261203e"></script>
+  <script src="fx.js?v=20261203f"></script>
+  <script src="app.js?v=20261203f"></script>
+  <script src="deckmgr.js?v=20261203f"></script>
+  <script src="pve.js?v=20261203f"></script>
 </body>
 </html>

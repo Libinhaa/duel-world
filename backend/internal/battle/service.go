@@ -74,8 +74,9 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		return nil, err
 	}
 
-	// 3. Regenerate & consume 5 stamina atomically
-	if err := s.consumeStamina(ctx, accountID, duelStaminaCost); err != nil {
+	// 3. Regenerate & consume difficulty-scaled stamina atomically
+	dc := NormalizeDifficulty(req.Difficulty)
+	if err := s.consumeStamina(ctx, accountID, dc.StaminaCost); err != nil {
 		return nil, err
 	}
 
@@ -367,16 +368,17 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 	}
 
 	playerWon := exodiaWin || npcLP == 0 || (playerLP >= npcLP && npcLP > 0)
-	var xpAwarded, dpAwarded int64
+	var xpAwarded, dpAwarded, essAwarded int64
 	if playerWon {
-		xpAwarded = int64(120 * zoneTier)
-		dpAwarded = int64(280 * zoneTier)
+		xpAwarded = int64(float64(120*zoneTier) * dc.RewardMult)
+		dpAwarded = int64(float64(280*zoneTier) * dc.RewardMult)
+		essAwarded = dc.ShadowEss
 	} else {
 		xpAwarded = int64(30 * zoneTier)
 		dpAwarded = int64(60 * zoneTier)
 	}
 
-	// 5. Persist rewards, progression, optional Victory Card Drop, and duel log
+	// 5. Persist rewards, 3-Star Campaign Mastery, progression, Victory Card Drop, and duel log
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -384,10 +386,11 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 	defer tx.Rollback(ctx)
 
 	if _, err := tx.Exec(ctx, `
-		UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW()
-		WHERE account_id = $2`, dpAwarded, accountID); err != nil {
+		UPDATE account_wallets SET duel_points = duel_points + $1, shadow_essence = shadow_essence + $2, updated_at = NOW()
+		WHERE account_id = $3`, dpAwarded, essAwarded, accountID); err != nil {
 		return nil, err
 	}
+	starsEarned, firstClear, _ := s.RecordSubZoneProgress(ctx, tx, accountID, req.SubZoneID, dc.Key, playerWon, playerLP, turn, false)
 
 	var curLevel int
 	var curXP int64
@@ -456,10 +459,14 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 	}
 
 	return &DuelResult{
-		DuelID:         duelID,
-		PlayerWon:      playerWon,
-		OpponentName:   npcName,
-		ArchetypeBonus: activeSynergy,
+		DuelID:          duelID,
+		PlayerWon:       playerWon,
+		OpponentName:    npcName,
+		Difficulty:      dc.Key,
+		StarsEarned:     starsEarned,
+		FirstClearBonus: firstClear,
+		ShadowEssence:   essAwarded,
+		ArchetypeBonus:  activeSynergy,
 		TurnsPlayed:    turn,
 		PlayerLPLeft:   playerLP,
 		OpponentLPLeft: npcLP,

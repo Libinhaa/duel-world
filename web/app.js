@@ -252,6 +252,7 @@ async function enterApp() {
     await loadZones();
     await loadFarmStatus();
     await loadDailyQuests();
+    window.PvEHub?.loadPveCampaign();
   } catch (e) {
     resetClientState();
   }
@@ -586,7 +587,8 @@ async function executePvEDuel(fastMode = false) {
   try {
     playSFX('summon');
     document.getElementById('duelOutcomeOverlay').classList.add('hidden');
-    const { duel } = await api('/duels/pve', 'POST', { zone_id: activeZoneId, subzone_id: activeSubZoneId });
+    const difficulty = document.getElementById('duelDifficultySelect')?.value || 'normal';
+    const { duel } = await api('/duels/pve', 'POST', { zone_id: activeZoneId, subzone_id: activeSubZoneId, difficulty });
     const logEl = document.getElementById('duelLog');
     const beam = document.getElementById('attackBeam');
     updateLPBars(8000, 8000, duel.opponent_name);
@@ -814,7 +816,8 @@ document.getElementById('startManualPvEBtn').onclick = async () => {
     setTimeout(() => playSFX('cardDraw'), 110);
     document.getElementById('duelOutcomeOverlay').classList.add('hidden');
     document.getElementById('duelLog').textContent = '';
-    const { duel } = await api('/duels/pve/manual/start', 'POST', { zone_id: activeZoneId, subzone_id: activeSubZoneId });
+    const difficulty = document.getElementById('duelDifficultySelect')?.value || 'normal';
+    const { duel } = await api('/duels/pve/manual/start', 'POST', { zone_id: activeZoneId, subzone_id: activeSubZoneId, difficulty });
     renderManualBoard(duel);
     refreshHUD();
   } catch (e) { playSFX('error'); toast(e.message); }
