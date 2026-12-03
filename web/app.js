@@ -237,7 +237,9 @@ function renderSummonedOnSlot(slotId, cardObj, isOpp) {
   if (!el) return;
   const img = cardObj?.image_url_small || 'assets/card-back.jpg?v=ygo';
   const atk = cardObj?.atk != null ? `ATK ${cardObj.atk}` : (cardObj?.name || 'MONSTER').slice(0, 9);
-  el.innerHTML = `<div class="summoned-card ${isOpp ? 'opp-card' : ''}"><img src="${img}" alt="" /><div class="summoned-atk">${atk}</div></div>`;
+  el.innerHTML = `<div class="summoned-card ${isOpp ? 'opp-card' : ''}"><img src="${img}" alt="" /><div class="summoned-atk">${atk}</div><button class="zoom-btn-card" title="Zoom Card">🔍</button></div>`;
+  const cardEl = el.querySelector('.summoned-card');
+  if (cardObj && cardObj.name) bindCardZoom(cardEl, cardObj, cardEl.querySelector('.zoom-btn-card'));
 }
 
 let zonesCache = [];
@@ -371,11 +373,87 @@ function clearBoardZones() {
   });
 }
 
-// Plays ONLY animations, beams, banners & SFX (never overwrites Manual PvE board DOM!)
+// ==================== DUEL BOARD ZOOM & CARD INSPECTOR ====================
+let boardZoom = 1.0;
+let boardTilt3D = true;
+
+function applyBoardCamera(playSfx = true) {
+  const field = document.getElementById('holoField');
+  const valEl = document.getElementById('boardZoomVal');
+  const tiltBtn = document.getElementById('boardTiltToggleBtn');
+  if (field) {
+    field.style.setProperty('--board-zoom', boardZoom.toFixed(2));
+    field.style.setProperty('--board-tilt', boardTilt3D ? '11deg' : '0deg');
+  }
+  if (valEl) valEl.textContent = `${Math.round(boardZoom * 100)}%`;
+  if (tiltBtn) tiltBtn.textContent = boardTilt3D ? '📐 3D' : '📐 2D';
+  if (playSfx && window.DuelSFX) window.DuelSFX.zoom();
+}
+
+document.getElementById('boardZoomInBtn')?.addEventListener('click', () => {
+  boardZoom = Math.min(1.45, +(boardZoom + 0.15).toFixed(2));
+  applyBoardCamera(true);
+});
+document.getElementById('boardZoomOutBtn')?.addEventListener('click', () => {
+  boardZoom = Math.max(0.75, +(boardZoom - 0.15).toFixed(2));
+  applyBoardCamera(true);
+});
+document.getElementById('boardZoomResetBtn')?.addEventListener('click', () => {
+  boardZoom = 1.0;
+  boardTilt3D = true;
+  applyBoardCamera(true);
+});
+document.getElementById('boardTiltToggleBtn')?.addEventListener('click', () => {
+  boardTilt3D = !boardTilt3D;
+  applyBoardCamera(true);
+});
+document.getElementById('holoField')?.addEventListener('wheel', (e) => {
+  if (!e.ctrlKey) return;
+  e.preventDefault();
+  boardZoom = Math.max(0.75, Math.min(1.45, +(boardZoom + (e.deltaY < 0 ? 0.1 : -0.1)).toFixed(2)));
+  applyBoardCamera(false);
+}, { passive: false });
+
+function showDuelCardPreview(card) {
+  const box = document.getElementById('duelCardPreview');
+  if (!box || !card) return;
+  document.getElementById('previewCardImg').src = card.image_url || card.image_url_small || 'assets/card-back.jpg?v=ygo';
+  document.getElementById('previewCardName').textContent = card.name || 'Card';
+  document.getElementById('previewCardMeta').textContent = [card.type, card.attribute, card.race, card.level ? `Lv.${card.level}` : ''].filter(Boolean).join(' • ');
+  document.getElementById('previewCardStats').textContent = card.atk != null ? `ATK ${card.atk} / DEF ${card.def ?? '?'}` : '';
+  document.getElementById('previewCardDesc').textContent = card.desc || (card.position ? `Battle Position: ${card.position}${card.face_down ? ' (Face-Down)' : ''}` : '');
+  box.classList.remove('hidden');
+}
+
+function hideDuelCardPreview() {
+  document.getElementById('duelCardPreview')?.classList.add('hidden');
+}
+
+function bindCardZoom(el, card, zoomBtnEl) {
+  if (!el || !card) return;
+  el.addEventListener('mouseenter', () => showDuelCardPreview(card));
+  el.addEventListener('mouseleave', hideDuelCardPreview);
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    hideDuelCardPreview();
+    openCardModal(card);
+  });
+  if (zoomBtnEl) {
+    zoomBtnEl.addEventListener('click', (e) => {
+      e.stopPropagation();
+      hideDuelCardPreview();
+      openCardModal(card);
+    });
+  }
+}
+
+// Plays ONLY animations, beams, banners & rich Duel Action SFX (never overwrites Manual PvE board DOM!)
 function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
   const beam = document.getElementById('attackBeam');
   const dmg = ev.damage || 0;
   const isPlayer = ev.actor === 'player';
+  const details = ev.details || '';
 
   if (updateSlotsForAuto) {
     if (ev.card && ev.action !== 'trap_set') {
@@ -386,27 +464,55 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
     }
   }
 
-  if (ev.action === 'tribute_summon' || ev.action === 'summon') {
-    window.DuelSFX.summon();
-    animateSlot(isPlayer ? youSlot : oppSlot, ev.action === 'tribute_summon' ? 'tribute-burst' : 'lunge-up');
-    triggerDuelFX(ev.action === 'tribute_summon' ? `★ TRIBUTE SUMMON: ${ev.card}` : `⚔️ SUMMON: ${ev.card || ev.opp_card}`, 0, ev.action === 'tribute_summon');
+  if (ev.action === 'tribute_summon') {
+    window.DuelSFX.tributeSummon();
+    animateSlot(isPlayer ? youSlot : oppSlot, 'tribute-burst');
+    triggerDuelFX(`★ TRIBUTE SUMMON: ${ev.card}`, 0, true);
+  } else if (ev.action === 'summon') {
+    if (/Set\s/i.test(details) && /face-down/i.test(details)) {
+      window.DuelSFX.cardSet();
+    } else if (/switched|Flip/i.test(details)) {
+      window.DuelSFX.changePos();
+    } else {
+      window.DuelSFX.summon();
+    }
+    animateSlot(isPlayer ? youSlot : oppSlot, 'lunge-up');
+    triggerDuelFX(`⚔️ ${ev.card || ev.opp_card || 'SUMMON'}`, 0, false);
+  } else if (ev.action === 'trap_set') {
+    window.DuelSFX.cardSet();
+    triggerDuelFX(`🟣 SET TRAP`, 0, false);
   } else if (ev.action === 'spell') {
-    window.DuelSFX.summon();
+    window.DuelSFX.spellActivate();
+    if (/Dark Hole|Raigeki|Fissure|Destroyed/i.test(details)) setTimeout(() => window.DuelSFX.destroy(), 150);
+    if (/Drew \d+ cards/i.test(details)) setTimeout(() => window.DuelSFX.cardDraw(), 140);
+    if (dmg > 0) setTimeout(() => window.DuelSFX.lpDrop(), 180);
     triggerFieldWave('spell-wave');
-    triggerDuelFX(`✨ SPELL: ${ev.card}`, dmg, dmg >= 500);
+    triggerDuelFX(`✨ SPELL: ${ev.card}`, dmg, dmg >= 500 || /Destroyed/i.test(details));
   } else if (ev.action === 'trap_chain') {
-    window.DuelSFX.summon();
+    window.DuelSFX.trapActivate();
+    setTimeout(() => window.DuelSFX.destroy(), 160);
+    if (dmg > 0) setTimeout(() => window.DuelSFX.lpDrop(), 210);
     triggerFieldWave('trap-chain-fx');
     beam.className = 'attack-beam';
     void beam.offsetWidth;
     animateSlot(oppSlot, 'hit-flash');
     triggerDuelFX(`⚡ CHAIN LINK 2: ${ev.card}!`, dmg, true);
   } else if (ev.action === 'synergy') {
+    window.DuelSFX.spellActivate();
     triggerDuelFX(`✦ SYNERGY ACTIVE`, 0, false);
-  } else if (ev.action === 'attack' || ev.action === 'direct_attack') {
+  } else if (ev.action === 'direct_attack') {
+    beam.className = `attack-beam ${isPlayer ? '' : 'opp-beam'}`;
+    void beam.offsetWidth;
+    window.DuelSFX.directAttack();
+    if (dmg > 0) setTimeout(() => window.DuelSFX.lpDrop(), 170);
+    animateSlot(isPlayer ? youSlot : oppSlot, isPlayer ? 'lunge-up' : 'lunge-down');
+    triggerDuelFX(`💥 DIRECT ATTACK: ${ev.card || ev.opp_card || ''}`, dmg, true);
+  } else if (ev.action === 'attack') {
     beam.className = `attack-beam ${isPlayer ? '' : 'opp-beam'}`;
     void beam.offsetWidth;
     window.DuelSFX.attack();
+    if (/destroyed|Double KO/i.test(details)) setTimeout(() => window.DuelSFX.destroy(), 130);
+    if (dmg > 0) setTimeout(() => window.DuelSFX.lpDrop(), 180);
     if (isPlayer) {
       animateSlot(youSlot, 'lunge-up');
       animateSlot(oppSlot, 'hit-flash');
@@ -414,8 +520,10 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
       animateSlot(oppSlot, 'lunge-down');
       animateSlot(youSlot, 'hit-flash');
     }
-    const prefix = ev.action === 'direct_attack' ? '💥 DIRECT ATTACK: ' : '⚔️ ';
-    triggerDuelFX(`${prefix}${ev.card || ev.opp_card || ev.action}`, dmg, dmg >= 700 || ev.action === 'direct_attack');
+    triggerDuelFX(`⚔️ ${ev.card || ev.opp_card || 'ATTACK'}`, dmg, dmg >= 700);
+  } else if (ev.action === 'system' && /drew/i.test(details)) {
+    window.DuelSFX.turnChange();
+    setTimeout(() => window.DuelSFX.cardDraw(), 140);
   }
 }
 
@@ -504,8 +612,9 @@ function renderManualBoard(st, playFX = true) {
     const statVal = isDef ? `DEF ${m.def}` : `ATK ${m.atk + (st.spell_buff_atk || 0)}`;
     const canAtt = st.can_attack_turn && !isDef && !m.has_attacked && !st.finished;
     const imgSrc = m.face_down ? 'assets/card-back.jpg?v=ygo' : (m.image_url_small || 'assets/card-back.jpg?v=ygo');
-    slotEl.innerHTML = `<div class="summoned-card ${isDef ? 'def-mode' : ''} ${canAtt ? 'can-attack' : ''}" title="${m.name} (${m.position}) — Click to Attack or ⇄ to switch position"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div><button class="pos-btn" title="Switch ATK/DEF">⇄</button></div>`;
+    slotEl.innerHTML = `<div class="summoned-card ${isDef ? 'def-mode' : ''} ${canAtt ? 'can-attack' : ''}" title="${m.name} (${m.position}) — Click to Attack, 🔍 to Zoom, or ⇄ to switch position"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div><button class="zoom-btn-card" title="Zoom Card">🔍</button><button class="pos-btn" title="Switch ATK/DEF">⇄</button></div>`;
     const cardDiv = slotEl.querySelector('.summoned-card');
+    bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
     cardDiv.querySelector('.pos-btn').onclick = (e) => {
       e.stopPropagation();
       sendManualAction({ action: 'change_position', slot_index: idx });
@@ -519,24 +628,28 @@ function renderManualBoard(st, playFX = true) {
   (st.player_traps || []).forEach((tr, idx) => {
     const slotEl = document.getElementById(YOU_ST_SLOTS[idx]);
     if (!slotEl) return;
-    slotEl.innerHTML = `<img src="assets/card-back.jpg?v=ygo" class="set-trap-card" title="Set Trap: ${tr.name}" alt="" />`;
+    slotEl.innerHTML = `<div class="set-trap-wrap" title="Set Trap: ${tr.name} (Hover or 🔍 to inspect)"><img src="assets/card-back.jpg?v=ygo" class="set-trap-card" alt="" /><button class="zoom-btn-card" title="Zoom Trap">🔍</button></div>`;
+    const wrap = slotEl.querySelector('.set-trap-wrap');
+    bindCardZoom(wrap, tr, wrap.querySelector('.zoom-btn-card'));
   });
 
-  // Render Opponent's 5 Monster Zones (clickable to Target Lock)
+  // Render Opponent's 5 Monster Zones (clickable to Target Lock, hover/🔍 to Zoom)
   (st.opponent_field || []).forEach((m, idx) => {
     const slotEl = document.getElementById(OPP_MON_SLOTS[idx]);
     if (!slotEl) return;
     const isDef = m.position === 'DEF';
     const statVal = isDef ? `DEF ${m.def}` : `ATK ${m.atk}`;
-    slotEl.innerHTML = `<div class="summoned-card opp-card ${isDef ? 'def-mode' : ''} ${idx === selectedTargetSlot ? 'targeted' : ''}" title="Click to Target ${m.name}"><img src="${m.image_url_small || 'assets/card-back.jpg?v=ygo'}" alt="" /><div class="summoned-atk">${statVal}</div></div>`;
-    slotEl.querySelector('.summoned-card').onclick = () => {
+    slotEl.innerHTML = `<div class="summoned-card opp-card ${isDef ? 'def-mode' : ''} ${idx === selectedTargetSlot ? 'targeted' : ''}" title="Click to Target ${m.name} • 🔍 to Zoom"><img src="${m.image_url_small || 'assets/card-back.jpg?v=ygo'}" alt="" /><div class="summoned-atk">${statVal}</div><button class="zoom-btn-card" title="Zoom Card">🔍</button></div>`;
+    const cardDiv = slotEl.querySelector('.summoned-card');
+    bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
+    cardDiv.onclick = () => {
       selectedTargetSlot = idx;
-      window.DuelSFX.click();
+      window.DuelSFX.targetLock();
       renderManualBoard(manualState, false);
     };
   });
 
-  // Render interactive Hand with ATK Summon / DEF Set buttons
+  // Render interactive Hand with ATK Summon / DEF Set & Zoom buttons
   const handEl = document.getElementById('manualHandCards');
   handEl.innerHTML = '';
   (st.hand || []).forEach((c, idx) => {
@@ -546,6 +659,7 @@ function renderManualBoard(st, playFX = true) {
     const el = document.createElement('div');
     el.className = `hand-card ${isSpell ? 'spell-card' : (isTrap ? 'trap-card' : '')}`;
     el.innerHTML = `
+      <button class="zoom-btn-card" title="Zoom Card">🔍</button>
       <img src="${c.image_url_small || 'assets/card-back.jpg?v=ygo'}" alt="${c.name}" />
       <div class="hc-name">${c.name}</div>
       <div class="hc-stat">${!isSpell && !isTrap ? `Lv.${c.level} • ${c.atk}/${c.def}` : c.type}</div>
@@ -553,6 +667,7 @@ function renderManualBoard(st, playFX = true) {
         isTrap ? '<div class="hc-tag">🟣 SET TRAP</div>' :
         `<div class="hc-actions"><button class="hc-btn-atk">${trib ? `★${trib}T ATK` : '⚔️ ATK'}</button><button class="hc-btn-def">🛡️ SET</button></div>`}
     `;
+    bindCardZoom(el, c, el.querySelector('.zoom-btn-card'));
     if (isSpell || isTrap) {
       el.onclick = () => sendManualAction({ action: 'play_card', hand_index: idx });
     } else {
@@ -592,18 +707,19 @@ async function sendManualAction(payload) {
   try {
     const { duel } = await api(`/duels/pve/manual/${manualState.duel_id}/action`, 'POST', payload);
     renderManualBoard(duel);
-  } catch (e) { toast(e.message); }
+  } catch (e) { window.DuelSFX.error(); toast(e.message); }
 }
 
 document.getElementById('startManualPvEBtn').onclick = async () => {
   try {
-    window.DuelSFX.summon();
+    window.DuelSFX.turnChange();
+    setTimeout(() => window.DuelSFX.cardDraw(), 110);
     document.getElementById('duelOutcomeOverlay').classList.add('hidden');
     document.getElementById('duelLog').textContent = '';
     const { duel } = await api('/duels/pve/manual/start', 'POST', { zone_id: activeZoneId, subzone_id: activeSubZoneId });
     renderManualBoard(duel);
     refreshHUD();
-  } catch (e) { toast(e.message); }
+  } catch (e) { window.DuelSFX.error(); toast(e.message); }
 };
 document.getElementById('manualEndTurnBtn').onclick = () => sendManualAction({ action: 'end_turn' });
 
@@ -634,7 +750,8 @@ document.getElementById('refreshQuestsBtn').onclick = loadDailyQuests;
 
 // ==================== CARD ZOOM MODAL ====================
 function openCardModal(c) {
-  document.getElementById('modalCardImg').src = c.image_url || c.image_url_small || '';
+  if (window.DuelSFX) window.DuelSFX.zoom();
+  document.getElementById('modalCardImg').src = c.image_url || c.image_url_small || 'assets/card-back.jpg?v=ygo';
   document.getElementById('modalCardName').textContent = c.name || 'Card';
   document.getElementById('modalCardMeta').textContent = [c.type, c.attribute, c.race, c.archetype].filter(Boolean).join(' • ');
   document.getElementById('modalCardStats').textContent = c.atk != null ? `ATK ${c.atk} / DEF ${c.def ?? '?'}${c.level ? ' • LV ' + c.level : ''}` : '';

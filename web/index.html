@@ -167,6 +167,29 @@
               </div>
             </div>
 
+            <!-- BOARD ZOOM & CAMERA CONTROLS -->
+            <div class="duel-zoom-bar" id="duelZoomBar">
+              <span class="zoom-hint">🔍 Hover or right-click any card to inspect • Click 🔍 for full zoom</span>
+              <div class="zoom-controls">
+                <button class="zoom-btn" id="boardZoomOutBtn" title="Zoom Out Board">🔍−</button>
+                <span class="zoom-pct" id="boardZoomVal">100%</span>
+                <button class="zoom-btn" id="boardZoomInBtn" title="Zoom In Board">🔍+</button>
+                <button class="zoom-btn" id="boardZoomResetBtn" title="Reset Board Zoom">↺</button>
+                <button class="zoom-btn" id="boardTiltToggleBtn" title="Toggle 3D Perspective / 2D Flat View">📐 3D</button>
+              </div>
+            </div>
+
+            <!-- FLOATING HOVER-ZOOM CARD INSPECTOR -->
+            <div id="duelCardPreview" class="duel-card-preview hidden" aria-hidden="true">
+              <img id="previewCardImg" src="" alt="" />
+              <div class="dcp-body">
+                <div class="dcp-name" id="previewCardName"></div>
+                <div class="dcp-meta" id="previewCardMeta"></div>
+                <div class="dcp-stats" id="previewCardStats"></div>
+                <div class="dcp-desc" id="previewCardDesc"></div>
+              </div>
+            </div>
+
             <!-- OFFICIAL 7-COLUMN YU-GI-OH! DUEL PLAYMAT (Mirrored Opponent + EMZ + Player) -->
             <div class="holo-field-wrap">
               <div class="holo-field" id="holoField">
