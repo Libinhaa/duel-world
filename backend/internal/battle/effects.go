@@ -1005,9 +1005,111 @@ func (st *ManualDuelState) TriggerMonsterDestroyed(m ManualCard) {
 	}
 }
 
+// ResolveTrapOnOpponentSummon triggers summon-response Traps (Trap Hole, Bottomless Trap Hole, Torrential Tribute, Solemn Judgment, Chain Destruction).
+func (st *ManualDuelState) ResolveTrapOnOpponentSummon(summonedIdx int) bool {
+	if st.isJinzoActive() || summonedIdx < 0 || summonedIdx >= len(st.OpponentField) {
+		return false
+	}
+	mon := st.OpponentField[summonedIdx]
+	for i, tr := range st.PlayerTraps {
+		if tr.SummonedOnTurn >= st.Turn {
+			continue
+		}
+		switch tr.Name {
+		case "Trap Hole": // LOB-058: Destroy monster summoned with 1000+ ATK
+			if mon.ATK < 1000 {
+				continue
+			}
+			st.consumeTrapToGY(i)
+			st.OpponentGY = append(st.OpponentGY, mon)
+			st.OpponentField = append(st.OpponentField[:summonedIdx], st.OpponentField[summonedIdx+1:]...)
+			st.OpponentGYCount = len(st.OpponentGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: mon.Name, OppCardImage: mon.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🕳️ CHAIN LINK 2! [Trap Hole] destroyed %s (%d ATK) upon Summon!", mon.Name, mon.ATK),
+			})
+			return true
+
+		case "Bottomless Trap Hole": // Destroy & banish monster summoned with 1500+ ATK
+			if mon.ATK < 1500 {
+				continue
+			}
+			st.consumeTrapToGY(i)
+			st.OpponentField = append(st.OpponentField[:summonedIdx], st.OpponentField[summonedIdx+1:]...)
+			st.OpponentBanished++
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: mon.Name, OppCardImage: mon.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🕳️ CHAIN LINK 2! [Bottomless Trap Hole] destroyed & banished %s (%d ATK)!", mon.Name, mon.ATK),
+			})
+			return true
+
+		case "Torrential Tribute": // LON-025: Destroy ALL monsters on the field when a monster is summoned
+			st.consumeTrapToGY(i)
+			st.PlayerGY = append(st.PlayerGY, st.PlayerField...)
+			st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
+			st.PlayerField = nil
+			st.OpponentField = nil
+			st.PlayerGYCount = len(st.PlayerGY)
+			st.OpponentGYCount = len(st.OpponentGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: "🌊 CHAIN LINK 2! [Torrential Tribute] wiped ALL monsters on the field!",
+			})
+			return true
+
+		case "Solemn Judgment": // MRD-127: Pay half LP to negate the Summon and destroy it
+			st.consumeTrapToGY(i)
+			cost := st.PlayerLP / 2
+			st.PlayerLP = maxInt(1, st.PlayerLP-cost)
+			st.OpponentGY = append(st.OpponentGY, mon)
+			st.OpponentField = append(st.OpponentField[:summonedIdx], st.OpponentField[summonedIdx+1:]...)
+			st.OpponentGYCount = len(st.OpponentGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: mon.Name,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("⚖️ COUNTER TRAP! [Solemn Judgment] paid %d LP to negate & destroy %s!", cost, mon.Name),
+			})
+			return true
+
+		case "Chain Destruction": // PSV-006: Destroy summoned monster if ATK <= 2000
+			if mon.ATK > 2000 {
+				continue
+			}
+			st.consumeTrapToGY(i)
+			st.OpponentGY = append(st.OpponentGY, mon)
+			st.OpponentField = append(st.OpponentField[:summonedIdx], st.OpponentField[summonedIdx+1:]...)
+			st.OpponentGYCount = len(st.OpponentGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: mon.Name,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("⛓️ CHAIN LINK 2! [Chain Destruction] destroyed %s (%d ATK)!", mon.Name, mon.ATK),
+			})
+			return true
+		}
+	}
+	return false
+}
+
+func (st *ManualDuelState) consumeTrapToGY(idx int) ManualCard {
+	tr := st.PlayerTraps[idx]
+	st.PlayerTraps = append(st.PlayerTraps[:idx], st.PlayerTraps[idx+1:]...)
+	st.PlayerGY = append(st.PlayerGY, tr)
+	st.PlayerGYCount = len(st.PlayerGY)
+	return tr
+}
+
 // ResolveTrapOnOpponentAttack triggers an eligible Set Trap (set on a prior turn) when opponent attacks.
-// Returns true if the attack was negated/stopped.
-func (st *ManualDuelState) ResolveTrapOnOpponentAttack(attacker ManualCard) bool {
+// Each Trap executes its own authentic effect (no generic destroy-all fallback!).
+// Returns true ONLY if the attack itself was stopped/negated.
+func (st *ManualDuelState) ResolveTrapOnOpponentAttack(attacker ManualCard, attackerIdx int) bool {
 	if st.isJinzoActive() {
 		return false // PSV-000 Jinzo locks all Traps!
 	}
@@ -1015,13 +1117,10 @@ func (st *ManualDuelState) ResolveTrapOnOpponentAttack(attacker ManualCard) bool
 		if tr.SummonedOnTurn >= st.Turn {
 			continue // Official Rule: Traps cannot be activated the turn they were Set
 		}
-		// Consume the triggered Trap to GY
-		st.PlayerTraps = append(st.PlayerTraps[:i], st.PlayerTraps[i+1:]...)
-		st.PlayerGY = append(st.PlayerGY, tr)
-		st.PlayerGYCount = len(st.PlayerGY)
 
 		switch tr.Name {
-		case "Mirror Force": // MRD-138: Destroy ALL opponent ATK-position monsters
+		case "Mirror Force": // MRD-138: Destroy ALL opponent ATK-position monsters (spares DEF)
+			st.consumeTrapToGY(i)
 			kept := st.OpponentField[:0]
 			destroyed := 0
 			for _, om := range st.OpponentField {
@@ -1042,7 +1141,23 @@ func (st *ManualDuelState) ResolveTrapOnOpponentAttack(attacker ManualCard) bool
 			})
 			return true
 
-		case "Magic Cylinder": // LON-104: Negate attack and inflict attacker's ATK as burn damage
+		case "Sakuretsu Armor", "Michizure": // Destroy ONLY the attacking monster
+			st.consumeTrapToGY(i)
+			if attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
+				st.OpponentGY = append(st.OpponentGY, st.OpponentField[attackerIdx])
+				st.OpponentField = append(st.OpponentField[:attackerIdx], st.OpponentField[attackerIdx+1:]...)
+				st.OpponentGYCount = len(st.OpponentGY)
+			}
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name, OppCardImage: attacker.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💥 CHAIN LINK 2! [%s] destroyed the attacking [%s]!", tr.Name, attacker.Name),
+			})
+			return true
+
+		case "Magic Cylinder": // LON-104: Negate attack and inflict attacker's ATK as burn damage (attacker survives)
+			st.consumeTrapToGY(i)
 			dmg := attacker.ATK
 			st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
 			st.pushEvent(DuelEvent{
@@ -1053,10 +1168,11 @@ func (st *ManualDuelState) ResolveTrapOnOpponentAttack(attacker ManualCard) bool
 			})
 			return true
 
-		case "Ring of Destruction": // IOC / PGD: Destroy attacker & inflict its ATK to BOTH players
-			if len(st.OpponentField) > 0 {
-				st.OpponentGY = append(st.OpponentGY, st.OpponentField[0])
-				st.OpponentField = st.OpponentField[1:]
+		case "Ring of Destruction": // Destroy attacker & inflict its ATK to BOTH players
+			st.consumeTrapToGY(i)
+			if attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
+				st.OpponentGY = append(st.OpponentGY, st.OpponentField[attackerIdx])
+				st.OpponentField = append(st.OpponentField[:attackerIdx], st.OpponentField[attackerIdx+1:]...)
 				st.OpponentGYCount = len(st.OpponentGY)
 			}
 			dmg := attacker.ATK
@@ -1071,8 +1187,9 @@ func (st *ManualDuelState) ResolveTrapOnOpponentAttack(attacker ManualCard) bool
 			return true
 
 		case "Compulsory Evacuation Device": // IOC-103: Bounce attacker to hand
-			if len(st.OpponentField) > 0 {
-				st.OpponentField = st.OpponentField[1:]
+			st.consumeTrapToGY(i)
+			if attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
+				st.OpponentField = append(st.OpponentField[:attackerIdx], st.OpponentField[attackerIdx+1:]...)
 			}
 			st.pushEvent(DuelEvent{
 				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
@@ -1082,44 +1199,191 @@ func (st *ManualDuelState) ResolveTrapOnOpponentAttack(attacker ManualCard) bool
 			})
 			return true
 
-		case "Jar of Greed": // LON-047: Draw 1 card (does not stop attack)
-			st.draw(1)
+		case "Mirror Wall": // PSV-016: Halve attacking monster's ATK; battle continues!
+			st.consumeTrapToGY(i)
+			if attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
+				st.OpponentField[attackerIdx].ATK /= 2
+			}
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🪞 CHAIN LINK 2! [Mirror Wall] halved %s's ATK to %d!", attacker.Name, attacker.ATK/2),
+			})
+			return false
+
+		case "Spellbinding Circle", "Shadow Spell": // Reduce attacker ATK by 700 & stop attack
+			st.consumeTrapToGY(i)
+			if attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
+				st.OpponentField[attackerIdx].ATK = maxInt(0, st.OpponentField[attackerIdx].ATK-700)
+			}
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🔮 CHAIN LINK 2! [%s] bound %s (-700 ATK) and halted its attack!", tr.Name, attacker.Name),
+			})
+			return true
+
+		case "Zero Gravity", "Windstorm of Etaqua", "Curse of Anubis", "No Entry!!": // Switch attacker to DEF
+			st.consumeTrapToGY(i)
+			for oi := range st.OpponentField {
+				st.OpponentField[oi].Position = "DEF"
+			}
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🌀 CHAIN LINK 2! [%s] switched opponent's monsters to Defense Position!", tr.Name),
+			})
+			return true
+
+		case "Fairy Box": // LON-024: 50/50 coin flip — Heads drops attacker ATK to 0 for battle
+			st.consumeTrapToGY(i)
+			if rand.Intn(2) == 1 && attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
+				st.OpponentField[attackerIdx].TempATKBonus = -st.OpponentField[attackerIdx].ATK
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+					Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+					Details: fmt.Sprintf("🪙 CHAIN LINK 2! [Fairy Box] flipped HEADS — %s's ATK dropped to 0!", attacker.Name),
+				})
+			} else {
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+					Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+					Details: "🪙 CHAIN LINK 2! [Fairy Box] flipped TAILS — attack continues!",
+				})
+			}
+			return false
+
+		case "Reinforcements", "Blast with Chain", "Kunai with Chain": // +500 ATK to your defending monster!
+			if len(st.PlayerField) == 0 {
+				continue
+			}
+			st.consumeTrapToGY(i)
+			st.PlayerField[0].TempATKBonus += 500
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, CardATK: st.computeMonsterEffectiveATK(st.PlayerField[0], true),
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("⚔️ CHAIN LINK 2! [%s] boosted [%s] by +500 ATK!", tr.Name, st.PlayerField[0].Name),
+			})
+			return false
+
+		case "Castle Walls": // +500 DEF to your defending monster!
+			if len(st.PlayerField) == 0 {
+				continue
+			}
+			st.consumeTrapToGY(i)
+			st.PlayerField[0].DEF += 500
 			st.pushEvent(DuelEvent{
 				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
 				Card: tr.Name, CardImage: tr.ImageURL,
 				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-				Details: "✨ CHAIN LINK 2! [Jar of Greed] drew 1 card!",
+				Details: fmt.Sprintf("🛡️ CHAIN LINK 2! [Castle Walls] boosted [%s] by +500 DEF!", st.PlayerField[0].Name),
 			})
 			return false
 
-		case "Call of the Haunted": // PSV-012: Revive strongest monster from GY in ATK to block!
-			if len(st.PlayerField) < maxMonsterZones {
-				bestIdx := -1
-				for gi, g := range st.PlayerGY {
-					if !strings.Contains(g.CardType, "Spell") && !strings.Contains(g.CardType, "Trap") {
-						if bestIdx == -1 || g.ATK > st.PlayerGY[bestIdx].ATK {
-							bestIdx = gi
-						}
+		case "Enchanted Javelin": // PSV: Gain LP equal to attacker's ATK (battle continues)
+			st.consumeTrapToGY(i)
+			st.PlayerLP += attacker.ATK
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💚 CHAIN LINK 2! [Enchanted Javelin] restored +%d Life Points!", attacker.ATK),
+			})
+			return false
+
+		case "Draining Shield": // Negate attack AND gain LP equal to attacker's ATK
+			st.consumeTrapToGY(i)
+			st.PlayerLP += attacker.ATK
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💚 CHAIN LINK 2! [Draining Shield] negated %s's attack and healed +%d LP!", attacker.Name, attacker.ATK),
+			})
+			return true
+
+		case "Numinous Healer", "Gift of the Mystical Elf", "Solemn Wishes": // LP Heal Traps
+			st.consumeTrapToGY(i)
+			heal := 1000
+			if tr.Name == "Gift of the Mystical Elf" {
+				heal = (len(st.PlayerField) + len(st.OpponentField)) * 300
+			} else if tr.Name == "Solemn Wishes" {
+				heal = 500
+			}
+			st.PlayerLP += heal
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💚 CHAIN LINK 2! [%s] restored +%d Life Points!", tr.Name, heal),
+			})
+			return false
+
+		case "Just Desserts": // 500 burn per opponent monster
+			st.consumeTrapToGY(i)
+			dmg := maxInt(500, len(st.OpponentField)*500)
+			st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, Damage: dmg,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🔥 CHAIN LINK 2! [Just Desserts] inflicted %d burn damage (%d opp monsters)!", dmg, len(st.OpponentField)),
+			})
+			return false
+
+		case "Jar of Greed", "Reckless Greed": // Draw Traps
+			st.consumeTrapToGY(i)
+			cnt := 1
+			if tr.Name == "Reckless Greed" {
+				cnt = 2
+			}
+			st.draw(cnt)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("✨ CHAIN LINK 2! [%s] drew %d card(s)!", tr.Name, cnt),
+			})
+			return false
+
+		case "Call of the Haunted": // PSV-012: Revive strongest monster from GY in ATK
+			if len(st.PlayerField) >= maxMonsterZones {
+				continue
+			}
+			bestIdx := -1
+			for gi, g := range st.PlayerGY {
+				if !strings.Contains(g.CardType, "Spell") && !strings.Contains(g.CardType, "Trap") {
+					if bestIdx == -1 || g.ATK > st.PlayerGY[bestIdx].ATK {
+						bestIdx = gi
 					}
 				}
-				if bestIdx >= 0 {
-					rev := st.PlayerGY[bestIdx]
-					st.PlayerGY = append(st.PlayerGY[:bestIdx], st.PlayerGY[bestIdx+1:]...)
-					st.PlayerGYCount = len(st.PlayerGY)
-					rev.Position = "ATK"
-					rev.FaceDown = false
-					st.PlayerField = append(st.PlayerField, rev)
-					st.pushEvent(DuelEvent{
-						Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
-						Card: tr.Name, CardImage: tr.ImageURL,
-						PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-						Details: fmt.Sprintf("👻 CHAIN LINK 2! [Call of the Haunted] revived [%s] (%d ATK) from GY!", rev.Name, rev.ATK),
-					})
-					return false
-				}
 			}
+			if bestIdx < 0 {
+				continue
+			}
+			st.consumeTrapToGY(i)
+			rev := st.PlayerGY[bestIdx]
+			st.PlayerGY = append(st.PlayerGY[:bestIdx], st.PlayerGY[bestIdx+1:]...)
+			st.PlayerGYCount = len(st.PlayerGY)
+			rev.Position = "ATK"
+			rev.FaceDown = false
+			st.PlayerField = append(st.PlayerField, rev)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("👻 CHAIN LINK 2! [Call of the Haunted] revived [%s] (%d ATK) from GY!", rev.Name, rev.ATK),
+			})
+			return false
 
 		case "Ceasefire": // PSV-030: 500 burn per Effect monster on field
+			st.consumeTrapToGY(i)
 			effCount := 0
 			for _, m := range st.PlayerField {
 				if strings.Contains(m.CardType, "Effect") || strings.Contains(m.CardType, "Flip") {
@@ -1141,7 +1405,8 @@ func (st *ManualDuelState) ResolveTrapOnOpponentAttack(attacker ManualCard) bool
 			})
 			return false
 
-		case "Waboku", "Negate Attack", "Gravity Bind": // Stops the attack cleanly
+		case "Waboku", "Negate Attack", "Gravity Bind", "Threatening Roar": // Stops attack cleanly (attacker survives)
+			st.consumeTrapToGY(i)
 			st.pushEvent(DuelEvent{
 				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
 				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
@@ -1150,37 +1415,256 @@ func (st *ManualDuelState) ResolveTrapOnOpponentAttack(attacker ManualCard) bool
 			})
 			return true
 
-		default: // Trap Hole, Sakuretsu Armor, Torrential Tribute, Michizure, etc.
-			if tr.Name == "Torrential Tribute" {
-				st.PlayerGY = append(st.PlayerGY, st.PlayerField...)
-				st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
-				st.PlayerField = nil
-				st.OpponentField = nil
-				st.PlayerGYCount = len(st.PlayerGY)
-				st.OpponentGYCount = len(st.OpponentGY)
-				st.pushEvent(DuelEvent{
-					Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
-					Card: tr.Name, CardImage: tr.ImageURL,
-					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-					Details: "🌊 CHAIN LINK 2! [Torrential Tribute] wiped ALL monsters on the field!",
-				})
-				return true
+		default:
+			// Official Card-Text Trap Interpreter — reads the Trap's real YGOProDeck text!
+			stopped, fired := st.resolveTrapFromCardText(i, tr, attacker, attackerIdx)
+			if fired {
+				return stopped
 			}
-			if len(st.OpponentField) > 0 {
-				st.OpponentGY = append(st.OpponentGY, st.OpponentField[0])
-				st.OpponentField = st.OpponentField[1:]
-				st.OpponentGYCount = len(st.OpponentGY)
-			}
-			st.pushEvent(DuelEvent{
-				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
-				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name, OppCardImage: attacker.ImageURL,
-				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-				Details: fmt.Sprintf("⚡ CHAIN LINK 2! Set Trap [%s] negated the attack and destroyed %s!", tr.Name, attacker.Name),
-			})
-			return true
 		}
 	}
 	return false
+}
+
+// resolveTrapFromCardText parses a Trap's official card text so every LOB–IOC Trap does its real effect.
+func (st *ManualDuelState) resolveTrapFromCardText(trapIdx int, tr ManualCard, attacker ManualCard, attackerIdx int) (stopped bool, fired bool) {
+	lower := strings.ToLower(tr.Desc)
+	if m := reGainLP.FindStringSubmatch(tr.Desc); len(m) == 2 {
+		if heal, err := strconv.Atoi(m[1]); err == nil && heal > 0 {
+			st.consumeTrapToGY(trapIdx)
+			st.PlayerLP += heal
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💚 CHAIN LINK 2! [%s] restored +%d Life Points!", tr.Name, heal),
+			})
+			return false, true
+		}
+	}
+	if m := reInflictDmg.FindStringSubmatch(tr.Desc); len(m) == 2 {
+		if dmg, err := strconv.Atoi(m[1]); err == nil && dmg > 0 {
+			st.consumeTrapToGY(trapIdx)
+			st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, Damage: dmg,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🔥 CHAIN LINK 2! [%s] inflicted %d effect damage!", tr.Name, dmg),
+			})
+			return false, true
+		}
+	}
+	if m := reDrawCards.FindStringSubmatch(tr.Desc); len(m) == 2 {
+		if cnt, err := strconv.Atoi(m[1]); err == nil && cnt > 0 && cnt <= 3 {
+			st.consumeTrapToGY(trapIdx)
+			st.draw(cnt)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("✨ CHAIN LINK 2! [%s] drew %d card(s)!", tr.Name, cnt),
+			})
+			return false, true
+		}
+	}
+	if m := reBoostATK.FindStringSubmatch(tr.Desc); len(m) == 2 && len(st.PlayerField) > 0 {
+		if boost, err := strconv.Atoi(m[1]); err == nil && boost > 0 {
+			st.consumeTrapToGY(trapIdx)
+			st.PlayerField[0].TempATKBonus += boost
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("⚔️ CHAIN LINK 2! [%s] boosted [%s] by +%d ATK!", tr.Name, st.PlayerField[0].Name, boost),
+			})
+			return false, true
+		}
+	}
+	if strings.Contains(lower, "defense position") && attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
+		st.consumeTrapToGY(trapIdx)
+		st.OpponentField[attackerIdx].Position = "DEF"
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+			Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🌀 CHAIN LINK 2! [%s] switched %s to Defense Position!", tr.Name, attacker.Name),
+		})
+		return true, true
+	}
+	if strings.Contains(lower, "return") && strings.Contains(lower, "hand") && attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
+		st.consumeTrapToGY(trapIdx)
+		st.OpponentField = append(st.OpponentField[:attackerIdx], st.OpponentField[attackerIdx+1:]...)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+			Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("💨 CHAIN LINK 2! [%s] returned %s to the hand!", tr.Name, attacker.Name),
+		})
+		return true, true
+	}
+	if strings.Contains(lower, "negate") && strings.Contains(lower, "attack") {
+		st.consumeTrapToGY(trapIdx)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+			Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🛡️ CHAIN LINK 2! [%s] negated %s's attack!", tr.Name, attacker.Name),
+		})
+		return true, true
+	}
+	if strings.Contains(lower, "destroy") && strings.Contains(lower, "monster") && attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
+		st.consumeTrapToGY(trapIdx)
+		st.OpponentGY = append(st.OpponentGY, st.OpponentField[attackerIdx])
+		st.OpponentField = append(st.OpponentField[:attackerIdx], st.OpponentField[attackerIdx+1:]...)
+		st.OpponentGYCount = len(st.OpponentGY)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+			Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("💥 CHAIN LINK 2! [%s] destroyed %s!", tr.Name, attacker.Name),
+		})
+		return true, true
+	}
+	// Non-attack Traps (e.g. Magic Jammer, Seven Tools, Trap Hole) stay Set until their condition or manual activation!
+	return false, false
+}
+
+// ActivateSetTrapManually lets the player click a Set Trap (set on a prior turn) to flip & activate it on their own turn!
+func (st *ManualDuelState) ActivateSetTrapManually(slotIdx int) error {
+	if st.isJinzoActive() {
+		return fmt.Errorf("Jinzo is on the field — Trap Cards cannot be activated!")
+	}
+	if slotIdx < 0 || slotIdx >= len(st.PlayerTraps) {
+		return fmt.Errorf("invalid trap slot")
+	}
+	tr := st.PlayerTraps[slotIdx]
+	if tr.SummonedOnTurn >= st.Turn {
+		return fmt.Errorf("official rule: %s cannot be activated on the same turn it was Set", tr.Name)
+	}
+
+	// Build a dummy opponent target if one exists
+	var target ManualCard
+	targetIdx := -1
+	if len(st.OpponentField) > 0 {
+		target = st.OpponentField[0]
+		targetIdx = 0
+	}
+
+	switch tr.Name {
+	case "Jar of Greed", "Reckless Greed":
+		st.consumeTrapToGY(slotIdx)
+		cnt := 1
+		if tr.Name == "Reckless Greed" {
+			cnt = 2
+		}
+		st.draw(cnt)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("✨ Activated [%s]! Drew %d card(s)!", tr.Name, cnt),
+		})
+		return nil
+	case "Call of the Haunted":
+		if len(st.PlayerField) >= maxMonsterZones {
+			return fmt.Errorf("monster zones full")
+		}
+		bestIdx := -1
+		for gi, g := range st.PlayerGY {
+			if !strings.Contains(g.CardType, "Spell") && !strings.Contains(g.CardType, "Trap") {
+				if bestIdx == -1 || g.ATK > st.PlayerGY[bestIdx].ATK {
+					bestIdx = gi
+				}
+			}
+		}
+		if bestIdx < 0 {
+			return fmt.Errorf("no monster in your Graveyard to revive with Call of the Haunted")
+		}
+		st.consumeTrapToGY(slotIdx)
+		rev := st.PlayerGY[bestIdx]
+		st.PlayerGY = append(st.PlayerGY[:bestIdx], st.PlayerGY[bestIdx+1:]...)
+		st.PlayerGYCount = len(st.PlayerGY)
+		rev.Position = "ATK"
+		rev.FaceDown = false
+		st.PlayerField = append(st.PlayerField, rev)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("👻 Activated [Call of the Haunted]! Special Summoned [%s] (%d ATK) from GY!", rev.Name, rev.ATK),
+		})
+		return nil
+	case "Reinforcements", "Blast with Chain", "Kunai with Chain":
+		if len(st.PlayerField) == 0 {
+			return fmt.Errorf("you need a monster on the field to boost")
+		}
+		st.consumeTrapToGY(slotIdx)
+		st.PlayerField[0].TempATKBonus += 500
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("⚔️ Activated [%s]! Boosted [%s] by +500 ATK!", tr.Name, st.PlayerField[0].Name),
+		})
+		return nil
+	case "Just Desserts":
+		st.consumeTrapToGY(slotIdx)
+		dmg := len(st.OpponentField) * 500
+		st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL, Damage: dmg,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🔥 Activated [Just Desserts]! Inflicted %d burn damage!", dmg),
+		})
+		return nil
+	case "Ceasefire":
+		st.consumeTrapToGY(slotIdx)
+		effCount := 0
+		for _, m := range append(append([]ManualCard(nil), st.PlayerField...), st.OpponentField...) {
+			if strings.Contains(m.CardType, "Effect") || strings.Contains(m.CardType, "Flip") {
+				effCount++
+			}
+		}
+		dmg := maxInt(500, effCount*500)
+		st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL, Damage: dmg,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🔥 Activated [Ceasefire]! Inflicted %d burn damage!", dmg),
+		})
+		return nil
+	case "Ring of Destruction":
+		if targetIdx < 0 {
+			return fmt.Errorf("no face-up opponent monster to target with Ring of Destruction")
+		}
+		st.consumeTrapToGY(slotIdx)
+		st.OpponentGY = append(st.OpponentGY, target)
+		st.OpponentField = st.OpponentField[1:]
+		st.OpponentGYCount = len(st.OpponentGY)
+		st.OpponentLP = maxInt(0, st.OpponentLP-target.ATK)
+		st.PlayerLP = maxInt(0, st.PlayerLP-target.ATK)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL, Damage: target.ATK,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("💥 Activated [Ring of Destruction]! Destroyed %s — BOTH players took %d damage!", target.Name, target.ATK),
+		})
+		return nil
+	case "Compulsory Evacuation Device":
+		if targetIdx < 0 {
+			return fmt.Errorf("no opponent monster to return to hand")
+		}
+		st.consumeTrapToGY(slotIdx)
+		st.OpponentField = st.OpponentField[1:]
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("💨 Activated [Compulsory Evacuation Device]! Returned %s to opponent's hand!", target.Name),
+		})
+		return nil
+	}
+
+	if _, fired := st.resolveTrapFromCardText(slotIdx, tr, target, targetIdx); fired {
+		return nil
+	}
+	return fmt.Errorf("[%s] is a reactive Trap — it triggers automatically when its condition is met", tr.Name)
 }
 
 // TryKuribohHandTrap checks if the player holds Kuriboh (MRD-071) in hand to block lethal/heavy battle damage.

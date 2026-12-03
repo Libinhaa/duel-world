@@ -64,7 +64,7 @@ func TestSeason1MRD_SRL_PSV_LON_IOCEffects(t *testing.T) {
 			{Name: "Mystical Elf", ATK: 800, DEF: 2000, Position: "DEF"},
 		},
 	}
-	stopped := st.ResolveTrapOnOpponentAttack(st.OpponentField[0])
+	stopped := st.ResolveTrapOnOpponentAttack(st.OpponentField[0], 0)
 	if !stopped || len(st.OpponentField) != 1 || st.OpponentField[0].Name != "Mystical Elf" {
 		t.Fatalf("Mirror Force failed: stopped=%v oppField=%+v", stopped, st.OpponentField)
 	}
@@ -72,18 +72,58 @@ func TestSeason1MRD_SRL_PSV_LON_IOCEffects(t *testing.T) {
 	// PSV Jinzo locks Traps!
 	st.PlayerField = []ManualCard{{Name: "Jinzo", CardType: "Effect Monster", ATK: 2400}}
 	st.PlayerTraps = []ManualCard{{Name: "Magic Cylinder", CardType: "Trap Card", SummonedOnTurn: 1}}
-	if st.ResolveTrapOnOpponentAttack(ManualCard{Name: "BEWD", ATK: 3000}) {
+	if st.ResolveTrapOnOpponentAttack(ManualCard{Name: "BEWD", ATK: 3000}, 0) {
 		t.Fatal("Jinzo must prevent Trap activation!")
 	}
 
 	// LON Magic Cylinder reflects exact ATK damage when Jinzo is absent
 	st.PlayerField = nil
-	if !st.ResolveTrapOnOpponentAttack(ManualCard{Name: "BEWD", ATK: 3000}) {
+	if !st.ResolveTrapOnOpponentAttack(ManualCard{Name: "BEWD", ATK: 3000}, 0) {
 		t.Fatal("Magic Cylinder should negate attack")
 	}
 	if st.OpponentLP != 5000 {
 		t.Fatalf("expected OpponentLP=5000 after Magic Cylinder, got %d", st.OpponentLP)
 	}
+
+	// Distinct Trap Tests:
+	// 1. LOB Trap Hole triggers on Summon (ATK >= 1000), NOT on attack
+	st.OpponentField = []ManualCard{{Name: "La Jinn", ATK: 1800, Position: "ATK"}}
+	st.PlayerTraps = []ManualCard{{Name: "Trap Hole", CardType: "Trap Card", SummonedOnTurn: 1}}
+	if !st.ResolveTrapOnOpponentSummon(0) || len(st.OpponentField) != 0 {
+		t.Fatal("Trap Hole should destroy 1800 ATK monster on Summon")
+	}
+
+	// 2. PSV Mirror Wall halves attacker's ATK and lets battle continue (stopped == false)
+	st.OpponentField = []ManualCard{{Name: "Summoned Skull", ATK: 2500, Position: "ATK"}}
+	st.PlayerTraps = []ManualCard{{Name: "Mirror Wall", CardType: "Trap Card", SummonedOnTurn: 1}}
+	if st.ResolveTrapOnOpponentAttack(st.OpponentField[0], 0) {
+		t.Fatal("Mirror Wall should not stop battle; it halves ATK")
+	}
+	if st.OpponentField[0].ATK != 1250 {
+		t.Fatalf("expected Mirror Wall to halve ATK to 1250, got %d", st.OpponentField[0].ATK)
+	}
+
+	// 3. PSV Enchanted Javelin heals LP equal to attacker ATK (battle continues)
+	st.PlayerLP = 4000
+	st.PlayerTraps = []ManualCard{{Name: "Enchanted Javelin", CardType: "Trap Card", SummonedOnTurn: 1}}
+	if st.ResolveTrapOnOpponentAttack(st.OpponentField[0], 0) {
+		t.Fatal("Enchanted Javelin should heal LP, not negate attack")
+	}
+	if st.PlayerLP != 5250 {
+		t.Fatalf("expected PlayerLP=5250 after Enchanted Javelin, got %d", st.PlayerLP)
+	}
+
+	// 4. Manual activation of Jar of Greed on player's own turn draws 1 card
+	st.pDeck = []ManualCard{{Name: "Kuriboh", ATK: 300}}
+	st.PlayerTraps = []ManualCard{{Name: "Jar of Greed", CardType: "Trap Card", SummonedOnTurn: 1}}
+	if err := st.ActivateSetTrapManually(0); err != nil {
+		t.Fatalf("ActivateSetTrapManually(Jar of Greed) failed: %v", err)
+	}
+	if len(st.Hand) != 1 || st.Hand[0].Name != "Kuriboh" {
+		t.Fatalf("Jar of Greed should draw 1 card, hand=%+v", st.Hand)
+	}
+	st.Hand = nil
+	st.OpponentField = []ManualCard{{Name: "Mystical Elf", ATK: 800, DEF: 2000, Position: "DEF"}}
 
 	// IOC Black Luster Soldier - Envoy of the Beginning Special Summon + Banish Ignition
 	st.PlayerGY = []ManualCard{
@@ -114,6 +154,7 @@ func TestSeason1MRD_SRL_PSV_LON_IOCEffects(t *testing.T) {
 	}
 
 	// Generic official card-text parser (LP gain & burn)
+	st.PlayerLP = 8000
 	st.ResolveSpellEffect(ManualCard{Name: "Custom Heal Spell", CardType: "Spell Card", Desc: "Increase your Life Points by 1200 points."})
 	if st.PlayerLP != 9200 {
 		t.Fatalf("expected text-parsed heal to 9200 LP, got %d", st.PlayerLP)

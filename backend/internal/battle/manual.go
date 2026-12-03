@@ -465,6 +465,12 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			return nil, err
 		}
 
+	case "activate_trap":
+		if err := st.ActivateSetTrapManually(req.SlotIndex); err != nil {
+			manualMu.Unlock()
+			return nil, err
+		}
+
 	case "attack":
 		if !st.CanAttackTurn {
 			manualMu.Unlock()
@@ -609,6 +615,8 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 					Details: fmt.Sprintf("🔴 %s summoned %s in %s Position (%d ATK / %d DEF).", st.OpponentName, oppMon.Name, oppMon.Position, oppMon.ATK, oppMon.DEF),
 				})
+				// Trigger Summon-response Traps (Trap Hole, Bottomless Trap Hole, Torrential Tribute, Solemn Judgment, Chain Destruction)
+				st.ResolveTrapOnOpponentSummon(len(st.OpponentField) - 1)
 			}
 		}
 
@@ -633,7 +641,12 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 				oppATK := st.computeMonsterEffectiveATK(oppAtt, false)
 
 				// Trigger authentic Set Trap effect (respects Jinzo lock & 1-turn Set rule!)
-				if !st.ResolveTrapOnOpponentAttack(oppAtt) {
+				if !st.ResolveTrapOnOpponentAttack(oppAtt, oIdx) {
+					// Recompute oppATK in case Mirror Wall / Fairy Box / Reinforcements modified stats!
+					if oIdx < len(st.OpponentField) {
+						oppAtt = st.OpponentField[oIdx]
+						oppATK = st.computeMonsterEffectiveATK(oppAtt, false)
+					}
 					if len(st.PlayerField) == 0 {
 						if !st.TryKuribohHandTrap(oppATK) {
 							st.PlayerLP = maxInt(0, st.PlayerLP-oppATK)

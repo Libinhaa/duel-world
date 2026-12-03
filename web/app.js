@@ -705,19 +705,25 @@ function renderManualBoard(st, playFX = true) {
     }
   });
 
-  // Render Player's Real Set Traps + Active Continuous/Equip Spells in the 5 Spell/Trap Zones
+  // Render Player's Real Set Traps (click to Activate on your turn!) + Active Continuous/Equip Spells
   const stCards = [
-    ...(st.player_traps || []).map(c => ({ ...c, _isTrap: true })),
+    ...(st.player_traps || []).map((c, ti) => ({ ...c, _isTrap: true, _trapIdx: ti })),
     ...(st.player_continuous || []).map(c => ({ ...c, _isTrap: false })),
   ].slice(0, 5);
   stCards.forEach((tr, idx) => {
     const slotEl = document.getElementById(YOU_ST_SLOTS[idx]);
     if (!slotEl) return;
     const src = tr._isTrap ? 'assets/card-back.jpg?v=ygo' : (tr.image_url_small || 'assets/card-back.jpg?v=ygo');
-    const lbl = tr._isTrap ? `Set Trap: ${tr.name}` : `Active Spell: ${tr.name}`;
-    slotEl.innerHTML = `<div class="set-trap-wrap" title="${escapeHtml(lbl)} (Hover or 🔍 to inspect)"><img src="${escapeHtml(src)}" class="set-trap-card ${tr._isTrap ? '' : 'active-spell-card'}" alt="" /><button class="zoom-btn-card" title="Zoom Card">🔍</button></div>`;
+    const canFlipTrap = tr._isTrap && tr.summoned_on_turn < st.turn && !st.finished && !st.jinzo_active;
+    const lbl = tr._isTrap
+      ? `Set Trap: ${tr.name}${canFlipTrap ? ' — Click to Activate!' : ' (Ready next turn)'}`
+      : `Active Spell: ${tr.name}`;
+    slotEl.innerHTML = `<div class="set-trap-wrap" title="${escapeHtml(lbl)}" style="${canFlipTrap ? 'cursor:pointer;' : ''}"><img src="${escapeHtml(src)}" class="set-trap-card ${tr._isTrap ? '' : 'active-spell-card'}" alt="" /><button class="zoom-btn-card" title="Zoom Card">🔍</button></div>`;
     const wrap = slotEl.querySelector('.set-trap-wrap');
     bindCardZoom(wrap, tr, wrap.querySelector('.zoom-btn-card'));
+    if (canFlipTrap) {
+      wrap.onclick = () => sendManualAction({ action: 'activate_trap', slot_index: tr._trapIdx });
+    }
   });
 
   // Render Opponent's 5 Monster Zones (clickable to Target Lock, hover/🔍 to Zoom)
