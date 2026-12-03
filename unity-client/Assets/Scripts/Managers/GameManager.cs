@@ -27,10 +27,24 @@ namespace DuelWorld.Managers
             if (!string.IsNullOrEmpty(token))
             {
                 ApiClient.Instance.SetToken(token);
-                await RefreshWallet();
-                SceneManager.LoadScene("MainHub");
+                try
+                {
+                    var hud = await ApiClient.Instance.Get<DuelistHUDSnapshot>("/me/hud");
+                    AccountID = hud.account_id;
+                    DuelistID = hud.duelist_id;
+                    Username  = hud.username;
+                    await RefreshWallet();
+                    SceneManager.LoadScene("MainHub");
+                    return;
+                }
+                catch (System.Exception e)
+                {
+                    Debug.LogWarning("Saved token expired or invalid: " + e.Message);
+                    PlayerPrefs.DeleteKey("auth_token");
+                    ApiClient.Instance.SetToken(null);
+                }
             }
-            else SceneManager.LoadScene("Login");
+            SceneManager.LoadScene("Login");
         }
 
         public void OnLogin(AuthResponse r)

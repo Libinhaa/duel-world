@@ -81,6 +81,16 @@ func (s *Service) GetRank(ctx context.Context, accountID string) (*RankInfo, err
 
 // PlayMatch finds a rank-matched opponent and runs an automatic server-side PvP duel.
 func (s *Service) PlayMatch(ctx context.Context, accountID string) (*MatchResult, error) {
+	// Anti-spam cooldown: max 1 PvP match every 5 seconds per account
+	var recentCount int
+	if err := s.db.QueryRow(ctx, `
+		SELECT COUNT(*) FROM duel_logs
+		WHERE account_id = $1 AND mode = 'pvp_arena' AND created_at > NOW() - INTERVAL '5 seconds'`,
+		accountID,
+	).Scan(&recentCount); err == nil && recentCount > 0 {
+		return nil, fmt.Errorf("PvP matchmaking cooldown — please wait a few seconds between matches")
+	}
+
 	var myRP int
 	var myPeak string
 	if err := s.db.QueryRow(ctx, `
@@ -160,6 +170,23 @@ func (s *Service) PlayMatch(ctx context.Context, accountID string) (*MatchResult
 	}
 	defer tx.Rollback(ctx)
 
+	// Re-read rank_points & peak_rank_tier under FOR UPDATE to prevent lost-update race
+	if err := tx.QueryRow(ctx, `
+		SELECT rank_points, peak_rank_tier FROM account_progression WHERE account_id = $1 FOR UPDATE`,
+		accountID,
+	).Scan(&myRP, &myPeak); err != nil {
+		return nil, err
+	}
+	newRP = myRP + delta
+	if newRP < 0 {
+		newRP = 0
+	}
+	newTier, newDiv = ComputeRank(newRP)
+	newPeak = myPeak
+	if tierOrder[newTier] > tierOrder[myPeak] {
+		newPeak = newTier
+	}
+
 	if _, err := tx.Exec(ctx, `
 		UPDATE account_progression
 		SET rank_points = $1, rank_tier = $2, rank_division = $3, peak_rank_tier = $4,
@@ -222,18 +249,20 @@ func (s *Service) GetLeaderboard(ctx context.Context, limit int64) ([]Leaderboar
 	zs, err := s.rdb.ZRevRangeWithScores(ctx, leaderboardKey, 0, limit-1).Result()
 	if err == nil && len(zs) > 0 {
 		var entries []LeaderboardEntry
-		for idx, z := range zs {
+		pos := 0
+		for _, z := range zs {
 			acctID := z.Member.(string)
 			var username, tier string
 			if err := s.db.QueryRow(ctx, `
 				SELECT a.username, ap.rank_tier
 				FROM accounts a JOIN account_progression ap ON ap.account_id = a.id
-				WHERE a.id = $1`, acctID,
+				WHERE a.id = $1 AND a.is_banned = FALSE`, acctID,
 			).Scan(&username, &tier); err != nil {
 				continue
 			}
+			pos++
 			entries = append(entries, LeaderboardEntry{
-				Position:   idx + 1,
+				Position:   pos,
 				AccountID:  acctID,
 				Username:   username,
 				RankTier:   tier,

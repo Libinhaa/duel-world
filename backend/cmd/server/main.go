@@ -3,7 +3,6 @@ package main
 import (
 	"context"
 	"log"
-	"os"
 	"os/signal"
 	"syscall"
 	"time"
@@ -76,27 +75,48 @@ func main() {
 
 	app := fiber.New(fiber.Config{
 		AppName:      "Duel World API v1",
+		ProxyHeader:  fiber.HeaderXForwardedFor,
+		BodyLimit:    256 * 1024,
 		ReadTimeout:  15 * time.Second,
 		WriteTimeout: 15 * time.Second,
+		IdleTimeout:  60 * time.Second,
 		ErrorHandler: func(c *fiber.Ctx, err error) error {
 			code := fiber.StatusInternalServerError
+			msg := "internal server error"
 			if e, ok := err.(*fiber.Error); ok {
 				code = e.Code
+				msg = e.Message
+			} else {
+				log.Printf("[error] %s %s: %v", c.Method(), c.Path(), err)
 			}
-			return c.Status(code).JSON(fiber.Map{"error": err.Error(), "code": code})
+			return c.Status(code).JSON(fiber.Map{"error": msg, "code": code})
 		},
 	})
 
 	app.Use(recover.New())
 	app.Use(logger.New())
+	// Security headers
+	app.Use(func(c *fiber.Ctx) error {
+		c.Set("X-Content-Type-Options", "nosniff")
+		c.Set("X-Frame-Options", "DENY")
+		c.Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		return c.Next()
+	})
 	app.Use(cors.New(cors.Config{
 		AllowOrigins: cfg.CORSOrigins,
 		AllowMethods: "GET,POST,PUT,DELETE,OPTIONS",
 		AllowHeaders: "Origin,Content-Type,Authorization,X-Device-Fingerprint",
 	}))
-	app.Use(limiter.New(limiter.Config{Max: 100, Expiration: time.Minute}))
+	app.Use(limiter.New(limiter.Config{Max: 120, Expiration: time.Minute}))
 
 	app.Get("/health", func(c *fiber.Ctx) error {
+		pingCtx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
+		defer cancel()
+		if err := pgPool.Ping(pingCtx); err != nil {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{
+				"status": "degraded", "service": "duelworld-api", "db": "unreachable",
+			})
+		}
 		return c.JSON(fiber.Map{"status": "ok", "service": "duelworld-api"})
 	})
 
@@ -105,16 +125,16 @@ func main() {
 
 	api := app.Group("/api/v1")
 
-	// Public
-	a := api.Group("/auth")
+	// Public (with strict per-IP rate limiting on auth endpoints)
+	a := api.Group("/auth", limiter.New(limiter.Config{Max: 15, Expiration: time.Minute}))
 	a.Post("/register", authH.Register)
-	a.Post("/login",    authH.Login)
-	a.Post("/refresh",  authH.Refresh)
-	a.Get("/oauth/:provider",          authH.OAuthRedirect)
+	a.Post("/login", authH.Login)
+	a.Post("/refresh", authH.Refresh)
+	a.Get("/oauth/:provider", authH.OAuthRedirect)
 	a.Get("/oauth/:provider/callback", authH.OAuthCallback)
 
-	// Protected
-	p := api.Group("", middleware.JWTAuth(cfg.JWTSecret))
+	// Protected (verifies JWT signature + live account ban status)
+	p := api.Group("", middleware.JWTAuth(cfg.JWTSecret, pgPool))
 
 	p.Get("/me",             accountH.GetMe)
 	p.Get("/me/hud",         accountH.GetHUD)
@@ -178,12 +198,13 @@ func main() {
 	p.Post("/guilds/chat",        guildH.PostChat)
 
 	// Phase 3: Official RMT Marketplace
-	p.Get("/rmt/listings",         rmtH.ListListings)
-	p.Post("/rmt/listings",        rmtH.CreateListing)
+	p.Get("/rmt/listings",          rmtH.ListListings)
+	p.Post("/rmt/listings",         rmtH.CreateListing)
+	p.Delete("/rmt/listings/:id",   rmtH.CancelListing)
 	p.Post("/rmt/listings/:id/buy", rmtH.BuyListing)
-	p.Get("/rmt/wallet",           rmtH.GetWallet)
-	p.Post("/rmt/payout",          rmtH.RequestPayout)
-	p.Post("/rmt/kyc/verify",      rmtH.VerifyKYC)
+	p.Get("/rmt/wallet",            rmtH.GetWallet)
+	p.Post("/rmt/payout",           rmtH.RequestPayout)
+	p.Post("/rmt/kyc/verify",       rmtH.VerifyKYC)
 
 	// Phase 3: Pay-to-Fast Store & Duel Pass
 	p.Get("/store/catalog",        monH.GetCatalog)
@@ -196,11 +217,35 @@ func main() {
 	p.Post("/stripe/checkout",     monH.CreateStripeCheckout)
 	api.Post("/stripe/webhook",    monH.StripeWebhook)
 
-	go runCardSync(context.Background(), cardSvc)
+	bgCtx, stopBg := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stopBg()
 
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-	go func() { <-quit; app.Shutdown() }()
+	go runCardSync(bgCtx, cardSvc)
+	go func() {
+		ticker := time.NewTicker(60 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-bgCtx.Done():
+				return
+			case <-ticker.C:
+				if n, err := marketSvc.SettleExpiredListings(bgCtx); err == nil && n > 0 {
+					log.Printf("[market] Settled %d expired listings/auctions", n)
+				}
+				if n, err := tradeSvc.ExpireStaleTrades(bgCtx); err == nil && n > 0 {
+					log.Printf("[trade] Expired %d stale trades", n)
+				}
+			}
+		}
+	}()
+
+	go func() {
+		<-bgCtx.Done()
+		log.Println("Shutting down Duel World API...")
+		if err := app.ShutdownWithTimeout(10 * time.Second); err != nil {
+			log.Printf("Shutdown error: %v", err)
+		}
+	}()
 
 	log.Printf("Duel World API listening on :%s", cfg.Port)
 	if err := app.Listen(":" + cfg.Port); err != nil {

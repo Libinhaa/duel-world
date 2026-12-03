@@ -79,10 +79,20 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 		WHERE a.id = $1`, accountID,
 	).Scan(&h.RMTUSDCents)
 
-	// Stamina
-	_ = s.db.QueryRow(ctx, `
-		SELECT current, max_stamina FROM player_stamina WHERE account_id = $1`, accountID,
-	).Scan(&h.StaminaCurrent, &h.StaminaMax)
+	// Stamina (with real-time elapsed regeneration)
+	var regenRate int
+	var lastUpd time.Time
+	if err := s.db.QueryRow(ctx, `
+		SELECT current, max_stamina, regen_rate, last_updated FROM player_stamina WHERE account_id = $1`, accountID,
+	).Scan(&h.StaminaCurrent, &h.StaminaMax, &regenRate, &lastUpd); err == nil {
+		mins := int(time.Since(lastUpd).Minutes())
+		if mins > 0 && regenRate > 0 {
+			h.StaminaCurrent += mins * regenRate
+			if h.StaminaCurrent > h.StaminaMax {
+				h.StaminaCurrent = h.StaminaMax
+			}
+		}
+	}
 
 	// Active farm session
 	var collected time.Time

@@ -41,12 +41,43 @@ function getFingerprint() {
   return fp;
 }
 
+let currentAccountId = '';
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+}
+
+function resetClientState() {
+  token = '';
+  currentAccountId = '';
+  localStorage.removeItem('dw_token');
+  manualState = null;
+  duelRunning = false;
+  blitzRunning = false;
+  manualActionPending = false;
+  hudFarmStart = null;
+  activityFeed.length = 0;
+  if (typeof editingDeckCards !== 'undefined') editingDeckCards.length = 0;
+  if (typeof ownedVaultCache !== 'undefined') ownedVaultCache.length = 0;
+  hideDuelCardPreview();
+  document.getElementById('manualHandTray')?.classList.add('hidden');
+  document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+  document.getElementById('cardModal')?.classList.add('hidden');
+  document.getElementById('activityDrawer')?.classList.add('hidden');
+  document.getElementById('gameShell')?.classList.add('hidden');
+  document.getElementById('authSection')?.classList.remove('hidden');
+}
+
 async function api(path, method = 'GET', body = null) {
   const headers = { 'Accept': 'application/json', 'X-Device-Fingerprint': getFingerprint() };
   if (token) headers['Authorization'] = 'Bearer ' + token;
   if (body !== null) headers['Content-Type'] = 'application/json';
   const res = await fetch(API + path, { method, headers, body: body !== null ? JSON.stringify(body) : undefined });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && !path.startsWith('/auth/')) {
+    resetClientState();
+    throw new Error('Session expired — please sign in again');
+  }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
 }
@@ -59,10 +90,10 @@ function toast(msg) {
   el.classList.remove('hidden');
   clearTimeout(window._toastTimer);
   window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
-  activityFeed.unshift({ msg, time: new Date().toLocaleTimeString() });
+  activityFeed.unshift({ msg: String(msg), time: new Date().toLocaleTimeString() });
   if (activityFeed.length > 20) activityFeed.pop();
   document.getElementById('activityList').innerHTML = activityFeed.map(a =>
-    `<div class="list-item" style="padding:7px 10px;font-size:0.78rem;"><span>${a.msg}</span><small class="muted">${a.time}</small></div>`
+    `<div class="list-item" style="padding:7px 10px;font-size:0.78rem;"><span>${escapeHtml(a.msg)}</span><small class="muted">${escapeHtml(a.time)}</small></div>`
   ).join('');
   document.getElementById('hudBellDot').classList.remove('hidden');
 }
@@ -121,23 +152,22 @@ document.getElementById('authForm').onsubmit = async (e) => {
 };
 
 document.getElementById('logoutBtn').onclick = () => {
-  token = '';
-  localStorage.removeItem('dw_token');
-  document.getElementById('gameShell').classList.add('hidden');
-  document.getElementById('authSection').classList.remove('hidden');
+  resetClientState();
 };
 
 // ==================== NAVIGATION ====================
 function switchTab(tabName) {
+  hideDuelCardPreview();
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabName));
-  if (tabName === 'collection') { loadEditions(); loadMyCards(); }
-  if (tabName === 'decks') loadDecks();
-  if (tabName === 'cards') loadCards();
-  if (tabName === 'pvp') { loadRank(); loadLeaderboard(); }
-  if (tabName === 'guilds') { loadGuilds(); loadGuildChat(); }
-  if (tabName === 'market') { loadDPMarket(); loadRMT(); loadTrades(); }
-  if (tabName === 'store') loadStore();
+  const safeRun = (fn) => Promise.resolve(fn()).catch(e => toast(e.message || 'Load failed'));
+  if (tabName === 'collection') { safeRun(loadEditions); safeRun(loadMyCards); }
+  if (tabName === 'decks') safeRun(loadDecks);
+  if (tabName === 'cards') safeRun(() => loadCards(0));
+  if (tabName === 'pvp') { safeRun(loadRank); safeRun(loadLeaderboard); }
+  if (tabName === 'guilds') { safeRun(loadGuilds); safeRun(loadGuildChat); }
+  if (tabName === 'market') { safeRun(loadDPMarket); safeRun(loadRMT); safeRun(loadTrades); }
+  if (tabName === 'store') safeRun(loadStore);
 }
 document.querySelectorAll('.side-btn').forEach(btn => { btn.onclick = () => switchTab(btn.dataset.tab); });
 document.getElementById('dockDeckBtn').onclick = () => switchTab('decks');
@@ -214,23 +244,21 @@ async function refreshHUD() {
 }
 
 async function enterApp() {
-  document.getElementById('authSection').classList.add('hidden');
-  document.getElementById('gameShell').classList.remove('hidden');
-  await refreshHUD();
-  await loadZones();
-  await loadFarmStatus();
-  await loadDailyQuests();
+  try {
+    const h = await api('/me/hud');
+    currentAccountId = h.account_id || '';
+    document.getElementById('authSection').classList.add('hidden');
+    document.getElementById('gameShell').classList.remove('hidden');
+    await refreshHUD();
+    await loadZones();
+    await loadFarmStatus();
+    await loadDailyQuests();
+  } catch (e) {
+    resetClientState();
+  }
 }
 
 // ==================== 1. DUEL ARENA, FARM ZONES & DAILY QUESTS ====================
-let duelSampleArt = [];
-async function ensureDuelArt() {
-  if (duelSampleArt.length > 0) return;
-  try {
-    const { data } = await api('/cards?limit=16&type=Monster');
-    duelSampleArt = (data || []).filter(c => c.image_url_small);
-  } catch {}
-}
 
 function renderSummonedOnSlot(slotId, cardObj, isOpp) {
   const el = document.getElementById(slotId);
@@ -323,6 +351,7 @@ function updateLPBars(pLP, oLP, oppName) {
   document.getElementById('oppLPBar').style.width = `${Math.max(0, Math.min(100, (oLP / 8000) * 100))}%`;
 }
 
+let clashHideTimer = null;
 function triggerDuelFX(text, dmg, heavy) {
   const banner = document.getElementById('battleClashBanner');
   const dmgEl = document.getElementById('floatingDmg');
@@ -339,6 +368,12 @@ function triggerDuelFX(text, dmg, heavy) {
     void stage.offsetWidth;
     stage.classList.add('shake');
   }
+  clearTimeout(clashHideTimer);
+  clashHideTimer = setTimeout(() => {
+    banner.classList.add('hidden');
+    dmgEl.classList.add('hidden');
+    document.getElementById('attackBeam')?.classList.add('hidden');
+  }, 1450);
 }
 
 document.getElementById('duelOutcomeOverlay').onclick = () => {
@@ -353,12 +388,14 @@ function animateSlot(slotId, cls) {
   el.classList.add(cls);
 }
 
+let waveHideTimer = null;
 function triggerFieldWave(cls) {
   const fx = document.getElementById('fieldFxOverlay');
   if (!fx) return;
   fx.className = `field-fx-overlay ${cls}`;
   void fx.offsetWidth;
-  setTimeout(() => fx.classList.add('hidden'), 560);
+  clearTimeout(waveHideTimer);
+  waveHideTimer = setTimeout(() => fx.classList.add('hidden'), 560);
 }
 
 const YOU_MON_SLOTS = ['youSlot2', 'youSlot1', 'youSlot3', 'youSlot0', 'youSlot4'];
@@ -533,13 +570,20 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
 }
 
 let duelRunning = false;
+let blitzRunning = false;
+let manualActionPending = false;
 async function executePvEDuel(fastMode = false) {
   if (duelRunning) return;
+  if (manualState && !manualState.finished) {
+    toast('Finish or forfeit your active Manual PvE duel first!');
+    return;
+  }
   duelRunning = true;
+  hideDuelCardPreview();
   document.getElementById('manualHandTray').classList.add('hidden');
   clearBoardZones();
   try {
-    window.DuelSFX.summon();
+    playSFX('summon');
     document.getElementById('duelOutcomeOverlay').classList.add('hidden');
     const { duel } = await api('/duels/pve', 'POST', { zone_id: activeZoneId, subzone_id: activeSubZoneId });
     const logEl = document.getElementById('duelLog');
@@ -581,12 +625,17 @@ async function executePvEDuel(fastMode = false) {
 
 document.getElementById('startPvEDuelBtn').onclick = () => executePvEDuel(false);
 document.getElementById('autoDuelX3Btn').onclick = async () => {
+  if (blitzRunning || duelRunning) return;
+  if (manualState && !manualState.finished) { toast('Finish or forfeit your Manual PvE duel first!'); return; }
+  blitzRunning = true;
   toast('🔁 Running 3x Auto-Duel Blitz...');
-  for (let n = 0; n < 3; n++) {
-    await executePvEDuel(true);
-    await new Promise(r => setTimeout(r, 450));
-  }
-  toast('✅ 3x Auto-Duel Blitz complete!');
+  try {
+    for (let n = 0; n < 3; n++) {
+      await executePvEDuel(true);
+      await new Promise(r => setTimeout(r, 450));
+    }
+    toast('✅ 3x Auto-Duel Blitz complete!');
+  } finally { blitzRunning = false; }
 };
 
 // ==================== MANUAL PvE DUEL MODE (OFFICIAL TCG RULES) ====================
@@ -595,6 +644,7 @@ let selectedTargetSlot = 0;
 
 function renderManualBoard(st, playFX = true) {
   manualState = st;
+  hideDuelCardPreview();
   if (selectedTargetSlot >= (st.opponent_field || []).length) selectedTargetSlot = 0;
   updateLPBars(st.player_lp, st.opponent_lp, st.opponent_name);
   document.getElementById('manualHandTray').classList.remove('hidden');
@@ -604,8 +654,9 @@ function renderManualBoard(st, playFX = true) {
   document.getElementById('oppGYBadge').textContent = st.opponent_gy_count || 0;
   document.getElementById('manualGYInfo').textContent = `GY: ${st.player_gy_count || 0} / ${st.opponent_gy_count || 0}`;
   document.getElementById('manualTrapsSet').textContent = `Traps: ${(st.player_traps || []).length}/5`;
+  const phaseLbl = st.phase === 'BATTLE' ? 'Battle Phase' : 'Main Phase 1';
   document.getElementById('manualTurnInfo').textContent =
-    `Turn ${st.turn} • ${st.can_attack_turn ? 'Battle Phase Ready' : 'Turn 1 (No Battle Phase)'} • ${st.summoned_this_turn ? 'Normal Summon Used' : 'Can Summon/Set'}`;
+    `Turn ${st.turn} (${phaseLbl}) • ${st.can_attack_turn ? 'Battle Ready' : 'Turn 1 (No Battle Phase)'} • ${st.summoned_this_turn ? 'Normal Summon Used' : 'Can Summon/Set'}`;
 
   clearBoardZones();
 
@@ -682,11 +733,13 @@ function renderManualBoard(st, playFX = true) {
     handEl.appendChild(el);
   });
 
-  // Play ONLY FX/SFX/logs when new events arrive (updateSlotsForAuto = false so Manual board & click handlers are NEVER overwritten!)
+  // Play ONLY FX/SFX/logs when new events arrive (staggered so beams/SFX don't collide!)
   if (playFX) {
     const logEl = document.getElementById('duelLog');
-    (st.last_events || []).forEach(ev => {
-      playDuelEventFX(ev, YOU_MON_SLOTS[0], OPP_MON_SLOTS[selectedTargetSlot] || OPP_MON_SLOTS[0], false);
+    (st.last_events || []).forEach((ev, i) => {
+      setTimeout(() => {
+        playDuelEventFX(ev, YOU_MON_SLOTS[0], OPP_MON_SLOTS[selectedTargetSlot] || OPP_MON_SLOTS[0], false);
+      }, i * 240);
       logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
     });
     logEl.scrollTop = logEl.scrollHeight;
@@ -700,7 +753,7 @@ function renderManualBoard(st, playFX = true) {
     const dropTxt = st.card_dropped ? ` • 🎁 CARD DROP: ${st.card_dropped.name}!` : '';
     document.getElementById('outcomeSub').textContent = `+${st.dp_awarded} DP • +${st.xp_awarded} XP • Lv.${st.new_duelist_level}${dropTxt}`;
     if (playFX) {
-      if (st.player_won) window.DuelSFX.victory(); else window.DuelSFX.defeat();
+      playSFX(st.player_won ? 'victory' : 'defeat');
       if (st.card_dropped) toast(`🎁 Manual Duel Drop: ${st.card_dropped.name}!`);
       refreshHUD(); loadDailyQuests();
     }
@@ -708,14 +761,17 @@ function renderManualBoard(st, playFX = true) {
 }
 
 async function sendManualAction(payload) {
-  if (!manualState || manualState.finished) return;
+  if (!manualState || manualState.finished || manualActionPending) return;
+  manualActionPending = true;
   try {
     const { duel } = await api(`/duels/pve/manual/${manualState.duel_id}/action`, 'POST', payload);
     renderManualBoard(duel);
   } catch (e) { playSFX('error'); toast(e.message); }
+  finally { manualActionPending = false; }
 }
 
 document.getElementById('startManualPvEBtn').onclick = async () => {
+  if (duelRunning || blitzRunning) { toast('Wait for Auto-Duel to finish first!'); return; }
   try {
     playSFX('turnChange');
     setTimeout(() => playSFX('cardDraw'), 110);
@@ -726,6 +782,11 @@ document.getElementById('startManualPvEBtn').onclick = async () => {
     refreshHUD();
   } catch (e) { playSFX('error'); toast(e.message); }
 };
+document.getElementById('manualForfeitBtn')?.addEventListener('click', () => {
+  if (manualState && !manualState.finished && confirm('Forfeit this Manual PvE duel?')) {
+    sendManualAction({ action: 'forfeit' });
+  }
+});
 document.getElementById('manualEndTurnBtn').onclick = () => sendManualAction({ action: 'end_turn' });
 
 async function loadDailyQuests() {
@@ -871,17 +932,22 @@ async function loadMyCards() {
     `;
     el.querySelector('.disenchant-btn').onclick = async (e) => {
       e.stopPropagation();
+      if (!confirm(`Disenchant 1x ${c.name} for +25 Card Dust?`)) return;
       try { await api('/cards/disenchant', 'POST', { card_id: pc.card_id, quantity: 1 }); toast('+25 Card Dust!'); refreshHUD(); loadMyCards(); }
       catch (err) { toast(err.message); }
     };
     el.querySelector('.evolve-btn').onclick = async (e) => {
       e.stopPropagation();
-      try { const { evolution } = await api('/cards/evolve', 'POST', { card_id: pc.card_id }); window.DuelSFX.summon(); toast(`Evolved ${c.name} → ${evolution.foil_tier_name}!`); refreshHUD(); loadMyCards(); }
+      try { const { evolution } = await api('/cards/evolve', 'POST', { card_id: pc.card_id }); playSFX('summon'); toast(`Evolved ${c.name} → ${evolution.foil_tier_name}!`); refreshHUD(); loadMyCards(); }
       catch (err) { toast(err.message); }
     };
     el.querySelector('.rmt-btn').onclick = async (e) => {
       e.stopPropagation();
-      try { await api('/rmt/listings', 'POST', { card_id: pc.card_id, quantity: 1, price_usd_cents: 500 }); toast(`Listed ${c.name} for $5.00!`); loadMyCards(); }
+      const raw = prompt(`Enter USD price to list 1x ${c.name} (minimum $1.00):`, '5.00');
+      if (raw === null) return;
+      const cents = Math.round(parseFloat(raw) * 100);
+      if (!Number.isFinite(cents) || cents < 100) { toast('Minimum RMT price is $1.00'); return; }
+      try { await api('/rmt/listings', 'POST', { card_id: pc.card_id, quantity: 1, price_usd_cents: cents }); toast(`Listed ${c.name} for $${(cents/100).toFixed(2)}!`); loadMyCards(); }
       catch (err) { toast(err.message); }
     };
     el.onclick = () => openCardModal(c);
@@ -907,7 +973,7 @@ async function loadDecks() {
     const div = document.createElement('div');
     div.className = 'list-item';
     div.innerHTML = `
-      <div><strong>Slot ${d.slot}: ${d.name}</strong> ${d.is_active ? '<span style="color:var(--green)">[ACTIVE]</span>' : ''}<div class="muted">${d.strategy} • ${total} cards</div></div>
+      <div><strong>Slot ${d.slot}: ${escapeHtml(d.name)}</strong> ${d.is_active ? '<span style="color:var(--green)">[ACTIVE]</span>' : ''}<div class="muted">${escapeHtml(d.strategy)} • ${total} cards</div></div>
       <button class="btn-cyan sm">Edit</button>
     `;
     div.querySelector('button').onclick = () => {
@@ -988,26 +1054,42 @@ document.getElementById('saveDeckBtn').onclick = async () => {
   } catch (e) { toast(e.message); }
 };
 
-// ==================== 4. CARD CODEX ====================
-async function loadCards() {
+// ==================== 4. CARD CODEX (WITH PAGINATION) ====================
+let codexOffset = 0;
+let codexTotal = 0;
+const CODEX_LIMIT = 24;
+
+async function loadCards(newOffset = null) {
+  if (newOffset !== null) codexOffset = Math.max(0, newOffset);
   const ed = encodeURIComponent(document.getElementById('cardEditionFilter')?.value || '');
   const arch = encodeURIComponent(document.getElementById('cardArchetype').value.trim());
   const attr = encodeURIComponent(document.getElementById('cardAttribute').value);
-  const { data } = await api(`/cards?limit=24&edition=${ed}&archetype=${arch}&attribute=${attr}`);
+  const { data, total } = await api(`/cards?limit=${CODEX_LIMIT}&offset=${codexOffset}&edition=${ed}&archetype=${arch}&attribute=${attr}`);
+  codexTotal = total || 0;
+  const page = Math.floor(codexOffset / CODEX_LIMIT) + 1;
+  const maxPage = Math.max(1, Math.ceil(codexTotal / CODEX_LIMIT));
+  const infoEl = document.getElementById('codexPageInfo');
+  if (infoEl) infoEl.textContent = `Page ${page} / ${maxPage} (${codexTotal} cards)`;
+  const prevBtn = document.getElementById('codexPrevBtn');
+  const nextBtn = document.getElementById('codexNextBtn');
+  if (prevBtn) prevBtn.disabled = codexOffset <= 0;
+  if (nextBtn) nextBtn.disabled = codexOffset + CODEX_LIMIT >= codexTotal;
+
   const grid = document.getElementById('cardsGrid');
   grid.innerHTML = '';
   (data || []).forEach(c => {
     const el = document.createElement('div');
     el.className = `ygo-card ${c.attribute ? 'attr-' + c.attribute : ''}`;
     el.innerHTML = `
-      <img src="${c.image_url_small || ''}" alt="${c.name}" loading="lazy" />
-      <div class="name">${c.name}</div>
-      <div class="meta">${c.type}${c.archetype ? ' • ' + c.archetype : ''}</div>
-      <div class="stats">${c.atk != null ? `ATK ${c.atk} / DEF ${c.def ?? '?'}` : c.race || ''}</div>
+      <img src="${escapeHtml(c.image_url_small || '')}" alt="${escapeHtml(c.name)}" loading="lazy" />
+      <div class="name">${escapeHtml(c.name)}</div>
+      <div class="meta">${escapeHtml(c.type)}${c.archetype ? ' • ' + escapeHtml(c.archetype) : ''}</div>
+      <div class="stats">${c.atk != null ? `ATK ${c.atk} / DEF ${c.def ?? '?'}` : escapeHtml(c.race || '')}</div>
       <button class="btn-cyan sm craft-btn" style="margin-top:auto;">Craft (100 Dust)</button>
     `;
     el.querySelector('.craft-btn').onclick = async (e) => {
       e.stopPropagation();
+      if (!confirm(`Spend 100 Card Dust to craft ${c.name}?`)) return;
       try { await api('/cards/craft', 'POST', { card_id: c.id }); toast(`Crafted ${c.name}!`); refreshHUD(); }
       catch (err) { toast(err.message); }
     };
@@ -1015,17 +1097,20 @@ async function loadCards() {
     grid.appendChild(el);
   });
 }
-document.getElementById('searchCardsBtn').onclick = loadCards;
+document.getElementById('searchCardsBtn').onclick = () => loadCards(0);
+document.getElementById('codexPrevBtn')?.addEventListener('click', () => loadCards(codexOffset - CODEX_LIMIT));
+document.getElementById('codexNextBtn')?.addEventListener('click', () => loadCards(codexOffset + CODEX_LIMIT));
+document.getElementById('cardArchetype')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadCards(0); });
 
 // ==================== 5. PVP & KOG ====================
 async function loadRank() {
   const r = await api('/pvp/rank');
-  document.getElementById('pvpRankBox').innerHTML = `<strong style="color:var(--gold-bright)">${r.rank_tier} (Div ${r.rank_division})</strong> — <strong>${r.rank_points} RP</strong><br/>Peak: ${r.peak_rank_tier} • Record: ${r.total_wins}W / ${r.total_losses}L`;
+  document.getElementById('pvpRankBox').innerHTML = `<strong style="color:var(--gold-bright)">${escapeHtml(r.rank_tier)} (Div ${r.rank_division})</strong> — <strong>${r.rank_points} RP</strong><br/>Peak: ${escapeHtml(r.peak_rank_tier)} • Record: ${r.total_wins}W / ${r.total_losses}L`;
 }
 async function loadLeaderboard() {
   const { leaderboard } = await api('/pvp/leaderboard?limit=20');
   document.getElementById('leaderboardList').innerHTML = (leaderboard || []).map(e =>
-    `<div class="list-item"><span><strong style="color:var(--gold-bright)">#${e.position}</strong> ${e.username}</span><span>${e.rank_tier} • <strong>${e.rank_points} RP</strong></span></div>`
+    `<div class="list-item"><span><strong style="color:var(--gold-bright)">#${e.position}</strong> ${escapeHtml(e.username)}</span><span>${escapeHtml(e.rank_tier)} • <strong>${e.rank_points} RP</strong></span></div>`
   ).join('') || '<div class="muted">No ranked duelists yet.</div>';
 }
 document.getElementById('playPvPBtn').onclick = async () => {
@@ -1042,17 +1127,26 @@ document.getElementById('refreshLeaderboardBtn').onclick = loadLeaderboard;
 
 // ==================== 6. GUILDS ====================
 async function loadGuilds() {
+  const memBox = document.getElementById('guildMembersList');
   try {
     const { guild } = await api('/guilds/me');
-    document.getElementById('myGuildBox').innerHTML = `<strong style="color:var(--gold-bright)">${guild.name} [${guild.tag}]</strong><br/>Members: ${guild.member_count}/${guild.max_members} • Pts: <strong>${guild.guild_rank_points}</strong> • Vault: <strong>${guild.vault_dp} DP</strong>`;
-  } catch { document.getElementById('myGuildBox').textContent = 'Not in a guild yet.'; }
+    document.getElementById('myGuildBox').innerHTML = `<strong style="color:var(--gold-bright)">${escapeHtml(guild.name)} [${escapeHtml(guild.tag)}]</strong><br/>Members: ${guild.member_count}/${guild.max_members} • Pts: <strong>${guild.guild_rank_points}</strong> • Vault: <strong>${guild.vault_dp} DP</strong>`;
+    if (memBox) {
+      memBox.innerHTML = (guild.members || []).map(m =>
+        `<div class="list-item" style="padding:5px 10px;font-size:0.78rem;"><span>${escapeHtml(m.username)}</span><span class="muted">${escapeHtml(m.role)}</span></div>`
+      ).join('');
+    }
+  } catch {
+    document.getElementById('myGuildBox').textContent = 'Not in a guild yet.';
+    if (memBox) memBox.innerHTML = '';
+  }
   const { guilds } = await api('/guilds?limit=20');
   const box = document.getElementById('guildsList');
   box.innerHTML = '';
   (guilds || []).forEach(g => {
     const div = document.createElement('div');
     div.className = 'list-item';
-    div.innerHTML = `<div><strong>${g.name} [${g.tag}]</strong><div class="muted">${g.member_count}/${g.max_members} • ${g.guild_rank_points} pts • Vault ${g.vault_dp} DP</div></div><button class="btn-cyan sm">Join</button>`;
+    div.innerHTML = `<div><strong>${escapeHtml(g.name)} [${escapeHtml(g.tag)}]</strong><div class="muted">${g.member_count}/${g.max_members} • ${g.guild_rank_points} pts • Vault ${g.vault_dp} DP</div></div><button class="btn-cyan sm">Join</button>`;
     div.querySelector('button').onclick = async () => {
       try { await api(`/guilds/${g.id}/join`, 'POST', {}); toast(`Joined ${g.name}!`); refreshHUD(); loadGuilds(); }
       catch (e) { toast(e.message); }
@@ -1068,6 +1162,11 @@ document.getElementById('donateVaultBtn').onclick = async () => {
   try { await api('/guilds/vault/donate', 'POST', { amount_dp: 50 }); toast('Donated 50 DP!'); refreshHUD(); loadGuilds(); }
   catch (e) { toast(e.message); }
 };
+document.getElementById('leaveGuildBtn')?.addEventListener('click', async () => {
+  if (!confirm('Leave your current guild?')) return;
+  try { await api('/guilds/leave', 'POST', {}); toast('Left guild.'); refreshHUD(); loadGuilds(); loadGuildChat(); }
+  catch (e) { toast(e.message); }
+});
 document.getElementById('warBattleBtn').onclick = async () => {
   try { const { war_battle } = await api('/guilds/war/battle', 'POST', {}); toast(`Guild War ${war_battle.won ? 'Victory' : 'Defeat'}! +${war_battle.points_earned} pts`); loadGuilds(); }
   catch (e) { toast(e.message); }
@@ -1083,31 +1182,82 @@ async function loadGuildChat() {
   } catch { document.getElementById('guildChatBox').textContent = 'Join or create a guild to use Guild Chat.'; }
 }
 document.getElementById('refreshGuildChatBtn').onclick = loadGuildChat;
-document.getElementById('sendGuildChatBtn').onclick = async () => {
+async function sendGuildChat() {
   const input = document.getElementById('guildChatInput');
   const message = input.value.trim();
   if (!message) return;
   try { await api('/guilds/chat', 'POST', { message }); input.value = ''; loadGuildChat(); }
   catch (e) { toast(e.message); }
-};
+}
+document.getElementById('sendGuildChatBtn').onclick = sendGuildChat;
+document.getElementById('guildChatInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendGuildChat(); });
 
 // ==================== 7. MARKET, RMT & TRADES ====================
 async function loadDPMarket() {
   const { listings } = await api('/market?limit=20');
-  document.getElementById('dpMarketList').innerHTML = (listings || []).map(l =>
-    `<div class="list-item"><div><strong>${l.card_name}</strong> x${l.quantity}<div class="muted">${l.seller_name}</div></div><strong style="color:var(--gold-bright)">${l.price_dp} DP</strong></div>`
-  ).join('') || '<div class="muted">No active DP listings yet.</div>';
+  const box = document.getElementById('dpMarketList');
+  box.innerHTML = '';
+  if (!listings || !listings.length) { box.innerHTML = '<div class="muted">No active DP listings yet.</div>'; return; }
+  listings.forEach(l => {
+    const isMine = currentAccountId && l.seller_id === currentAccountId;
+    const div = document.createElement('div');
+    div.className = 'list-item';
+    div.innerHTML = `
+      <div><strong>${escapeHtml(l.card_name)}</strong> x${l.quantity} <span class="muted">(${escapeHtml(l.mode)})</span><div class="muted">${escapeHtml(l.seller_name)}</div></div>
+      <div class="btn-row">
+        <strong style="color:var(--gold-bright)">${l.price_dp} DP</strong>
+        ${isMine ? '<button class="btn-ghost sm act-cancel">Cancel</button>' :
+          l.mode === 'auction' ? '<button class="btn-cyan sm act-bid">Bid +10</button>' :
+          '<button class="btn-gold sm act-buy">Buy</button>'}
+      </div>
+    `;
+    const buyBtn = div.querySelector('.act-buy');
+    if (buyBtn) buyBtn.onclick = async () => {
+      if (!confirm(`Buy ${l.card_name} for ${l.price_dp} DP?`)) return;
+      try { await api(`/market/${l.id}/buy`, 'POST', {}); toast(`Purchased ${l.card_name}!`); refreshHUD(); loadDPMarket(); }
+      catch (e) { toast(e.message); }
+    };
+    const bidBtn = div.querySelector('.act-bid');
+    if (bidBtn) bidBtn.onclick = async () => {
+      const bidDP = l.price_dp + 10;
+      if (!confirm(`Place bid of ${bidDP} DP on ${l.card_name}?`)) return;
+      try { await api(`/market/${l.id}/bid`, 'POST', { bid_dp: bidDP }); toast(`Bid ${bidDP} DP placed!`); refreshHUD(); loadDPMarket(); }
+      catch (e) { toast(e.message); }
+    };
+    const cancelBtn = div.querySelector('.act-cancel');
+    if (cancelBtn) cancelBtn.onclick = async () => {
+      try { await api(`/market/${l.id}`, 'DELETE'); toast('Listing cancelled & card returned.'); loadDPMarket(); }
+      catch (e) { toast(e.message); }
+    };
+    box.appendChild(div);
+  });
 }
+document.getElementById('createDPListingBtn')?.addEventListener('click', async () => {
+  const cardId = parseInt(document.getElementById('dpListCardId')?.value, 10);
+  const priceDP = parseInt(document.getElementById('dpListPrice')?.value, 10);
+  const mode = document.getElementById('dpListMode')?.value || 'buyout';
+  if (!Number.isInteger(cardId) || cardId <= 0 || !Number.isInteger(priceDP) || priceDP < 100) {
+    toast('Enter a valid Card ID and price >= 100 DP.');
+    return;
+  }
+  try {
+    await api('/market', 'POST', { card_id: cardId, quantity: 1, mode, price_dp: priceDP });
+    toast('Card listed on DP Market!');
+    refreshHUD(); loadDPMarket();
+  } catch (e) { toast(e.message); }
+});
+
 async function loadRMT() {
   const [w, { listings }] = await Promise.all([api('/rmt/wallet'), api('/rmt/listings?limit=20')]);
-  document.getElementById('rmtWalletBox').innerHTML = `Available USD: <strong style="color:var(--green)">$${(w.available_usd_cents/100).toFixed(2)}</strong> • Monthly: $${(w.monthly_sales_usd_cents/100).toFixed(2)}<br/>KYC: <strong>${w.kyc_verified ? '✅ Verified' : '❌ Required > $500/mo'}</strong>`;
+  document.getElementById('rmtWalletBox').innerHTML = `Available USD: <strong style="color:var(--green)">$${(w.available_usd_cents/100).toFixed(2)}</strong> • Pending: $${((w.pending_usd_cents||0)/100).toFixed(2)} • Monthly: $${(w.monthly_sales_usd_cents/100).toFixed(2)}<br/>KYC: <strong>${w.kyc_verified ? '✅ Verified' : '❌ Required > $500/mo'}</strong>`;
   const box = document.getElementById('rmtMarketList');
   box.innerHTML = '';
   (listings || []).forEach(l => {
     const div = document.createElement('div');
     div.className = 'list-item';
-    div.innerHTML = `<div><strong>${l.card_name}</strong> x${l.quantity}<div class="muted">${l.seller_name}</div></div><button class="btn-gold sm">Buy $${(l.price_usd_cents/100).toFixed(2)}</button>`;
+    div.innerHTML = `<div><strong>${escapeHtml(l.card_name)}</strong> x${l.quantity}<div class="muted">${escapeHtml(l.seller_name)}</div></div><button class="btn-gold sm">Buy $${(l.price_usd_cents/100).toFixed(2)}</button>`;
     div.querySelector('button').onclick = async () => {
+      if (!confirm(`Confirm RMT purchase of ${l.card_name} for $${(l.price_usd_cents/100).toFixed(2)} USD?`)) return;
       try { await api(`/rmt/listings/${l.id}/buy`, 'POST', {}); toast('RMT Purchase Complete!'); refreshHUD(); loadRMT(); }
       catch (e) { toast(e.message); }
     };
@@ -1123,7 +1273,7 @@ async function loadTrades() {
   trades.forEach(t => {
     const div = document.createElement('div');
     div.className = 'list-item';
-    div.innerHTML = `<div><strong>Trade ${t.id.slice(0,8)}</strong> — <strong>${t.status}</strong><div class="muted">Tax: ${t.tax_dp} DP</div></div><div class="btn-row">${t.status !== 'completed' && t.status !== 'cancelled' ? '<button class="btn-cyan sm confirm-t">Confirm</button><button class="btn-ghost sm cancel-t">Cancel</button>' : ''}</div>`;
+    div.innerHTML = `<div><strong>Trade ${escapeHtml(t.id.slice(0,8))}</strong> — <strong>${escapeHtml(t.status)}</strong><div class="muted">Tax: ${t.tax_dp} DP</div></div><div class="btn-row">${t.status !== 'completed' && t.status !== 'cancelled' ? '<button class="btn-cyan sm confirm-t">Confirm</button><button class="btn-ghost sm cancel-t">Cancel</button>' : ''}</div>`;
     const cBtn = div.querySelector('.confirm-t');
     if (cBtn) cBtn.onclick = async () => { try { await api(`/trades/${t.id}/confirm`, 'PUT', {}); toast('Trade confirmed!'); refreshHUD(); loadTrades(); } catch (e) { toast(e.message); } };
     const xBtn = div.querySelector('.cancel-t');
@@ -1134,14 +1284,32 @@ async function loadTrades() {
 document.getElementById('refreshMarketBtn').onclick = loadDPMarket;
 document.getElementById('refreshRMTBtn').onclick = loadRMT;
 document.getElementById('refreshTradesBtn').onclick = loadTrades;
-document.getElementById('verifyKYCBtn').onclick = async () => { await api('/rmt/kyc/verify', 'POST', {}); toast('KYC Verified!'); loadRMT(); };
-document.getElementById('requestPayoutBtn').onclick = async () => { try { await api('/rmt/payout', 'POST', { amount_usd_cents: 1000 }); toast('Payout of $10.00 requested!'); refreshHUD(); loadRMT(); } catch (e) { toast(e.message); } };
+document.getElementById('copyAcctIdBtn')?.addEventListener('click', () => {
+  if (!currentAccountId) { toast('Account UUID not loaded yet.'); return; }
+  navigator.clipboard?.writeText(currentAccountId).then(() => toast(`Copied UUID: ${currentAccountId}`)).catch(() => toast(`Your UUID: ${currentAccountId}`));
+});
+document.getElementById('verifyKYCBtn').onclick = async () => {
+  try { await api('/rmt/kyc/verify', 'POST', {}); toast('KYC Verified!'); loadRMT(); }
+  catch (e) { toast(e.message); }
+};
+document.getElementById('requestPayoutBtn').onclick = async () => {
+  if (!confirm('Request a $10.00 USD payout to your connected Stripe account?')) return;
+  try { await api('/rmt/payout', 'POST', { amount_usd_cents: 1000 }); toast('Payout of $10.00 requested!'); refreshHUD(); loadRMT(); }
+  catch (e) { toast(e.message); }
+};
 document.getElementById('sendTradeBtn').onclick = async () => {
+  const receiver_id = document.getElementById('tradeReceiverId').value.trim();
+  const offerId = parseInt(document.getElementById('tradeOfferCardId').value, 10);
+  const reqId = parseInt(document.getElementById('tradeRequestCardId').value, 10);
+  if (!receiver_id || !Number.isInteger(offerId) || offerId <= 0 || !Number.isInteger(reqId) || reqId <= 0) {
+    toast('Enter a valid Receiver UUID and positive Offered/Requested Card IDs.');
+    return;
+  }
   try {
     await api('/trades', 'POST', {
-      receiver_id: document.getElementById('tradeReceiverId').value.trim(),
-      offered_cards: [{ card_id: parseInt(document.getElementById('tradeOfferCardId').value, 10), quantity: 1 }],
-      requested_cards: [{ card_id: parseInt(document.getElementById('tradeRequestCardId').value, 10), quantity: 1 }],
+      receiver_id,
+      offered_cards: [{ card_id: offerId, quantity: 1 }],
+      requested_cards: [{ card_id: reqId, quantity: 1 }],
     });
     toast('Trade offer sent!'); loadTrades();
   } catch (e) { toast(e.message); }
@@ -1150,14 +1318,15 @@ document.getElementById('sendTradeBtn').onclick = async () => {
 // ==================== 8. STORE & DUEL PASS ====================
 async function loadStore() {
   const [cat, pass] = await Promise.all([api('/store/catalog'), api('/pass/status')]);
-  document.getElementById('duelPassBox').innerHTML = `Season ${pass.season} • Active Tier: <strong style="color:var(--gold-bright)">${pass.tier.toUpperCase()}</strong> • Level ${pass.tier_reached}`;
+  document.getElementById('duelPassBox').innerHTML = `Season ${pass.season} • Active Tier: <strong style="color:var(--gold-bright)">${escapeHtml(pass.tier.toUpperCase())}</strong> • Level ${pass.tier_reached}`;
   const box = document.getElementById('storeItemsList');
   box.innerHTML = '';
   cat.pay_to_fast_items.forEach(item => {
     const div = document.createElement('div');
     div.className = 'list-item';
-    div.innerHTML = `<div><strong>${item.name}</strong><div class="muted">${item.description}</div></div><button class="btn-cyan sm">${item.cost_sc} SC</button>`;
+    div.innerHTML = `<div><strong>${escapeHtml(item.name)}</strong><div class="muted">${escapeHtml(item.description)}</div></div><button class="btn-cyan sm">${item.cost_sc} SC</button>`;
     div.querySelector('button').onclick = async () => {
+      if (!confirm(`Spend ${item.cost_sc} Soul Crystals on ${item.name}?`)) return;
       try { const r = await api('/store/spend', 'POST', { item_code: item.code }); toast(`Used ${item.name}! (${r.soul_crystals} SC left)`); refreshHUD(); }
       catch (e) { toast(e.message); }
     };
@@ -1169,17 +1338,41 @@ async function loadStore() {
     (cat.sc_bundles || []).forEach(b => {
       const div = document.createElement('div');
       div.className = 'list-item';
-      div.innerHTML = `<div><strong>${b.name}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
+      div.innerHTML = `<div><strong>${escapeHtml(b.name)}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
       div.querySelector('button').onclick = async () => {
-        try { const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code }); window.DuelSFX.packTear(); toast(`Credited +${r.credited_sc} SC (${r.mode})!`); refreshHUD(); }
-        catch (e) { toast(e.message); }
+        if (!confirm(`Purchase ${b.name} for $${(b.price_usd_cents/100).toFixed(2)} USD?`)) return;
+        try {
+          const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code });
+          if (r.mode === 'sandbox') {
+            playSFX('packTear');
+            toast(`Credited +${r.credited_sc} SC (sandbox)!`);
+            refreshHUD();
+          } else {
+            toast(r.message || 'Stripe Checkout session ready.');
+          }
+        } catch (e) { toast(e.message); }
       };
       bBox.appendChild(div);
     });
   }
 }
 document.getElementById('dailyBonusBtn').onclick = async () => { try { const r = await api('/store/daily-bonus', 'POST', {}); toast(`Claimed +${r.claimed_sc} SC!`); refreshHUD(); } catch (e) { toast(e.message); } };
-document.getElementById('subGoldPassBtn').onclick = async () => { try { await api('/pass/subscribe', 'POST', { tier: 'gold' }); toast('Gold Duel Pass Activated (+500 SC)!'); refreshHUD(); loadStore(); } catch (e) { toast(e.message); } };
-document.getElementById('subShadowPassBtn').onclick = async () => { try { await api('/pass/subscribe', 'POST', { tier: 'shadow' }); toast('Shadow Duel Pass Activated (+1000 SC)!'); refreshHUD(); loadStore(); } catch (e) { toast(e.message); } };
+document.getElementById('subGoldPassBtn').onclick = async () => {
+  if (!confirm('Activate Gold Duel Pass ($9.99 / +500 SC)?')) return;
+  try { await api('/pass/subscribe', 'POST', { tier: 'gold' }); toast('Gold Duel Pass Activated (+500 SC)!'); refreshHUD(); loadStore(); } catch (e) { toast(e.message); }
+};
+document.getElementById('subShadowPassBtn').onclick = async () => {
+  if (!confirm('Activate Shadow Duel Pass ($19.99 / +1000 SC)?')) return;
+  try { await api('/pass/subscribe', 'POST', { tier: 'shadow' }); toast('Shadow Duel Pass Activated (+1000 SC)!'); refreshHUD(); loadStore(); } catch (e) { toast(e.message); }
+};
+
+// Global Escape shortcut to close modals/drawers
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    document.getElementById('cardModal')?.classList.add('hidden');
+    document.getElementById('activityDrawer')?.classList.add('hidden');
+    hideDuelCardPreview();
+  }
+});
 
 if (token) enterApp();

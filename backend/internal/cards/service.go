@@ -20,27 +20,39 @@ func NewService(db *pgxpool.Pool, rdb *redis.Client, cfg *config.Config) *Servic
 }
 
 func (s *Service) ListCards(ctx context.Context, archetype, attribute, cardType, editionCode string, limit, offset int) ([]Card, int, error) {
-	q := `SELECT c.id,c.name,c.card_type,c.description,c.atk,c.def,c.level,c.race,c.attribute,c.archetype,
-	             c.ban_status,c.image_url,c.image_url_small,c.image_url_art,c.is_in_pool,c.season_added,c.synced_at
-	      FROM cards c`
+	fromWhere := ` FROM cards c`
 	var args []interface{}
 	i := 1
 	if editionCode != "" {
-		q += fmt.Sprintf(" JOIN card_set_membership csm ON csm.card_id = c.id JOIN editions e ON e.set_name = csm.set_name AND UPPER(e.code) = UPPER($%d)", i)
+		fromWhere += fmt.Sprintf(" JOIN card_set_membership csm ON csm.card_id = c.id JOIN editions e ON e.set_name = csm.set_name AND UPPER(e.code) = UPPER($%d)", i)
 		args = append(args, editionCode)
 		i++
 	}
-	q += " WHERE 1=1"
+	fromWhere += " WHERE 1=1"
 	if archetype != "" {
-		q += fmt.Sprintf(" AND c.archetype ILIKE $%d", i); args = append(args, "%"+archetype+"%"); i++
+		fromWhere += fmt.Sprintf(" AND (c.archetype ILIKE $%d OR c.name ILIKE $%d)", i, i)
+		args = append(args, "%"+archetype+"%")
+		i++
 	}
 	if attribute != "" {
-		q += fmt.Sprintf(" AND c.attribute=$%d", i); args = append(args, attribute); i++
+		fromWhere += fmt.Sprintf(" AND c.attribute=$%d", i)
+		args = append(args, attribute)
+		i++
 	}
 	if cardType != "" {
-		q += fmt.Sprintf(" AND c.card_type ILIKE $%d", i); args = append(args, "%"+cardType+"%"); i++
+		fromWhere += fmt.Sprintf(" AND c.card_type ILIKE $%d", i)
+		args = append(args, "%"+cardType+"%")
+		i++
 	}
-	q += fmt.Sprintf(" ORDER BY c.name LIMIT $%d OFFSET $%d", i, i+1)
+
+	var total int
+	if err := s.db.QueryRow(ctx, "SELECT COUNT(DISTINCT c.id)"+fromWhere, args...).Scan(&total); err != nil {
+		return nil, 0, err
+	}
+
+	q := `SELECT DISTINCT c.id,c.name,c.card_type,c.description,c.atk,c.def,c.level,c.race,c.attribute,c.archetype,
+	             c.ban_status,c.image_url,c.image_url_small,c.image_url_art,c.is_in_pool,c.season_added,c.synced_at` +
+		fromWhere + fmt.Sprintf(" ORDER BY c.name LIMIT $%d OFFSET $%d", i, i+1)
 	args = append(args, limit, offset)
 
 	rows, err := s.db.Query(ctx, q, args...)
@@ -51,12 +63,17 @@ func (s *Service) ListCards(ctx context.Context, archetype, attribute, cardType,
 	var out []Card
 	for rows.Next() {
 		var c Card
-		rows.Scan(&c.ID,&c.Name,&c.CardType,&c.Description,&c.ATK,&c.DEF,
-			&c.Level,&c.Race,&c.Attribute,&c.Archetype,&c.BanStatus,
-			&c.ImageURL,&c.ImageSmall,&c.ImageArt,&c.IsInPool,&c.SeasonAdded,&c.SyncedAt)
+		if err := rows.Scan(&c.ID, &c.Name, &c.CardType, &c.Description, &c.ATK, &c.DEF,
+			&c.Level, &c.Race, &c.Attribute, &c.Archetype, &c.BanStatus,
+			&c.ImageURL, &c.ImageSmall, &c.ImageArt, &c.IsInPool, &c.SeasonAdded, &c.SyncedAt); err != nil {
+			return nil, 0, err
+		}
 		out = append(out, c)
 	}
-	return out, len(out), nil
+	if err := rows.Err(); err != nil {
+		return nil, 0, err
+	}
+	return out, total, nil
 }
 
 func (s *Service) GetCard(ctx context.Context, id int64) (*Card, error) {

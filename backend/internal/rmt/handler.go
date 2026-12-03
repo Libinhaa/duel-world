@@ -63,9 +63,16 @@ func (h *Handler) RequestPayout(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"payout_id": id, "status": "processing"})
 }
 
+func (h *Handler) CancelListing(c *fiber.Ctx) error {
+	if err := h.svc.CancelRMTListing(c.Context(), c.Locals("account_id").(string), c.Params("id")); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(fiber.Map{"status": "cancelled"})
+}
+
 func (h *Handler) VerifyKYC(c *fiber.Ctx) error {
 	if err := h.svc.VerifyKYC(c.Context(), c.Locals("account_id").(string)); err != nil {
-		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		return fiber.NewError(fiber.StatusForbidden, err.Error())
 	}
 	return c.JSON(fiber.Map{"kyc_verified": true})
 }

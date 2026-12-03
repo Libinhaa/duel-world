@@ -78,21 +78,49 @@ func (s *Service) checkDBVersion(ctx context.Context) (changed bool, version str
 		return false, "", fmt.Errorf("empty version response")
 	}
 	newVer := resp[0].DatabaseVersion
-	lastVer, _ := s.rdb.Get(ctx, "ygo:db_version").Result()
+	var lastVer string
+	if s.rdb != nil {
+		lastVer, _ = s.rdb.Get(ctx, "ygo:db_version").Result()
+	}
+	if lastVer == "" {
+		_ = s.db.QueryRow(ctx, `SELECT db_version FROM card_sync_log ORDER BY synced_at DESC LIMIT 1`).Scan(&lastVer)
+	}
 	if lastVer == newVer {
 		return false, newVer, nil
 	}
-	s.rdb.Set(ctx, "ygo:db_version", newVer, 0)
+	if s.rdb != nil {
+		_ = s.rdb.Set(ctx, "ygo:db_version", newVer, 0).Err()
+	}
 	return true, newVer, nil
 }
 
 func (s *Service) syncBanList(ctx context.Context) error {
-	var resp ygoAPIResponse
+	var resp struct {
+		Data []struct {
+			ID          int64 `json:"id"`
+			BanlistInfo *struct {
+				BanTCG string `json:"ban_tcg"`
+			} `json:"banlist_info"`
+		} `json:"data"`
+	}
 	if err := s.fetchJSON(ctx, s.cfg.YGOAPIBaseURL+"/cardinfo.php?banlist=tcg", &resp); err != nil {
 		return err
 	}
+	// Reset previously restricted cards back to Unlimited before applying current TCG banlist
+	_, _ = s.db.Exec(ctx, `UPDATE cards SET ban_status='Unlimited' WHERE ban_status != 'Unlimited'`)
 	for _, c := range resp.Data {
-		s.db.Exec(ctx, `UPDATE cards SET ban_status='Limited', synced_at=NOW() WHERE id=$1`, c.ID)
+		status := "Limited"
+		if c.BanlistInfo != nil {
+			switch c.BanlistInfo.BanTCG {
+			case "Banned", "Forbidden":
+				status = "Forbidden"
+			case "Semi-Limited":
+				status = "Semi-Limited"
+			case "Limited":
+				status = "Limited"
+			}
+		}
+		_, _ = s.db.Exec(ctx, `UPDATE cards SET ban_status=$1, synced_at=NOW() WHERE id=$2`, status, c.ID)
 	}
 	return nil
 }

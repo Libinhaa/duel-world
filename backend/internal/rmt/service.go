@@ -74,6 +74,10 @@ func (s *Service) ListRMTListings(ctx context.Context, limit int) ([]RMTListing,
 	return out, nil
 }
 
+func (s *Service) isProduction() bool {
+	return s.cfg != nil && s.cfg.Environment == "production"
+}
+
 func (s *Service) CreateRMTListing(ctx context.Context, sellerID string, req CreateRMTListingRequest) (*RMTListing, error) {
 	if req.Quantity <= 0 {
 		req.Quantity = 1
@@ -82,12 +86,8 @@ func (s *Service) CreateRMTListing(ctx context.Context, sellerID string, req Cre
 		return nil, fmt.Errorf("minimum RMT listing price is $%.2f", float64(MinRMTPriceUSDCents)/100)
 	}
 
-	// Enforce KYC if seller's shared wallet is already over $500/month
 	walletOwner, _ := s.resolveWalletOwner(ctx, sellerID)
-	w, _ := s.GetWallet(ctx, walletOwner)
-	if w != nil && w.MonthlySalesUSDCents+req.PriceUSDCents > KYCThresholdCents && !w.KYCVerified {
-		return nil, fmt.Errorf("KYC verification required once monthly RMT sales exceed $500")
-	}
+	curMonth := time.Now().UTC().Format("2006-01")
 
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
@@ -95,25 +95,62 @@ func (s *Service) CreateRMTListing(ctx context.Context, sellerID string, req Cre
 	}
 	defer tx.Rollback(ctx)
 
-	// Verify ownership & escrow card
+	// Ensure rmt_wallets row exists & lock it for atomic monthly KYC cap enforcement
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO rmt_wallets (account_id, monthly_sales_month) VALUES ($1, $2)
+		ON CONFLICT (account_id) DO NOTHING`, walletOwner, curMonth); err != nil {
+		return nil, err
+	}
+	var monthly int64
+	var kyc bool
+	var salesMonth string
+	if err := tx.QueryRow(ctx, `
+		SELECT monthly_sales_usd_cents, kyc_verified, monthly_sales_month
+		FROM rmt_wallets WHERE account_id = $1 FOR UPDATE`, walletOwner,
+	).Scan(&monthly, &kyc, &salesMonth); err != nil {
+		return nil, err
+	}
+	if salesMonth != curMonth {
+		monthly = 0
+		_, _ = tx.Exec(ctx, `UPDATE rmt_wallets SET monthly_sales_usd_cents = 0, monthly_sales_month = $1 WHERE account_id = $2`, curMonth, walletOwner)
+	}
+	var activeListed int64
+	_ = tx.QueryRow(ctx, `
+		SELECT COALESCE(SUM(ml.price_usd_cents), 0)
+		FROM market_listings ml
+		JOIN accounts a ON a.id = ml.seller_id
+		WHERE ml.is_rmt = TRUE AND ml.status = 'active' AND ml.expires_at > NOW()
+		  AND COALESCE(a.main_account_id, a.id)::text = $1`, walletOwner,
+	).Scan(&activeListed)
+	if monthly+activeListed+req.PriceUSDCents > KYCThresholdCents && !kyc {
+		return nil, fmt.Errorf("KYC verification required once monthly RMT volume exceeds $500")
+	}
+
+	// Verify ownership, tradeable, anti-flip lock & escrow exact row
+	var pcID string
 	var owned int
 	var tradeable bool
+	var lockedUntil *time.Time
 	err = tx.QueryRow(ctx, `
-		SELECT quantity, is_tradeable FROM player_cards
-		WHERE account_id = $1 AND card_id = $2 FOR UPDATE`,
+		SELECT id::text, quantity, is_tradeable, trade_locked_until FROM player_cards
+		WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE
+		ORDER BY quantity DESC LIMIT 1 FOR UPDATE`,
 		sellerID, req.CardID,
-	).Scan(&owned, &tradeable)
+	).Scan(&pcID, &owned, &tradeable, &lockedUntil)
 	if err != nil || owned < req.Quantity {
-		return nil, fmt.Errorf("insufficient card copies owned")
+		return nil, fmt.Errorf("insufficient tradeable card copies owned")
 	}
 	if !tradeable {
 		return nil, fmt.Errorf("card is not tradeable")
 	}
+	if lockedUntil != nil && time.Now().Before(*lockedUntil) {
+		return nil, fmt.Errorf("card is trade-locked until %s", lockedUntil.Format(time.RFC3339))
+	}
 
 	if owned == req.Quantity {
-		_, err = tx.Exec(ctx, `DELETE FROM player_cards WHERE account_id = $1 AND card_id = $2`, sellerID, req.CardID)
+		_, err = tx.Exec(ctx, `DELETE FROM player_cards WHERE id = $1`, pcID)
 	} else {
-		_, err = tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity - $1 WHERE account_id = $2 AND card_id = $3`, req.Quantity, sellerID, req.CardID)
+		_, err = tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity - $1 WHERE id = $2`, req.Quantity, pcID)
 	}
 	if err != nil {
 		return nil, err
@@ -134,7 +171,46 @@ func (s *Service) CreateRMTListing(ctx context.Context, sellerID string, req Cre
 	return &l, tx.Commit(ctx)
 }
 
+func (s *Service) CancelRMTListing(ctx context.Context, sellerID, listingID string) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var cardID int64
+	var qty int
+	err = tx.QueryRow(ctx, `
+		UPDATE market_listings SET status = 'cancelled'
+		WHERE id = $1 AND seller_id = $2 AND is_rmt = TRUE AND status = 'active'
+		RETURNING card_id, quantity`,
+		listingID, sellerID,
+	).Scan(&cardID, &qty)
+	if err != nil {
+		return fmt.Errorf("active RMT listing not found or unauthorized")
+	}
+
+	tag, err := tx.Exec(ctx, `
+		UPDATE player_cards SET quantity = quantity + $1
+		WHERE account_id = $2 AND card_id = $3 AND is_tradeable = TRUE`, qty, sellerID, cardID)
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, $3, TRUE)`,
+			sellerID, cardID, qty); err != nil {
+			return err
+		}
+	}
+	return tx.Commit(ctx)
+}
+
 func (s *Service) BuyRMTListing(ctx context.Context, buyerID, listingID string) (*RMTOrder, error) {
+	if s.isProduction() && (s.cfg.StripeSecretKey == "" || s.cfg.StripeWebhookSecret == "") {
+		return nil, fmt.Errorf("RMT checkout unavailable: Stripe payment gateway not configured in production")
+	}
+
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -154,29 +230,31 @@ func (s *Service) BuyRMTListing(ctx context.Context, buyerID, listingID string) 
 	if err != nil {
 		return nil, fmt.Errorf("RMT listing unavailable")
 	}
-	if sellerID == buyerID {
-		return nil, fmt.Errorf("cannot buy your own RMT listing")
+	sellerOwner, _ := s.resolveWalletOwner(ctx, sellerID)
+	buyerOwner, _ := s.resolveWalletOwner(ctx, buyerID)
+	if sellerID == buyerID || (sellerOwner != "" && sellerOwner == buyerOwner) {
+		return nil, fmt.Errorf("cannot buy your own or linked alt RMT listing")
 	}
 
 	feeCents, netCents := ComputeFeeSplit(priceCents)
-	walletOwner, _ := s.resolveWalletOwner(ctx, sellerID)
+	curMonth := time.Now().UTC().Format("2006-01")
 
-	// In production with STRIPE_SECRET_KEY set, this creates/confirms a Stripe PaymentIntent.
-	// In local dev without a Stripe key, we generate a sandbox intent ID.
-	paymentIntentID := "pi_sandbox_" + uuid.New().String()[:12]
-	if s.cfg != nil && s.cfg.StripeSecretKey != "" {
-		paymentIntentID = "pi_live_" + uuid.New().String()[:12]
+	if s.isProduction() {
+		// In production, do NOT credit withdrawable USD or transfer card until Stripe PaymentIntent settles via webhook
+		return nil, fmt.Errorf("live Stripe PaymentIntent settlement webhook required in production")
 	}
 
-	// Credit seller's shared RMT wallet
+	// Sandbox/dev mode: credit pending_usd_cents (chargeback escrow) so dev flows can be tested safely
+	paymentIntentID := "pi_sandbox_" + uuid.New().String()[:12]
 	if _, err := tx.Exec(ctx, `
-		INSERT INTO rmt_wallets (account_id, available_usd_cents, monthly_sales_usd_cents)
-		VALUES ($1, $2, $3)
+		INSERT INTO rmt_wallets (account_id, pending_usd_cents, monthly_sales_usd_cents, monthly_sales_month)
+		VALUES ($1, $2, $3, $4)
 		ON CONFLICT (account_id) DO UPDATE SET
-			available_usd_cents = rmt_wallets.available_usd_cents + $2,
-			monthly_sales_usd_cents = rmt_wallets.monthly_sales_usd_cents + $3,
+			pending_usd_cents = rmt_wallets.pending_usd_cents + $2,
+			monthly_sales_usd_cents = CASE WHEN rmt_wallets.monthly_sales_month = $4 THEN rmt_wallets.monthly_sales_usd_cents + $3 ELSE $3 END,
+			monthly_sales_month = $4,
 			updated_at = NOW()`,
-		walletOwner, netCents, priceCents,
+		sellerOwner, netCents, priceCents, curMonth,
 	); err != nil {
 		return nil, err
 	}
@@ -258,15 +336,19 @@ func (s *Service) RequestPayout(ctx context.Context, accountID string, amountCen
 
 	var avail, monthly int64
 	var kyc bool
+	var connectID *string
 	err = tx.QueryRow(ctx, `
-		SELECT available_usd_cents, monthly_sales_usd_cents, kyc_verified
+		SELECT available_usd_cents, monthly_sales_usd_cents, kyc_verified, stripe_connect_id
 		FROM rmt_wallets WHERE account_id = $1 FOR UPDATE`, ownerID,
-	).Scan(&avail, &monthly, &kyc)
+	).Scan(&avail, &monthly, &kyc, &connectID)
 	if err != nil || avail < amountCents {
 		return "", fmt.Errorf("insufficient available USD balance")
 	}
 	if monthly >= KYCThresholdCents && !kyc {
 		return "", fmt.Errorf("KYC verification required before withdrawing over $500/month")
+	}
+	if s.isProduction() && (connectID == nil || *connectID == "") {
+		return "", fmt.Errorf("Stripe Connect account onboarding required before requesting payouts")
 	}
 
 	if _, err := tx.Exec(ctx, `
@@ -289,6 +371,9 @@ func (s *Service) RequestPayout(ctx context.Context, accountID string, amountCen
 }
 
 func (s *Service) VerifyKYC(ctx context.Context, accountID string) error {
+	if s.isProduction() {
+		return fmt.Errorf("self-service KYC is disabled in production; complete Stripe Identity verification")
+	}
 	ownerID, _ := s.resolveWalletOwner(ctx, accountID)
 	_, err := s.db.Exec(ctx, `
 		INSERT INTO rmt_wallets (account_id, kyc_verified) VALUES ($1, TRUE)

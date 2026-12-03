@@ -3,6 +3,7 @@ package monetization
 import (
 	"context"
 	"fmt"
+	"os"
 	"time"
 
 	"github.com/google/uuid"
@@ -42,12 +43,20 @@ func (s *Service) ClaimDailyBonus(ctx context.Context, accountID string) (int, i
 	}
 	defer tx.Rollback(ctx)
 
+	// Lock wallet row to prevent concurrent double-claims
+	var curSC int
+	if err := tx.QueryRow(ctx, `SELECT soul_crystals FROM account_wallets WHERE account_id = $1 FOR UPDATE`, accountID).Scan(&curSC); err != nil {
+		return 0, 0, err
+	}
+
 	var already int
-	tx.QueryRow(ctx, `
+	if err := tx.QueryRow(ctx, `
 		SELECT COUNT(*) FROM soul_crystal_transactions
 		WHERE account_id = $1 AND reason = 'daily_bonus' AND created_at >= NOW() - INTERVAL '24 hours'`,
 		accountID,
-	).Scan(&already)
+	).Scan(&already); err != nil {
+		return 0, 0, err
+	}
 	if already > 0 {
 		return 0, 0, fmt.Errorf("daily bonus already claimed in the last 24 hours")
 	}
@@ -101,15 +110,58 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 		return 0, "", fmt.Errorf("insufficient Soul Crystals (need %d SC)", item.CostSC)
 	}
 
-	// Apply pay-to-fast effect
+	// Apply pay-to-fast effect (all checked; rollback on failure)
 	effectMsg := item.Description
 	switch item.Code {
 	case "stamina_refill":
-		_, _ = tx.Exec(ctx, `UPDATE player_stamina SET current = max_stamina, last_updated = NOW() WHERE account_id = $1`, accountID)
+		if _, err := tx.Exec(ctx, `UPDATE player_stamina SET current = max_stamina, last_updated = NOW() WHERE account_id = $1`, accountID); err != nil {
+			return 0, "", err
+		}
 	case "offline_extender_24h":
-		_, _ = tx.Exec(ctx, `UPDATE player_farm_sessions SET offline_cap_hours = 24 WHERE account_id = $1 AND is_active = TRUE`, accountID)
+		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET offline_cap_hours = 24 WHERE account_id = $1 AND is_active = TRUE`, accountID)
+		if err != nil {
+			return 0, "", err
+		}
+		if tag.RowsAffected() == 0 {
+			return 0, "", fmt.Errorf("deploy to an active farm zone before extending offline cap")
+		}
 	case "farm_speed_2x_1h":
-		_, _ = tx.Exec(ctx, `UPDATE player_farm_sessions SET speed_multiplier = 2.0, boost_expires_at = NOW() + INTERVAL '1 hour' WHERE account_id = $1 AND is_active = TRUE`, accountID)
+		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET speed_multiplier = 2.0, boost_expires_at = NOW() + INTERVAL '1 hour' WHERE account_id = $1 AND is_active = TRUE`, accountID)
+		if err != nil {
+			return 0, "", err
+		}
+		if tag.RowsAffected() == 0 {
+			return 0, "", fmt.Errorf("deploy to an active farm zone before activating 2x Farm Speed")
+		}
+	case "xp_booster_24h":
+		if _, err := tx.Exec(ctx, `UPDATE account_progression SET xp_boost_expires_at = NOW() + INTERVAL '24 hours', updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
+			return 0, "", err
+		}
+	case "card_pack_standard":
+		rows, err := tx.Query(ctx, `SELECT id FROM cards WHERE is_in_pool = TRUE ORDER BY RANDOM() LIMIT 5`)
+		if err != nil {
+			return 0, "", err
+		}
+		var pulledIDs []int64
+		for rows.Next() {
+			var cid int64
+			if err := rows.Scan(&cid); err == nil {
+				pulledIDs = append(pulledIDs, cid)
+			}
+		}
+		rows.Close()
+		for _, cid := range pulledIDs {
+			tag, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, cid)
+			if err != nil {
+				return 0, "", err
+			}
+			if tag.RowsAffected() == 0 {
+				if _, err := tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, 1, TRUE)`, accountID, cid); err != nil {
+					return 0, "", err
+				}
+			}
+		}
+		effectMsg = fmt.Sprintf("Opened Standard Pack: +%d Season 1 cards added to your Vault!", len(pulledIDs))
 	}
 
 	if _, err := tx.Exec(ctx, `
@@ -147,6 +199,9 @@ func (s *Service) GetDuelPass(ctx context.Context, accountID string) (*DuelPassS
 }
 
 func (s *Service) SubscribeDuelPass(ctx context.Context, accountID, tier string) (*DuelPassStatus, int, error) {
+	if os.Getenv("SERVER_ENV") == "production" && os.Getenv("STRIPE_SECRET_KEY") == "" {
+		return nil, 0, fmt.Errorf("Duel Pass checkout requires Stripe configuration in production")
+	}
 	var bonusSC int
 	switch tier {
 	case "gold":
@@ -162,6 +217,23 @@ func (s *Service) SubscribeDuelPass(ctx context.Context, accountID, tier string)
 		return nil, 0, err
 	}
 	defer tx.Rollback(ctx)
+
+	// Lock wallet row & block duplicate active subscription in the same season
+	var curSC int
+	if err := tx.QueryRow(ctx, `SELECT soul_crystals FROM account_wallets WHERE account_id = $1 FOR UPDATE`, accountID).Scan(&curSC); err != nil {
+		return nil, 0, err
+	}
+	var existing int
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*) FROM duel_pass_subscriptions
+		WHERE account_id = $1 AND season = $2 AND is_active = TRUE AND expires_at > NOW()`,
+		accountID, currentSeason,
+	).Scan(&existing); err != nil {
+		return nil, 0, err
+	}
+	if existing > 0 {
+		return nil, 0, fmt.Errorf("you already have an active Season %d Duel Pass", currentSeason)
+	}
 
 	expires := time.Now().Add(90 * 24 * time.Hour)
 	subID := "sub_sandbox_" + uuid.New().String()[:10]

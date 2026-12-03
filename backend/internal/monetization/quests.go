@@ -27,14 +27,25 @@ var questTitles = map[string]string{
 }
 
 func (s *Service) GetDailyQuests(ctx context.Context, accountID string) ([]DailyQuest, error) {
-	// Ensure today's 3 quests exist
+	// Atomically seed today's 3 quests under a per-account wallet lock (prevents duplicate quests on concurrent calls)
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	var lockDummy int
+	_ = tx.QueryRow(ctx, `SELECT soul_crystals FROM account_wallets WHERE account_id = $1 FOR UPDATE`, accountID).Scan(&lockDummy)
+
 	var count int
-	_ = s.db.QueryRow(ctx, `
+	_ = tx.QueryRow(ctx, `
 		SELECT COUNT(*) FROM daily_quests
 		WHERE account_id = $1 AND expires_at > NOW()`, accountID).Scan(&count)
 
 	if count == 0 {
-		exp := time.Now().Add(24 * time.Hour)
+		// Anchor expiry to next UTC midnight
+		now := time.Now().UTC()
+		exp := time.Date(now.Year(), now.Month(), now.Day()+1, 0, 0, 0, 0, time.UTC)
 		seeds := []struct {
 			qType  string
 			target int
@@ -46,18 +57,22 @@ func (s *Service) GetDailyQuests(ctx context.Context, accountID string) ([]Daily
 			{"pvp_match", 1, 500, 25},
 		}
 		for _, q := range seeds {
-			_, _ = s.db.Exec(ctx, `
+			_, _ = tx.Exec(ctx, `
 				INSERT INTO daily_quests (account_id, quest_type, target, progress, reward_dp, reward_sc, expires_at)
 				VALUES ($1, $2, $3, 0, $4, $5, $6)`,
 				accountID, q.qType, q.target, q.dp, q.sc, exp)
 		}
 	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
 
-	// Compute live progress from today's activity
+	// Compute live progress anchored to UTC midnight today
+	utcDayStart := time.Now().UTC().Truncate(24 * time.Hour)
 	var pveToday, pvpToday, farmToday int
-	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM duel_logs WHERE account_id = $1 AND mode = 'pve_farm' AND created_at >= NOW() - INTERVAL '24 hours'`, accountID).Scan(&pveToday)
-	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM duel_logs WHERE account_id = $1 AND mode = 'pvp_arena' AND created_at >= NOW() - INTERVAL '24 hours'`, accountID).Scan(&pvpToday)
-	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM player_farm_sessions WHERE account_id = $1 AND last_collected >= NOW() - INTERVAL '24 hours'`, accountID).Scan(&farmToday)
+	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM duel_logs WHERE account_id = $1 AND mode = 'pve_farm' AND created_at >= $2`, accountID, utcDayStart).Scan(&pveToday)
+	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM duel_logs WHERE account_id = $1 AND mode = 'pvp_arena' AND created_at >= $2`, accountID, utcDayStart).Scan(&pvpToday)
+	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM player_farm_sessions WHERE account_id = $1 AND last_collected >= $2 AND last_collected > started_at + INTERVAL '5 seconds'`, accountID, utcDayStart).Scan(&farmToday)
 
 	rows, err := s.db.Query(ctx, `
 		SELECT id, quest_type, target, progress, reward_dp, reward_sc, completed, expires_at

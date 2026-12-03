@@ -116,34 +116,69 @@ func (s *Service) GetMyGuild(ctx context.Context, accountID string) (*Guild, err
 }
 
 func (s *Service) JoinGuild(ctx context.Context, accountID, guildID string) error {
-	var count, maxMembers int
-	if err := s.db.QueryRow(ctx, `
-		SELECT COUNT(gm.account_id), g.max_members
-		FROM guilds g LEFT JOIN guild_members gm ON gm.guild_id = g.id
-		WHERE g.id = $1 GROUP BY g.max_members`, guildID,
-	).Scan(&count, &maxMembers); err != nil {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var maxMembers int
+	if err := tx.QueryRow(ctx, `SELECT max_members FROM guilds WHERE id = $1 FOR UPDATE`, guildID).Scan(&maxMembers); err != nil {
 		return fmt.Errorf("guild not found")
+	}
+	var count int
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM guild_members WHERE guild_id = $1`, guildID).Scan(&count); err != nil {
+		return err
 	}
 	if count >= maxMembers {
 		return fmt.Errorf("guild is full (%d/%d)", count, maxMembers)
 	}
-	_, err := s.db.Exec(ctx, `INSERT INTO guild_members (guild_id, account_id, role) VALUES ($1, $2, 'member')`, guildID, accountID)
-	if err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO guild_members (guild_id, account_id, role) VALUES ($1, $2, 'member')`, guildID, accountID); err != nil {
 		return fmt.Errorf("already in a guild")
 	}
-	return nil
+	return tx.Commit(ctx)
 }
 
 func (s *Service) LeaveGuild(ctx context.Context, accountID string) error {
-	var role string
-	if err := s.db.QueryRow(ctx, `SELECT role FROM guild_members WHERE account_id = $1`, accountID).Scan(&role); err != nil {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var guildID, role string
+	if err := tx.QueryRow(ctx, `SELECT guild_id::text, role FROM guild_members WHERE account_id = $1 FOR UPDATE`, accountID).Scan(&guildID, &role); err != nil {
 		return fmt.Errorf("not in a guild")
 	}
 	if role == "leader" {
-		return fmt.Errorf("guild leader must transfer leadership or disband before leaving")
+		var memberCount int
+		_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM guild_members WHERE guild_id = $1`, guildID).Scan(&memberCount)
+		if memberCount > 1 {
+			// Auto-promote the oldest remaining member so leaders are never trapped
+			var nextLeader string
+			if err := tx.QueryRow(ctx, `
+				SELECT account_id::text FROM guild_members
+				WHERE guild_id = $1 AND account_id != $2
+				ORDER BY joined_at ASC LIMIT 1`, guildID, accountID).Scan(&nextLeader); err == nil && nextLeader != "" {
+				_, _ = tx.Exec(ctx, `UPDATE guild_members SET role = 'leader' WHERE guild_id = $1 AND account_id = $2`, guildID, nextLeader)
+				_, _ = tx.Exec(ctx, `UPDATE guilds SET leader_id = $1 WHERE id = $2`, nextLeader, guildID)
+			}
+			_, err = tx.Exec(ctx, `DELETE FROM guild_members WHERE account_id = $1`, accountID)
+			if err != nil {
+				return err
+			}
+			return tx.Commit(ctx)
+		}
+		// Sole member: disband guild cleanly
+		if _, err := tx.Exec(ctx, `DELETE FROM guilds WHERE id = $1`, guildID); err != nil {
+			return err
+		}
+		return tx.Commit(ctx)
 	}
-	_, err := s.db.Exec(ctx, `DELETE FROM guild_members WHERE account_id = $1`, accountID)
-	return err
+	if _, err := tx.Exec(ctx, `DELETE FROM guild_members WHERE account_id = $1`, accountID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *Service) DonateVault(ctx context.Context, accountID string, amountDP int64) error {
@@ -175,9 +210,24 @@ func (s *Service) DonateVault(ctx context.Context, accountID string, amountDP in
 }
 
 func (s *Service) PlayWarBattle(ctx context.Context, accountID string) (*WarBattleResult, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
 	var guildID string
-	if err := s.db.QueryRow(ctx, `SELECT guild_id FROM guild_members WHERE account_id = $1`, accountID).Scan(&guildID); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT guild_id FROM guild_members WHERE account_id = $1 FOR UPDATE`, accountID).Scan(&guildID); err != nil {
 		return nil, fmt.Errorf("must belong to a guild to fight in Guild Wars")
+	}
+
+	// Enforce daily Guild War battle cap (5 battles per 24h)
+	var todayBattles int
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*) FROM guild_war_battles
+		WHERE account_id = $1 AND fought_at >= NOW() - INTERVAL '24 hours'`, accountID,
+	).Scan(&todayBattles); err == nil && todayBattles >= 5 {
+		return nil, fmt.Errorf("daily Guild War battle limit reached (5/5) — return tomorrow")
 	}
 
 	won := rand.Float64() < 0.62
@@ -187,12 +237,6 @@ func (s *Service) PlayWarBattle(ctx context.Context, accountID string) (*WarBatt
 		pts = 50
 		vaultBonus = 250
 	}
-
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback(ctx)
 
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO guild_war_battles (guild_id, account_id, won, points_earned) VALUES ($1, $2, $3, $4)`,

@@ -56,6 +56,10 @@ type duelCard struct {
 	DEF       int
 	Level     int
 	Archetype string
+	Attribute string
+	Race      string
+	Desc      string
 	ImageURL  string
+	ImageFull string
 	FoilLevel int
 }

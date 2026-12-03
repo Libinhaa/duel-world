@@ -1,8 +1,16 @@
 package monetization
 
 import (
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
+	"math"
 	"os"
+	"strconv"
+	"strings"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -12,7 +20,7 @@ type CheckoutRequest struct {
 	BundleCode string `json:"bundle_code"` // starter_pack, duelist_pack, champion_pack, kings_hoard
 }
 
-// CreateStripeCheckout prepares a Stripe Checkout session (or sandbox credit in dev when STRIPE_SECRET_KEY is unset).
+// CreateStripeCheckout prepares a Stripe Checkout session (or sandbox credit strictly in non-production).
 func (h *Handler) CreateStripeCheckout(c *fiber.Ctx) error {
 	var req CheckoutRequest
 	if err := c.BodyParser(&req); err != nil {
@@ -32,19 +40,32 @@ func (h *Handler) CreateStripeCheckout(c *fiber.Ctx) error {
 	accountID := c.Locals("account_id").(string)
 	totalSC := bundle.SoulCrystals + bundle.BonusSC
 
-	// When STRIPE_SECRET_KEY is not configured, execute sandbox purchase so players/testers can test the flow end-to-end
 	if os.Getenv("STRIPE_SECRET_KEY") == "" {
+		if os.Getenv("SERVER_ENV") == "production" {
+			return fiber.NewError(fiber.StatusServiceUnavailable, "Stripe payments are not configured in production")
+		}
+		tx, err := h.svc.db.Begin(c.Context())
+		if err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, "failed to start checkout transaction")
+		}
+		defer tx.Rollback(c.Context())
+
 		var bal int
-		if err := h.svc.db.QueryRow(c.Context(), `
+		if err := tx.QueryRow(c.Context(), `
 			UPDATE account_wallets SET soul_crystals = soul_crystals + $1, updated_at = NOW()
 			WHERE account_id = $2 RETURNING soul_crystals`, totalSC, accountID,
 		).Scan(&bal); err != nil {
-			return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+			return fiber.NewError(fiber.StatusInternalServerError, "failed to credit sandbox crystals")
 		}
 		payID := "cs_sandbox_" + uuid.New().String()[:10]
-		_, _ = h.svc.db.Exec(c.Context(), `
+		if _, err := tx.Exec(c.Context(), `
 			INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason, stripe_payment_id)
-			VALUES ($1, $2, $3, $4, $5)`, accountID, totalSC, bal, "bundle_"+bundle.Code, payID)
+			VALUES ($1, $2, $3, $4, $5)`, accountID, totalSC, bal, "bundle_"+bundle.Code, payID); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, "failed to record transaction")
+		}
+		if err := tx.Commit(c.Context()); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, "checkout commit failed")
+		}
 		return c.JSON(fiber.Map{
 			"mode":          "sandbox",
 			"bundle":        bundle.Name,
@@ -58,11 +79,75 @@ func (h *Handler) CreateStripeCheckout(c *fiber.Ctx) error {
 		"mode":            "stripe_live_ready",
 		"bundle":          bundle.Name,
 		"price_usd_cents": bundle.PriceUSDCents,
-		"message":         "Stripe key detected — attach Stripe Checkout redirect URL here",
+		"message":         "Stripe key detected — redirect to hosted Stripe Checkout session",
 	})
 }
 
-// StripeWebhook handles Stripe payment confirmation webhooks.
+// verifyStripeSignature verifies Stripe's "t=...,v1=..." HMAC-SHA256 signature header with a 5-minute replay window.
+func verifyStripeSignature(payload []byte, sigHeader, secret string) bool {
+	if sigHeader == "" || secret == "" {
+		return false
+	}
+	var timestamp string
+	var sigs []string
+	for _, part := range strings.Split(sigHeader, ",") {
+		kv := strings.SplitN(strings.TrimSpace(part), "=", 2)
+		if len(kv) != 2 {
+			continue
+		}
+		switch kv[0] {
+		case "t":
+			timestamp = kv[1]
+		case "v1":
+			sigs = append(sigs, kv[1])
+		}
+	}
+	ts, err := strconv.ParseInt(timestamp, 10, 64)
+	if err != nil || len(sigs) == 0 {
+		return false
+	}
+	if math.Abs(float64(time.Now().Unix()-ts)) > 300 {
+		return false
+	}
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write([]byte(timestamp))
+	mac.Write([]byte("."))
+	mac.Write(payload)
+	expected := hex.EncodeToString(mac.Sum(nil))
+	for _, s := range sigs {
+		if hmac.Equal([]byte(s), []byte(expected)) {
+			return true
+		}
+	}
+	return false
+}
+
+// StripeWebhook verifies Stripe-Signature and deduplicates events via stripe_webhook_events.
 func (h *Handler) StripeWebhook(c *fiber.Ctx) error {
-	return c.JSON(fiber.Map{"received": true})
+	secret := os.Getenv("STRIPE_WEBHOOK_SECRET")
+	if secret == "" {
+		return fiber.NewError(fiber.StatusServiceUnavailable, "stripe webhook secret not configured")
+	}
+	body := c.Body()
+	if !verifyStripeSignature(body, c.Get("Stripe-Signature"), secret) {
+		return fiber.NewError(fiber.StatusUnauthorized, "invalid Stripe-Signature")
+	}
+	var evt struct {
+		ID   string `json:"id"`
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(body, &evt); err != nil || evt.ID == "" {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid Stripe event payload")
+	}
+
+	tag, err := h.svc.db.Exec(c.Context(), `
+		INSERT INTO stripe_webhook_events (event_id, event_type)
+		VALUES ($1, $2) ON CONFLICT (event_id) DO NOTHING`, evt.ID, evt.Type)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "failed to record webhook event")
+	}
+	if tag.RowsAffected() == 0 {
+		return c.JSON(fiber.Map{"received": true, "duplicate": true})
+	}
+	return c.JSON(fiber.Map{"received": true, "event_id": evt.ID, "type": evt.Type})
 }

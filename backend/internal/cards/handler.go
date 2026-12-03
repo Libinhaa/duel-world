@@ -10,9 +10,17 @@ type Handler struct { svc *Service }
 func NewHandler(svc *Service) *Handler { return &Handler{svc: svc} }
 
 func (h *Handler) ListCards(c *fiber.Ctx) error {
-	limit, _  := strconv.Atoi(c.Query("limit", "24"))
+	limit, _ := strconv.Atoi(c.Query("limit", "24"))
 	offset, _ := strconv.Atoi(c.Query("offset", "0"))
-	if limit > 100 { limit = 100 }
+	if limit <= 0 {
+		limit = 24
+	}
+	if limit > 100 {
+		limit = 100
+	}
+	if offset < 0 {
+		offset = 0
+	}
 	cards, total, err := h.svc.ListCards(c.Context(),
 		c.Query("archetype"), c.Query("attribute"), c.Query("type"), c.Query("edition"), limit, offset)
 	if err != nil {

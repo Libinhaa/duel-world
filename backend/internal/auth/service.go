@@ -3,6 +3,8 @@ package auth
 import (
 	"context"
 	"fmt"
+	"net/mail"
+	"strings"
 	"time"
 
 	"github.com/duelworld/backend/pkg/config"
@@ -40,34 +42,77 @@ type AuthResponse struct {
 	Username  string `json:"username"`
 }
 
+func ValidateRegistrationInput(username, email, password string) error {
+	u := strings.TrimSpace(username)
+	if len(u) < 3 || len(u) > 32 {
+		return fmt.Errorf("username must be between 3 and 32 characters")
+	}
+	for _, r := range u {
+		if !((r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || r == '_' || r == '-') {
+			return fmt.Errorf("username may only contain letters, numbers, '_' and '-'")
+		}
+	}
+	e := strings.TrimSpace(email)
+	if _, err := mail.ParseAddress(e); err != nil || !strings.Contains(e, ".") {
+		return fmt.Errorf("invalid email address")
+	}
+	if len(password) < 8 || len(password) > 72 {
+		return fmt.Errorf("password must be between 8 and 72 characters")
+	}
+	return nil
+}
+
 func (s *Service) Register(ctx context.Context, req RegisterRequest) (*AuthResponse, error) {
-	// 2-account restriction
+	req.Username = strings.TrimSpace(req.Username)
+	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	if err := ValidateRegistrationInput(req.Username, req.Email, req.Password); err != nil {
+		return nil, err
+	}
+
+	// 2-account restriction per device fingerprint
 	if req.DeviceFingerprint != "" {
 		var count int
-		s.db.QueryRow(ctx,
+		if err := s.db.QueryRow(ctx,
 			`SELECT COUNT(*) FROM accounts WHERE device_fingerprint=$1`, req.DeviceFingerprint,
-		).Scan(&count)
-		if count >= 2 {
+		).Scan(&count); err == nil && count >= 2 {
 			return nil, fmt.Errorf("maximum of 2 accounts allowed per device")
 		}
 	}
-	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), bcrypt.DefaultCost)
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), 12)
 	if err != nil {
 		return nil, err
 	}
+
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
 	acctID := uuid.New().String()
 	var duelistID int64
-	err = s.db.QueryRow(ctx, `
+	// Never trust client-supplied is_alt directly; default false unless linked server-side
+	err = tx.QueryRow(ctx, `
 		INSERT INTO accounts (id,username,email,password_hash,device_fingerprint,is_alt)
-		VALUES ($1,$2,$3,$4,$5,$6) RETURNING duelist_id`,
-		acctID, req.Username, req.Email, string(hash), req.DeviceFingerprint, req.IsAlt,
+		VALUES ($1,$2,$3,$4,$5,FALSE) RETURNING duelist_id`,
+		acctID, req.Username, req.Email, string(hash), req.DeviceFingerprint,
 	).Scan(&duelistID)
 	if err != nil {
-		return nil, fmt.Errorf("create account: %w", err)
+		return nil, fmt.Errorf("username or email already in use")
 	}
-	s.db.Exec(ctx, `INSERT INTO account_wallets     (account_id, duel_points) VALUES ($1, 500)`, acctID)
-	s.db.Exec(ctx, `INSERT INTO account_progression (account_id) VALUES ($1)`, acctID)
-	s.db.Exec(ctx, `INSERT INTO player_stamina      (account_id) VALUES ($1)`, acctID)
+	if _, err := tx.Exec(ctx, `INSERT INTO account_wallets (account_id, duel_points) VALUES ($1, 500)`, acctID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO account_progression (account_id) VALUES ($1)`, acctID); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO player_stamina (account_id) VALUES ($1)`, acctID); err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+
 	token, err := s.signJWT(acctID, duelistID)
 	if err != nil {
 		return nil, err

@@ -86,9 +86,15 @@ func (s *Service) SaveDeck(ctx context.Context, accountID string, deckID string,
 		return nil, fmt.Errorf("invalid strategy %q", req.Strategy)
 	}
 
-	// Validate deck sizes & per-card copy limits (Main 40-60, Extra 0-15, Side 0-15)
+	// Validate deck sizes, merge duplicate (card_id, zone) entries & enforce per-card copy limits
 	var mainCount, extraCount, sideCount int
 	totalByCard := make(map[int64]int)
+	type czKey struct {
+		cardID int64
+		zone   string
+	}
+	mergedMap := make(map[czKey]int)
+	var mergedOrder []czKey
 	for _, dc := range req.Cards {
 		if dc.Quantity <= 0 || dc.Quantity > 3 {
 			return nil, fmt.Errorf("card %d quantity must be 1-3", dc.CardID)
@@ -107,6 +113,11 @@ func (s *Service) SaveDeck(ctx context.Context, accountID string, deckID string,
 		default:
 			return nil, fmt.Errorf("invalid deck zone %q", dc.Zone)
 		}
+		k := czKey{cardID: dc.CardID, zone: dc.Zone}
+		if _, ok := mergedMap[k]; !ok {
+			mergedOrder = append(mergedOrder, k)
+		}
+		mergedMap[k] += dc.Quantity
 	}
 	if mainCount < 40 || mainCount > 60 {
 		return nil, fmt.Errorf("main deck must contain 40-60 cards (got %d)", mainCount)
@@ -118,19 +129,22 @@ func (s *Service) SaveDeck(ctx context.Context, accountID string, deckID string,
 		return nil, fmt.Errorf("side deck max is 15 cards (got %d)", sideCount)
 	}
 
-	// Verify ownership and ban list status for every card
+	// Verify ownership, Extra Deck segregation, and ban list status for every card
+	cardTypes := make(map[int64]string, len(totalByCard))
 	for cardID, needed := range totalByCard {
 		var owned int
-		var banStatus string
+		var banStatus, cardType string
 		err := s.db.QueryRow(ctx, `
-			SELECT COALESCE(pc.quantity, 0), c.ban_status
+			SELECT COALESCE(SUM(pc.quantity), 0), c.ban_status, c.card_type
 			FROM cards c
 			LEFT JOIN player_cards pc ON pc.card_id = c.id AND pc.account_id = $1
-			WHERE c.id = $2`, accountID, cardID,
-		).Scan(&owned, &banStatus)
+			WHERE c.id = $2
+			GROUP BY c.ban_status, c.card_type`, accountID, cardID,
+		).Scan(&owned, &banStatus, &cardType)
 		if err != nil {
 			return nil, fmt.Errorf("card %d not found", cardID)
 		}
+		cardTypes[cardID] = cardType
 		if owned < needed {
 			return nil, fmt.Errorf("insufficient copies of card %d (own %d, need %d)", cardID, owned, needed)
 		}
@@ -145,6 +159,16 @@ func (s *Service) SaveDeck(ctx context.Context, accountID string, deckID string,
 			if needed > 2 {
 				return nil, fmt.Errorf("card %d is Semi-Limited to 2 copies", cardID)
 			}
+		}
+	}
+	for _, k := range mergedOrder {
+		ct := cardTypes[k.cardID]
+		isExtraType := strings.Contains(ct, "Fusion") || strings.Contains(ct, "Synchro") || strings.Contains(ct, "XYZ") || strings.Contains(ct, "Link")
+		if isExtraType && k.zone == "main" {
+			return nil, fmt.Errorf("Extra Deck monster (%s) cannot be placed in Main Deck", ct)
+		}
+		if !isExtraType && k.zone == "extra" {
+			return nil, fmt.Errorf("Main Deck card (%s) cannot be placed in Extra Deck", ct)
 		}
 	}
 
@@ -169,35 +193,35 @@ func (s *Service) SaveDeck(ctx context.Context, accountID string, deckID string,
 				name = $3, strategy = $5, is_active = $6, updated_at = NOW()`,
 			deckID, accountID, req.Name, req.Slot, req.Strategy, req.IsActive,
 		)
+		if err != nil {
+			return nil, fmt.Errorf("save deck: %w", err)
+		}
+		if err := tx.QueryRow(ctx, `SELECT id FROM player_decks WHERE account_id = $1 AND slot = $2`, accountID, req.Slot).Scan(&deckID); err != nil {
+			return nil, err
+		}
 	} else {
-		_, err = tx.Exec(ctx, `
+		tag, uErr := tx.Exec(ctx, `
 			UPDATE player_decks SET name = $1, slot = $2, strategy = $3, is_active = $4, updated_at = NOW()
 			WHERE id = $5 AND account_id = $6`,
 			req.Name, req.Slot, req.Strategy, req.IsActive, deckID, accountID,
 		)
-	}
-	if err != nil {
-		return nil, fmt.Errorf("save deck: %w", err)
-	}
-
-	// Ensure we have the actual persisted deck ID (in case of slot conflict upsert)
-	if err := tx.QueryRow(ctx, `SELECT id FROM player_decks WHERE account_id = $1 AND slot = $2`, accountID, req.Slot).Scan(&deckID); err != nil {
-		return nil, err
+		if uErr != nil {
+			return nil, fmt.Errorf("update deck: %w", uErr)
+		}
+		if tag.RowsAffected() != 1 {
+			return nil, fmt.Errorf("deck not found or unauthorized")
+		}
 	}
 
 	if _, err := tx.Exec(ctx, `DELETE FROM deck_cards WHERE deck_id = $1`, deckID); err != nil {
 		return nil, err
 	}
 
-	for i, dc := range req.Cards {
-		pos := dc.Position
-		if pos == 0 {
-			pos = i
-		}
+	for i, k := range mergedOrder {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO deck_cards (deck_id, card_id, zone, quantity, position)
 			VALUES ($1, $2, $3, $4, $5)`,
-			deckID, dc.CardID, dc.Zone, dc.Quantity, pos,
+			deckID, k.cardID, k.zone, mergedMap[k], i+1,
 		); err != nil {
 			return nil, err
 		}

@@ -138,18 +138,20 @@ func (s *Service) DisenchantCard(ctx context.Context, accountID string, cardID i
 	}
 	defer tx.Rollback(ctx)
 
+	var pcID string
 	var owned int
 	if err := tx.QueryRow(ctx, `
-		SELECT quantity FROM player_cards WHERE account_id = $1 AND card_id = $2 FOR UPDATE`,
+		SELECT id::text, quantity FROM player_cards WHERE account_id = $1 AND card_id = $2
+		ORDER BY quantity DESC LIMIT 1 FOR UPDATE`,
 		accountID, cardID,
-	).Scan(&owned); err != nil || owned < qty {
+	).Scan(&pcID, &owned); err != nil || owned < qty {
 		return 0, fmt.Errorf("insufficient copies owned")
 	}
 
 	if owned == qty {
-		_, err = tx.Exec(ctx, `DELETE FROM player_cards WHERE account_id = $1 AND card_id = $2`, accountID, cardID)
+		_, err = tx.Exec(ctx, `DELETE FROM player_cards WHERE id = $1`, pcID)
 	} else {
-		_, err = tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity - $1 WHERE account_id = $2 AND card_id = $3`, qty, accountID, cardID)
+		_, err = tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity - $1 WHERE id = $2`, qty, pcID)
 	}
 	if err != nil {
 		return 0, err
@@ -165,11 +167,19 @@ func (s *Service) DisenchantCard(ctx context.Context, accountID string, cardID i
 	return dustAwarded, tx.Commit(ctx)
 }
 
-// CraftCard spends 100 Card Dust to craft any card from the database.
+// CraftCard spends 100 Card Dust to craft any unlocked, non-Forbidden card from the current pool.
 func (s *Service) CraftCard(ctx context.Context, accountID string, cardID int64) (*Card, error) {
 	card, err := s.GetCard(ctx, cardID)
 	if err != nil {
 		return nil, fmt.Errorf("card not found")
+	}
+	var inPool bool
+	var banStatus string
+	if err := s.db.QueryRow(ctx, `SELECT is_in_pool, ban_status FROM cards WHERE id = $1`, cardID).Scan(&inPool, &banStatus); err != nil || !inPool {
+		return nil, fmt.Errorf("card is locked to a future expansion and cannot be crafted yet")
+	}
+	if banStatus == "Forbidden" {
+		return nil, fmt.Errorf("Forbidden cards cannot be crafted")
 	}
 
 	tx, err := s.db.Begin(ctx)
@@ -262,16 +272,32 @@ func (s *Service) ClaimStarterDeck(ctx context.Context, accountID string) (*Deck
 			rows.Close()
 		}
 	}
-	if len(cardIDs) < 40 {
-		return nil, fmt.Errorf("not enough cards synced yet (%d/40)", len(cardIDs))
+	// Deduplicate cardIDs so deck_cards PK (deck_id, card_id, zone) never fails
+	seen := make(map[int64]bool, 40)
+	uniqueIDs := make([]int64, 0, 40)
+	for _, id := range cardIDs {
+		if !seen[id] {
+			seen[id] = true
+			uniqueIDs = append(uniqueIDs, id)
+		}
 	}
-	cardIDs = cardIDs[:40]
+	if len(uniqueIDs) < 40 {
+		return nil, fmt.Errorf("not enough unique cards synced yet (%d/40)", len(uniqueIDs))
+	}
+	cardIDs = uniqueIDs[:40]
 
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback(ctx)
+
+	// Lock wallet row and re-check deck count inside transaction to prevent concurrent double-claims
+	var lockDummy int64
+	_ = tx.QueryRow(ctx, `SELECT duel_points FROM account_wallets WHERE account_id = $1 FOR UPDATE`, accountID).Scan(&lockDummy)
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM player_decks WHERE account_id = $1`, accountID).Scan(&existing); err == nil && existing > 0 {
+		return nil, fmt.Errorf("starter deck already claimed (you already have a saved deck)")
+	}
 
 	var deckCards []DeckCard
 	for i, cid := range cardIDs {

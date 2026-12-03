@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -33,7 +34,7 @@ func (s *Service) ListListings(ctx context.Context, cardID int64, archetype, mod
 	      FROM market_listings ml
 	      JOIN accounts a ON a.id = ml.seller_id
 	      JOIN cards c ON c.id = ml.card_id
-	      WHERE ml.status = 'active' AND ml.expires_at > NOW()`
+	      WHERE ml.status = 'active' AND ml.is_rmt = FALSE AND ml.expires_at > NOW()`
 	var args []interface{}
 	i := 1
 
@@ -152,25 +153,31 @@ func (s *Service) CreateListing(ctx context.Context, sellerID string, req Create
 		return nil, fmt.Errorf("insufficient Duel Points for 2%% listing fee (%d DP)", listingFee)
 	}
 
-	// Escrow cards from player_cards
+	// Escrow cards from player_cards (checking tradeable & anti-flip lock, targeting exact locked row)
+	var pcID string
 	var owned int
 	var tradeable bool
+	var lockedUntil *time.Time
 	err = tx.QueryRow(ctx, `
-		SELECT quantity, is_tradeable FROM player_cards
-		WHERE account_id = $1 AND card_id = $2 FOR UPDATE`,
+		SELECT id::text, quantity, is_tradeable, trade_locked_until FROM player_cards
+		WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE
+		ORDER BY quantity DESC LIMIT 1 FOR UPDATE`,
 		sellerID, req.CardID,
-	).Scan(&owned, &tradeable)
+	).Scan(&pcID, &owned, &tradeable, &lockedUntil)
 	if err != nil || owned < req.Quantity {
-		return nil, fmt.Errorf("insufficient card copies owned")
+		return nil, fmt.Errorf("insufficient tradeable card copies owned")
 	}
 	if !tradeable {
 		return nil, fmt.Errorf("card is not tradeable")
 	}
+	if lockedUntil != nil && time.Now().Before(*lockedUntil) {
+		return nil, fmt.Errorf("card is trade-locked until %s", lockedUntil.Format(time.RFC3339))
+	}
 
 	if owned == req.Quantity {
-		_, err = tx.Exec(ctx, `DELETE FROM player_cards WHERE account_id = $1 AND card_id = $2`, sellerID, req.CardID)
+		_, err = tx.Exec(ctx, `DELETE FROM player_cards WHERE id = $1`, pcID)
 	} else {
-		_, err = tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity - $1 WHERE account_id = $2 AND card_id = $3`, req.Quantity, sellerID, req.CardID)
+		_, err = tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity - $1 WHERE id = $2`, req.Quantity, pcID)
 	}
 	if err != nil {
 		return nil, err
@@ -203,14 +210,31 @@ func (s *Service) CancelListing(ctx context.Context, sellerID, listingID string)
 
 	var cardID int64
 	var qty int
+	var mode string
 	err = tx.QueryRow(ctx, `
 		UPDATE market_listings SET status = 'cancelled'
-		WHERE id = $1 AND seller_id = $2 AND status = 'active'
-		RETURNING card_id, quantity`,
+		WHERE id = $1 AND seller_id = $2 AND status = 'active' AND is_rmt = FALSE
+		RETURNING card_id, quantity, mode::text`,
 		listingID, sellerID,
-	).Scan(&cardID, &qty)
+	).Scan(&cardID, &qty, &mode)
 	if err != nil {
 		return fmt.Errorf("active listing not found or unauthorized")
+	}
+
+	// If auction has an active highest bidder, refund their escrowed DP
+	if mode == "auction" {
+		var topBidder string
+		var topBid int64
+		if err := tx.QueryRow(ctx, `
+			SELECT bidder_id::text, bid_dp FROM market_auction_bids
+			WHERE listing_id = $1 ORDER BY bid_dp DESC LIMIT 1`, listingID,
+		).Scan(&topBidder, &topBid); err == nil && topBidder != "" && topBid > 0 {
+			if _, err := tx.Exec(ctx, `
+				UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW()
+				WHERE account_id = $2`, topBid, topBidder); err != nil {
+				return err
+			}
+		}
 	}
 
 	if err := creditPlayerCard(ctx, tx, sellerID, cardID, qty); err != nil {
@@ -218,6 +242,16 @@ func (s *Service) CancelListing(ctx context.Context, sellerID, listingID string)
 	}
 
 	return tx.Commit(ctx)
+}
+
+func (s *Service) sameAccountOwner(ctx context.Context, tx pgx.Tx, aID, bID string) bool {
+	if aID == bID {
+		return true
+	}
+	var ownerA, ownerB string
+	_ = tx.QueryRow(ctx, `SELECT COALESCE(main_account_id, id)::text FROM accounts WHERE id = $1`, aID).Scan(&ownerA)
+	_ = tx.QueryRow(ctx, `SELECT COALESCE(main_account_id, id)::text FROM accounts WHERE id = $1`, bID).Scan(&ownerB)
+	return ownerA != "" && ownerA == ownerB
 }
 
 func (s *Service) BuyListing(ctx context.Context, buyerID, listingID string) error {
@@ -239,14 +273,14 @@ func (s *Service) BuyListing(ctx context.Context, buyerID, listingID string) err
 	err = tx.QueryRow(ctx, `
 		SELECT seller_id, card_id, quantity, mode::text, price_dp
 		FROM market_listings
-		WHERE id = $1 AND status = 'active' AND expires_at > NOW() FOR UPDATE`,
+		WHERE id = $1 AND status = 'active' AND is_rmt = FALSE AND expires_at > NOW() FOR UPDATE`,
 		listingID,
 	).Scan(&sellerID, &cardID, &qty, &mode, &priceDP)
 	if err != nil {
 		return fmt.Errorf("listing unavailable")
 	}
-	if sellerID == buyerID {
-		return fmt.Errorf("cannot buy your own listing")
+	if s.sameAccountOwner(ctx, tx, sellerID, buyerID) {
+		return fmt.Errorf("cannot buy your own or linked alt listing")
 	}
 	if mode != "buyout" {
 		return fmt.Errorf("auction listings cannot be instant-bought")
@@ -336,4 +370,79 @@ func creditPlayerCard(ctx context.Context, tx pgx.Tx, accountID string, cardID i
 		return err
 	}
 	return nil
+}
+
+// SettleExpiredListings finalizes expired auctions (awarding cards to winners & paying sellers)
+// and returns escrowed cards for expired unsold buyout/RMT listings.
+func (s *Service) SettleExpiredListings(ctx context.Context) (int, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback(ctx)
+
+	rows, err := tx.Query(ctx, `
+		SELECT id::text, seller_id::text, card_id, quantity, mode::text, is_rmt
+		FROM market_listings
+		WHERE status = 'active' AND expires_at <= NOW()
+		ORDER BY expires_at ASC
+		LIMIT 50
+		FOR UPDATE SKIP LOCKED`)
+	if err != nil {
+		return 0, err
+	}
+	type expItem struct {
+		id, sellerID, mode string
+		cardID             int64
+		qty                int
+		isRMT              bool
+	}
+	var items []expItem
+	for rows.Next() {
+		var it expItem
+		if err := rows.Scan(&it.id, &it.sellerID, &it.cardID, &it.qty, &it.mode, &it.isRMT); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		items = append(items, it)
+	}
+	rows.Close()
+
+	for _, it := range items {
+		if it.mode == "auction" && !it.isRMT {
+			var winnerID string
+			var winBid int64
+			err := tx.QueryRow(ctx, `
+				SELECT bidder_id::text, bid_dp FROM market_auction_bids
+				WHERE listing_id = $1 ORDER BY bid_dp DESC LIMIT 1`, it.id,
+			).Scan(&winnerID, &winBid)
+			if err == nil && winnerID != "" && winBid > 0 {
+				tax := int64(math.Floor(float64(winBid) * saleTaxRate))
+				proceeds := winBid - tax
+				if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, proceeds, it.sellerID); err != nil {
+					return 0, err
+				}
+				if err := creditPlayerCard(ctx, tx, winnerID, it.cardID, it.qty); err != nil {
+					return 0, err
+				}
+				if _, err := tx.Exec(ctx, `UPDATE market_listings SET status = 'sold', buyer_id = $1, sold_at = NOW() WHERE id = $2`, winnerID, it.id); err != nil {
+					return 0, err
+				}
+				_, _ = tx.Exec(ctx, `INSERT INTO market_price_history (card_id, sold_price_dp) VALUES ($1, $2)`, it.cardID, winBid)
+				continue
+			}
+		}
+		// Expired without sale: return escrowed card to seller
+		if _, err := tx.Exec(ctx, `UPDATE market_listings SET status = 'expired' WHERE id = $1`, it.id); err != nil {
+			return 0, err
+		}
+		if err := creditPlayerCard(ctx, tx, it.sellerID, it.cardID, it.qty); err != nil {
+			return 0, err
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
+		return 0, err
+	}
+	return len(items), nil
 }

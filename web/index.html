@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203" />
+  <link rel="stylesheet" href="styles.css?v=20261203b" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -40,7 +40,7 @@
         </div>
         <div class="field">
           <label>PASSWORD</label>
-          <input id="authPassword" type="password" value="Password123!" required />
+          <input id="authPassword" type="password" placeholder="Min 8 characters" autocomplete="current-password" required />
         </div>
         <div id="altRow" class="field checkbox">
           <label><input id="authIsAlt" type="checkbox" /> Register as Alt Account (2 max per device)</label>
@@ -238,6 +238,7 @@
               <div id="duelOutcomeOverlay" class="duel-outcome hidden">
                 <div class="outcome-title" id="outcomeTitle">VICTORY</div>
                 <div class="outcome-sub" id="outcomeSub">+250 DP • +100 XP</div>
+                <div class="muted" style="font-size:0.75rem;margin-top:8px;">Click anywhere to continue</div>
               </div>
             </div>
 
@@ -252,6 +253,7 @@
                   <span class="z-pill speed" id="manualDeckLeft">Deck: 35</span>
                   <span class="z-pill" id="manualGYInfo">GY: 0 / 0</span>
                   <span class="z-pill" id="manualTrapsSet">Traps: 0/5</span>
+                  <button class="btn-ghost sm" id="manualForfeitBtn">🏳️ FORFEIT</button>
                   <button class="btn-gold sm" id="manualEndTurnBtn">⏭️ END TURN</button>
                 </div>
               </div>
@@ -348,7 +350,8 @@
               <div class="btn-row" style="margin-bottom:12px;">
                 <select id="deckSlotSelect" style="max-width:120px;">
                   <option value="1">Slot 1</option><option value="2">Slot 2</option>
-                  <option value="3">Slot 3</option><option value="4">Slot 4</option><option value="5">Slot 5</option>
+                  <option value="3">Slot 3</option><option value="4">Slot 4</option>
+                  <option value="5">Slot 5</option><option value="6">Slot 6</option>
                 </select>
                 <select id="deckStrategySelect" style="max-width:190px;">
                   <option value="Balanced">Balanced</option>
@@ -395,6 +398,11 @@
               </div>
             </div>
             <div id="cardsGrid" class="cards-grid"></div>
+            <div class="row-between" style="margin-top:14px;">
+              <button class="btn-ghost sm" id="codexPrevBtn">◀ Prev</button>
+              <span id="codexPageInfo" class="muted">Page 1</span>
+              <button class="btn-ghost sm" id="codexNextBtn">Next ▶</button>
+            </div>
           </div>
         </section>
 
@@ -426,7 +434,9 @@
               <div class="btn-row" style="margin-top:10px;">
                 <button class="btn-gold" id="warBattleBtn">⚔️ Fight Guild War</button>
                 <button class="btn-cyan" id="donateVaultBtn">Donate 50 DP</button>
+                <button class="btn-ghost sm" id="leaveGuildBtn">🚪 Leave Guild</button>
               </div>
+              <div id="guildMembersList" class="stack" style="margin-top:10px;"></div>
               <hr />
               <h3 class="cinzel" style="font-size:0.95rem;color:var(--gold);">FOUND A NEW GUILD</h3>
               <div class="btn-row">
@@ -464,6 +474,15 @@
                 <h2 class="panel-title" style="margin:0;">💹 PLAYER DP MARKET</h2>
                 <button class="btn-ghost sm" id="refreshMarketBtn">Refresh</button>
               </div>
+              <div class="btn-row" style="margin:10px 0;">
+                <input id="dpListCardId" type="number" placeholder="Card ID" style="max-width:110px;" />
+                <input id="dpListPrice" type="number" placeholder="Price DP (100+)" style="max-width:140px;" />
+                <select id="dpListMode" style="max-width:110px;">
+                  <option value="buyout">Buyout</option>
+                  <option value="auction">Auction</option>
+                </select>
+                <button class="btn-gold sm" id="createDPListingBtn">List Card</button>
+              </div>
               <div id="dpMarketList" class="stack"></div>
             </div>
             <div class="chamfer-panel">
@@ -482,7 +501,10 @@
           <div class="chamfer-panel" style="margin-top:18px;">
             <div class="row-between">
               <h2 class="panel-title" style="margin:0;">🤝 DIRECT ESCROW TRADE</h2>
-              <button class="btn-ghost sm" id="refreshTradesBtn">Refresh</button>
+              <div class="btn-row">
+                <button class="btn-ghost sm" id="copyAcctIdBtn" title="Copy your Account UUID to share for trades">📋 Copy My UUID</button>
+                <button class="btn-ghost sm" id="refreshTradesBtn">Refresh</button>
+              </div>
             </div>
             <div class="btn-row" style="margin-bottom:12px;">
               <input id="tradeReceiverId" type="text" placeholder="Receiver Account UUID" style="max-width:260px;" />
@@ -563,7 +585,7 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203"></script>
-  <script src="app.js?v=20261203"></script>
+  <script src="fx.js?v=20261203b"></script>
+  <script src="app.js?v=20261203b"></script>
 </body>
 </html>

@@ -27,7 +27,11 @@ type ManualCard struct {
 	DEF             int    `json:"def"`
 	Level           int    `json:"level"`
 	Archetype       string `json:"archetype,omitempty"`
+	Attribute       string `json:"attribute,omitempty"`
+	Race            string `json:"race,omitempty"`
+	Desc            string `json:"desc,omitempty"`
 	ImageURL        string `json:"image_url_small"`
+	ImageFull       string `json:"image_url,omitempty"`
 	FoilLevel       int    `json:"foil_level,omitempty"`
 	Position        string `json:"position,omitempty"` // "ATK" | "DEF"
 	FaceDown        bool   `json:"face_down,omitempty"`
@@ -43,6 +47,7 @@ type ManualDuelState struct {
 	ZoneTier         int          `json:"zone_tier"`
 	OpponentName     string       `json:"opponent_name"`
 	Turn             int          `json:"turn"`
+	Phase            string       `json:"phase"`           // "MAIN1" | "BATTLE"
 	CanAttackTurn    bool         `json:"can_attack_turn"` // Official Rule: Turn 1 player cannot attack
 	PlayerLP         int          `json:"player_lp"`
 	OpponentLP       int          `json:"opponent_lp"`
@@ -67,6 +72,16 @@ type ManualDuelState struct {
 	npcPool []ManualCard
 	allEvs  []DuelEvent
 	updated time.Time
+}
+
+func (st *ManualDuelState) clone() *ManualDuelState {
+	cp := *st
+	cp.Hand = append([]ManualCard(nil), st.Hand...)
+	cp.PlayerField = append([]ManualCard(nil), st.PlayerField...)
+	cp.PlayerTraps = append([]ManualCard(nil), st.PlayerTraps...)
+	cp.OpponentField = append([]ManualCard(nil), st.OpponentField...)
+	cp.LastEvents = append([]DuelEvent(nil), st.LastEvents...)
+	return &cp
 }
 
 type ManualActionRequest struct {
@@ -134,29 +149,40 @@ func toManualCard(c duelCard) ManualCard {
 	return ManualCard{
 		ID: c.ID, Name: c.Name, CardType: c.CardType,
 		ATK: c.ATK, DEF: c.DEF, Level: c.Level,
-		Archetype: c.Archetype, ImageURL: c.ImageURL, FoilLevel: c.FoilLevel,
+		Archetype: c.Archetype, Attribute: c.Attribute, Race: c.Race, Desc: c.Desc,
+		ImageURL: c.ImageURL, ImageFull: c.ImageFull, FoilLevel: c.FoilLevel,
 		Position: "ATK",
 	}
 }
 
 func (s *Service) StartManualPvE(ctx context.Context, accountID string, req StartDuelRequest) (*ManualDuelState, error) {
-	if err := s.consumeStamina(ctx, accountID, duelStaminaCost); err != nil {
-		return nil, err
-	}
-
+	// 1. Validate zone, unlock_level & load deck BEFORE consuming stamina
 	var npcName, archetypeFocus string
-	var zoneTier int
+	var zoneTier, unlockLevel int
+	var isActive bool
 	if err := s.db.QueryRow(ctx, `
-		SELECT COALESCE(fs.npc_name, 'Shadow Duelist'), COALESCE(fs.archetype_focus, ''), fz.tier
+		SELECT COALESCE(fs.npc_name, 'Shadow Duelist'), COALESCE(fs.archetype_focus, ''), fz.tier, fz.unlock_level, fz.is_active
 		FROM farm_zones fz
 		LEFT JOIN farm_subzones fs ON fs.id = $2 AND fs.zone_id = fz.id
 		WHERE fz.id = $1`, req.ZoneID, req.SubZoneID,
-	).Scan(&npcName, &archetypeFocus, &zoneTier); err != nil {
-		return nil, fmt.Errorf("invalid farm zone")
+	).Scan(&npcName, &archetypeFocus, &zoneTier, &unlockLevel, &isActive); err != nil || !isActive {
+		return nil, fmt.Errorf("invalid or inactive farm zone")
+	}
+	var playerLvl int
+	if err := s.db.QueryRow(ctx, `SELECT duelist_level FROM account_progression WHERE account_id = $1`, accountID).Scan(&playerLvl); err != nil {
+		playerLvl = 1
+	}
+	if playerLvl < unlockLevel {
+		return nil, fmt.Errorf("duelist level %d required for this zone (current: %d)", unlockLevel, playerLvl)
 	}
 
 	rawDeck, _, err := s.loadPlayerDeck(ctx, accountID, req.DeckID)
 	if err != nil {
+		return nil, err
+	}
+
+	// 2. Consume stamina atomically only after validation passes
+	if err := s.consumeStamina(ctx, accountID, duelStaminaCost); err != nil {
 		return nil, err
 	}
 	rawNPC := s.loadNPCDeck(ctx, archetypeFocus, zoneTier)
@@ -181,6 +207,7 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 		ZoneTier:      zoneTier,
 		OpponentName:  npcName,
 		Turn:          1,
+		Phase:         "MAIN1",
 		CanAttackTurn: false, // Official Rule: Turn 1 player has NO Battle Phase
 		PlayerLP:      startingLP,
 		OpponentLP:    startingLP,
@@ -198,14 +225,15 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 
 	manualMu.Lock()
 	for id, d := range manualDuels {
-		if time.Since(d.updated) > 30*time.Minute {
+		if time.Since(d.updated) > 30*time.Minute || d.AccountID == accountID {
 			delete(manualDuels, id)
 		}
 	}
 	manualDuels[st.DuelID] = st
+	snap := st.clone()
 	manualMu.Unlock()
 
-	return st, nil
+	return snap, nil
 }
 
 func (st *ManualDuelState) draw(n int) bool {
@@ -306,6 +334,16 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			})
 
 		default: // Monster Normal Summon / Set / Tribute Summon
+			if st.Phase == "BATTLE" {
+				manualMu.Unlock()
+				return nil, fmt.Errorf("official rule: cannot Normal Summon during Battle Phase")
+			}
+			if strings.Contains(card.CardType, "Fusion") || strings.Contains(card.CardType, "Synchro") ||
+				strings.Contains(card.CardType, "XYZ") || strings.Contains(card.CardType, "Link") ||
+				strings.Contains(card.CardType, "Ritual") {
+				manualMu.Unlock()
+				return nil, fmt.Errorf("official rule: %s (%s) cannot be Normal Summoned", card.Name, card.CardType)
+			}
 			if st.SummonedThisTurn {
 				manualMu.Unlock()
 				return nil, fmt.Errorf("official rule: only 1 Normal Summon/Set per turn")
@@ -378,6 +416,10 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			manualMu.Unlock()
 			return nil, fmt.Errorf("invalid monster slot")
 		}
+		if st.Phase == "BATTLE" {
+			manualMu.Unlock()
+			return nil, fmt.Errorf("official rule: cannot change battle position during Battle Phase")
+		}
 		m := &st.PlayerField[req.SlotIndex]
 		if m.SummonedOnTurn == st.Turn {
 			manualMu.Unlock()
@@ -419,6 +461,7 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			return nil, fmt.Errorf("%s already attacked this turn", att.Name)
 		}
 		att.HasAttacked = true
+		st.Phase = "BATTLE"
 		pATK := att.ATK + st.SpellBuffATK + (att.ATK*att.FoilLevel*5)/100
 
 		if len(st.OpponentField) == 0 {
@@ -434,8 +477,8 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			if tIdx < 0 || tIdx >= len(st.OpponentField) {
 				tIdx = 0
 			}
+			st.OpponentField[tIdx].FaceDown = false // flipped face-up in slice directly!
 			def := st.OpponentField[tIdx]
-			def.FaceDown = false // flipped face-up on attack
 			out := ResolveOfficialBattle(pATK, def.ATK, def.DEF, def.Position)
 
 			st.OpponentLP = maxInt(0, st.OpponentLP-out.DefenderDamage)
@@ -593,6 +636,7 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 		if st.PlayerLP > 0 && st.OpponentLP > 0 {
 			st.Turn++
 			st.CanAttackTurn = true
+			st.Phase = "MAIN1"
 			st.SummonedThisTurn = false
 			for i := range st.PlayerField {
 				st.PlayerField[i].HasAttacked = false
@@ -607,25 +651,31 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			}
 		}
 
+	case "forfeit":
+		st.PlayerLP = 0
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "system",
+			PlayerLP: 0, OpponentLP: st.OpponentLP,
+			Details: "🏳️ You forfeited the duel.",
+		})
+
 	default:
 		manualMu.Unlock()
 		return nil, fmt.Errorf("unknown action %q", req.Action)
 	}
 
-	// Check Exodia 5-piece instant win
-	exodiaPieces := 0
-	for _, hc := range st.Hand {
-		if strings.Contains(hc.Name, "Forbidden One") {
-			exodiaPieces++
-		}
+	// Check Exodia 5 distinct pieces instant win
+	handNames := make([]string, len(st.Hand))
+	for i, hc := range st.Hand {
+		handNames[i] = hc.Name
 	}
-	if exodiaPieces >= 5 {
+	if HasAllExodiaPieces(handNames) {
 		st.OpponentLP = 0
 		st.pushEvent(DuelEvent{
 			Turn: st.Turn, Actor: "player", Action: "direct_attack",
 			Card: "Exodia the Forbidden One", Damage: 8000,
 			PlayerLP: st.PlayerLP, OpponentLP: 0,
-			Details: "✨ EXODIA, OBLITERATE!! All 5 pieces assembled in hand!",
+			Details: "✨ EXODIA, OBLITERATE!! All 5 distinct pieces assembled in hand!",
 		})
 	}
 
@@ -633,16 +683,19 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 	if finished {
 		st.Finished = true
 		st.PlayerWon = st.OpponentLP == 0 && st.PlayerLP > 0
-		delete(manualDuels, duelID)
 	}
+	snap := st.clone()
 	manualMu.Unlock()
 
 	if finished {
-		if err := s.finalizeManualRewards(ctx, st); err != nil {
-			return st, err
+		if err := s.finalizeManualRewards(ctx, snap); err != nil {
+			return snap, err
 		}
+		manualMu.Lock()
+		delete(manualDuels, duelID)
+		manualMu.Unlock()
 	}
-	return st, nil
+	return snap, nil
 }
 
 func (st *ManualDuelState) pushEvent(ev DuelEvent) {
@@ -666,22 +719,27 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 	}
 	defer tx.Rollback(ctx)
 
-	_, _ = tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, dp, st.AccountID)
+	if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, dp, st.AccountID); err != nil {
+		return err
+	}
 
 	var curLvl int
 	var curXP int64
-	if err := tx.QueryRow(ctx, `SELECT duelist_level, duelist_xp FROM account_progression WHERE account_id = $1 FOR UPDATE`, st.AccountID).Scan(&curLvl, &curXP); err == nil {
-		curXP += xp
-		for curXP >= xpForNextLevel(curLvl) {
-			curXP -= xpForNextLevel(curLvl)
-			curLvl++
-		}
-		_, _ = tx.Exec(ctx, `
-			UPDATE account_progression
-			SET duelist_level = $1, duelist_xp = $2, total_wins = total_wins + $3, total_losses = total_losses + $4, updated_at = NOW()
-			WHERE account_id = $5`, curLvl, curXP, winInc, lossInc, st.AccountID)
-		st.NewLevel = curLvl
+	if err := tx.QueryRow(ctx, `SELECT duelist_level, duelist_xp FROM account_progression WHERE account_id = $1 FOR UPDATE`, st.AccountID).Scan(&curLvl, &curXP); err != nil {
+		return err
 	}
+	curXP += xp
+	for curXP >= xpForNextLevel(curLvl) {
+		curXP -= xpForNextLevel(curLvl)
+		curLvl++
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE account_progression
+		SET duelist_level = $1, duelist_xp = $2, total_wins = total_wins + $3, total_losses = total_losses + $4, updated_at = NOW()
+		WHERE account_id = $5`, curLvl, curXP, winInc, lossInc, st.AccountID); err != nil {
+		return err
+	}
+	st.NewLevel = curLvl
 
 	if st.PlayerWon && rand.Float64() < cardDropChance {
 		var dc DroppedCard
@@ -693,18 +751,25 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 			ORDER BY RANDOM() LIMIT 1`, st.ZoneTier,
 		).Scan(&dc.ID, &dc.Name, &dc.CardType, &dc.Image); err == nil && dc.ID > 0 {
 			tag, uErr := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, st.AccountID, dc.ID)
-			if uErr == nil && tag.RowsAffected() == 0 {
-				_, _ = tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, 1, TRUE)`, st.AccountID, dc.ID)
+			if uErr != nil {
+				return uErr
+			}
+			if tag.RowsAffected() == 0 {
+				if _, err := tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, 1, TRUE)`, st.AccountID, dc.ID); err != nil {
+					return err
+				}
 			}
 			st.CardDropped = &dc
 		}
 	}
 
 	evJSON, _ := json.Marshal(st.allEvs)
-	_, _ = tx.Exec(ctx, `
+	if _, err := tx.Exec(ctx, `
 		INSERT INTO duel_logs (id, account_id, opponent_name, zone_id, mode, player_won, turns_played, player_lp_left, opponent_lp_left, xp_awarded, dp_awarded, replay_events)
 		VALUES ($1, $2, $3, $4, 'pve_farm', $5, $6, $7, $8, $9, $10, $11)`,
-		st.DuelID, st.AccountID, st.OpponentName, st.ZoneID, st.PlayerWon, st.Turn, st.PlayerLP, st.OpponentLP, xp, dp, evJSON)
+		st.DuelID, st.AccountID, st.OpponentName, st.ZoneID, st.PlayerWon, st.Turn, st.PlayerLP, st.OpponentLP, xp, dp, evJSON); err != nil {
+		return err
+	}
 
 	st.XPAwarded = xp
 	st.DPAwarded = dp

@@ -150,8 +150,8 @@ func (s *Service) ConfirmTrade(ctx context.Context, accountID, tradeID string) (
 	if err != nil {
 		return nil, fmt.Errorf("trade not found")
 	}
-	if t.Status == "completed" || t.Status == "cancelled" {
-		return nil, fmt.Errorf("trade already %s", t.Status)
+	if t.Status != "pending" && t.Status != "confirmed_a" && t.Status != "confirmed_b" {
+		return nil, fmt.Errorf("trade cannot be confirmed in status %s", t.Status)
 	}
 	if time.Now().After(t.ExpiresAt) {
 		return nil, fmt.Errorf("trade expired")
@@ -311,35 +311,60 @@ func verifyOwnedAndTradeable(ctx context.Context, tx pgx.Tx, accountID string, c
 }
 
 func debitPlayerCard(ctx context.Context, tx pgx.Tx, accountID string, cardID int64, qty int) error {
+	var pcID string
 	var owned int
-	if err := tx.QueryRow(ctx, `SELECT quantity FROM player_cards WHERE account_id = $1 AND card_id = $2 FOR UPDATE`,
-		accountID, cardID).Scan(&owned); err != nil || owned < qty {
-		return fmt.Errorf("insufficient copies of card %d", cardID)
+	var tradeable bool
+	var lockedUntil *time.Time
+	if err := tx.QueryRow(ctx, `
+		SELECT id::text, quantity, is_tradeable, trade_locked_until
+		FROM player_cards
+		WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE
+		ORDER BY quantity DESC LIMIT 1 FOR UPDATE`,
+		accountID, cardID).Scan(&pcID, &owned, &tradeable, &lockedUntil); err != nil || owned < qty {
+		return fmt.Errorf("insufficient tradeable copies of card %d", cardID)
+	}
+	if !tradeable {
+		return fmt.Errorf("card %d is not tradeable", cardID)
+	}
+	if lockedUntil != nil && time.Now().Before(*lockedUntil) {
+		return fmt.Errorf("card %d is on trade cooldown until %s", cardID, lockedUntil.Format(time.RFC3339))
 	}
 	if owned == qty {
-		_, err := tx.Exec(ctx, `DELETE FROM player_cards WHERE account_id = $1 AND card_id = $2`, accountID, cardID)
+		_, err := tx.Exec(ctx, `DELETE FROM player_cards WHERE id = $1`, pcID)
 		return err
 	}
-	_, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity - $1 WHERE account_id = $2 AND card_id = $3`, qty, accountID, cardID)
+	_, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity - $1 WHERE id = $2`, qty, pcID)
 	return err
 }
 
 func creditLockedPlayerCard(ctx context.Context, tx pgx.Tx, accountID string, cardID int64, qty int, lockUntil time.Time) error {
-	tag, err := tx.Exec(ctx, `
-		UPDATE player_cards SET quantity = quantity + $1, trade_locked_until = $2
-		WHERE account_id = $3 AND card_id = $4`,
-		qty, lockUntil, accountID, cardID,
-	)
-	if err != nil {
-		return err
-	}
-	if tag.RowsAffected() == 0 {
+	var pcID string
+	err := tx.QueryRow(ctx, `
+		SELECT id::text FROM player_cards
+		WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE
+		ORDER BY quantity DESC LIMIT 1 FOR UPDATE`,
+		accountID, cardID).Scan(&pcID)
+	if err == nil && pcID != "" {
 		_, err = tx.Exec(ctx, `
-			INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable, trade_locked_until)
-			VALUES ($1, $2, $3, TRUE, $4)`,
-			accountID, cardID, qty, lockUntil,
-		)
+			UPDATE player_cards SET quantity = quantity + $1, trade_locked_until = $2
+			WHERE id = $3`, qty, lockUntil, pcID)
 		return err
 	}
-	return nil
+	_, err = tx.Exec(ctx, `
+		INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable, trade_locked_until)
+		VALUES ($1, $2, $3, TRUE, $4)`,
+		accountID, cardID, qty, lockUntil,
+	)
+	return err
+}
+
+// ExpireStaleTrades cancels expired pending/partially confirmed trades.
+func (s *Service) ExpireStaleTrades(ctx context.Context) (int64, error) {
+	tag, err := s.db.Exec(ctx, `
+		UPDATE trades SET status = 'cancelled', cancelled_at = NOW(), cancel_reason = 'expired'
+		WHERE status IN ('pending', 'confirmed_a', 'confirmed_b') AND expires_at <= NOW()`)
+	if err != nil {
+		return 0, err
+	}
+	return tag.RowsAffected(), nil
 }

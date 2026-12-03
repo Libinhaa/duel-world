@@ -50,34 +50,73 @@ func (s *Service) ListZones(ctx context.Context) ([]Zone, error) {
 }
 
 func (s *Service) StartFarm(ctx context.Context, accountID string, zoneID, subZoneID int) (*FarmSession, error) {
-	_, err := s.db.Exec(ctx,
-		`UPDATE player_farm_sessions SET is_active=FALSE WHERE account_id=$1 AND is_active=TRUE`,
-		accountID)
+	// Verify zone exists, is active, and player meets unlock_level
+	var unlockLvl int
+	var isActive bool
+	if err := s.db.QueryRow(ctx, `SELECT unlock_level, is_active FROM farm_zones WHERE id = $1`, zoneID).Scan(&unlockLvl, &isActive); err != nil || !isActive {
+		return nil, fmt.Errorf("farm zone %d is unavailable", zoneID)
+	}
+	var playerLvl int
+	if err := s.db.QueryRow(ctx, `SELECT duelist_level FROM account_progression WHERE account_id = $1`, accountID).Scan(&playerLvl); err != nil {
+		playerLvl = 1
+	}
+	if playerLvl < unlockLvl {
+		return nil, fmt.Errorf("duelist level %d required to unlock this zone (current: %d)", unlockLvl, playerLvl)
+	}
+
+	var subArg interface{}
+	if subZoneID > 0 {
+		var validSub int
+		if err := s.db.QueryRow(ctx, `SELECT id FROM farm_subzones WHERE id = $1 AND zone_id = $2`, subZoneID, zoneID).Scan(&validSub); err == nil {
+			subArg = validSub
+		}
+	}
+
+	tx, err := s.db.Begin(ctx)
 	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	if _, err := tx.Exec(ctx,
+		`UPDATE player_farm_sessions SET is_active=FALSE WHERE account_id=$1 AND is_active=TRUE`,
+		accountID); err != nil {
 		return nil, fmt.Errorf("deactivate: %w", err)
 	}
 	var sess FarmSession
-	err = s.db.QueryRow(ctx, `
+	err = tx.QueryRow(ctx, `
 		INSERT INTO player_farm_sessions (account_id,zone_id,subzone_id,speed_multiplier,is_active)
 		VALUES ($1,$2,$3,1.0,TRUE)
 		RETURNING id,account_id,zone_id,subzone_id,started_at,last_collected,offline_cap_hours,speed_multiplier,is_active`,
-		accountID, zoneID, subZoneID,
-	).Scan(&sess.ID,&sess.AccountID,&sess.ZoneID,&sess.SubZoneID,
-		&sess.StartedAt,&sess.LastCollected,&sess.OfflineCapHours,&sess.SpeedMultiplier,&sess.IsActive)
-	return &sess, err
+		accountID, zoneID, subArg,
+	).Scan(&sess.ID, &sess.AccountID, &sess.ZoneID, &sess.SubZoneID,
+		&sess.StartedAt, &sess.LastCollected, &sess.OfflineCapHours, &sess.SpeedMultiplier, &sess.IsActive)
+	if err != nil {
+		return nil, err
+	}
+	return &sess, tx.Commit(ctx)
 }
 
 func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmReward, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
 	var sess FarmSession
 	var zoneBaseSpeed float64
-	err := s.db.QueryRow(ctx, `
+	var zoneTier int
+	var boostExpiresAt *time.Time
+	err = tx.QueryRow(ctx, `
 		SELECT pfs.id,pfs.account_id,pfs.zone_id,pfs.last_collected,pfs.offline_cap_hours,
-		       pfs.speed_multiplier,fz.base_speed
+		       pfs.speed_multiplier,pfs.boost_expires_at,fz.base_speed,fz.tier
 		FROM player_farm_sessions pfs
 		JOIN farm_zones fz ON fz.id=pfs.zone_id
-		WHERE pfs.account_id=$1 AND pfs.is_active=TRUE`, accountID,
-	).Scan(&sess.ID,&sess.AccountID,&sess.ZoneID,&sess.LastCollected,
-		&sess.OfflineCapHours,&sess.SpeedMultiplier,&zoneBaseSpeed)
+		WHERE pfs.account_id=$1 AND pfs.is_active=TRUE
+		FOR UPDATE OF pfs`, accountID,
+	).Scan(&sess.ID, &sess.AccountID, &sess.ZoneID, &sess.LastCollected,
+		&sess.OfflineCapHours, &sess.SpeedMultiplier, &boostExpiresAt, &zoneBaseSpeed, &zoneTier)
 	if err != nil {
 		return nil, fmt.Errorf("no active session: %w", err)
 	}
@@ -87,13 +126,14 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 		hours = float64(sess.OfflineCapHours)
 	}
 
-	reward := s.calcRewards(hours, zoneBaseSpeed*sess.SpeedMultiplier)
-
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return nil, err
+	// Respect boost_expires_at so expired speed boosts don't stay permanent
+	effectiveMult := sess.SpeedMultiplier
+	if boostExpiresAt != nil && time.Now().After(*boostExpiresAt) {
+		effectiveMult = 1.0
+		_, _ = tx.Exec(ctx, `UPDATE player_farm_sessions SET speed_multiplier = 1.0, boost_expires_at = NULL WHERE id = $1`, sess.ID)
 	}
-	defer tx.Rollback(ctx)
+
+	reward := s.calcRewards(hours, zoneBaseSpeed*effectiveMult)
 
 	_, err = tx.Exec(ctx, `
 		UPDATE account_wallets SET
@@ -111,18 +151,15 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 
 	// Replace placeholder drop IDs with real Season 1 Edition cards matching this zone tier
 	if dropCount := len(reward.CardsDropped); dropCount > 0 {
+		var realIDs []int64
 		rows, err := tx.Query(ctx, `
 			SELECT DISTINCT c.id
 			FROM cards c
 			JOIN card_set_membership csm ON csm.card_id = c.id
 			JOIN editions e ON e.set_name = csm.set_name
 			WHERE e.is_unlocked = TRUE AND e.farm_zone_tier <= $1
-			ORDER BY RANDOM() LIMIT $2`, sess.ZoneID, dropCount)
-		if err != nil {
-			rows, err = tx.Query(ctx, `SELECT id FROM cards ORDER BY RANDOM() LIMIT $1`, dropCount)
-		}
+			ORDER BY RANDOM() LIMIT $2`, zoneTier, dropCount)
 		if err == nil {
-			var realIDs []int64
 			for rows.Next() {
 				var cid int64
 				if rows.Scan(&cid) == nil {
@@ -130,16 +167,28 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 				}
 			}
 			rows.Close()
-			reward.CardsDropped = realIDs
-			for _, cid := range realIDs {
-				tag, err := tx.Exec(ctx, `
-					UPDATE player_cards SET quantity = quantity + 1
-					WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, cid)
-				if err == nil && tag.RowsAffected() == 0 {
-					_, _ = tx.Exec(ctx, `
-						INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable)
-						VALUES ($1, $2, 1, TRUE)`, accountID, cid)
+		}
+		if len(realIDs) == 0 {
+			rows2, err2 := tx.Query(ctx, `SELECT id FROM cards WHERE is_in_pool = TRUE ORDER BY RANDOM() LIMIT $1`, dropCount)
+			if err2 == nil {
+				for rows2.Next() {
+					var cid int64
+					if rows2.Scan(&cid) == nil {
+						realIDs = append(realIDs, cid)
+					}
 				}
+				rows2.Close()
+			}
+		}
+		reward.CardsDropped = realIDs
+		for _, cid := range realIDs {
+			tag, err := tx.Exec(ctx, `
+				UPDATE player_cards SET quantity = quantity + 1
+				WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, cid)
+			if err == nil && tag.RowsAffected() == 0 {
+				_, _ = tx.Exec(ctx, `
+					INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable)
+					VALUES ($1, $2, 1, TRUE)`, accountID, cid)
 			}
 		}
 	}

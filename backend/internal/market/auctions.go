@@ -13,6 +13,11 @@ type PlaceBidRequest struct {
 
 // PlaceBid places a higher bid on an active auction listing, refunding the previous highest bidder.
 func (s *Service) PlaceBid(ctx context.Context, bidderID, listingID string, bidDP int64) error {
+	var lvl int
+	if err := s.db.QueryRow(ctx, `SELECT duelist_level FROM account_progression WHERE account_id = $1`, bidderID).Scan(&lvl); err != nil || lvl < minBuyerLevel {
+		return fmt.Errorf("duelist level %d required to bid on market", minBuyerLevel)
+	}
+
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return err
@@ -24,7 +29,7 @@ func (s *Service) PlaceBid(ctx context.Context, bidderID, listingID string, bidD
 	err = tx.QueryRow(ctx, `
 		SELECT seller_id, mode::text, price_dp
 		FROM market_listings
-		WHERE id = $1 AND status = 'active' AND expires_at > NOW() FOR UPDATE`,
+		WHERE id = $1 AND status = 'active' AND is_rmt = FALSE AND expires_at > NOW() FOR UPDATE`,
 		listingID,
 	).Scan(&sellerID, &mode, &currentPrice)
 	if err != nil {
@@ -33,8 +38,8 @@ func (s *Service) PlaceBid(ctx context.Context, bidderID, listingID string, bidD
 	if mode != "auction" {
 		return fmt.Errorf("listing is not an auction")
 	}
-	if sellerID == bidderID {
-		return fmt.Errorf("cannot bid on your own auction")
+	if s.sameAccountOwner(ctx, tx, sellerID, bidderID) {
+		return fmt.Errorf("cannot bid on your own or linked alt auction")
 	}
 
 	// Find current highest bid

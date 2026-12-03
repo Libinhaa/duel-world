@@ -675,14 +675,26 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
   font-size: 0.78rem; font-weight: 800; color: var(--cyan);
 }
 
-/* Floating Hover-Zoom Card Inspector */
+/* Floating Hover-Zoom Card Inspector (positioned above bottom dock & below toasts) */
 .duel-card-preview {
-  position: fixed; right: 18px; bottom: 18px; z-index: 95; width: 230px;
+  position: fixed; left: 18px; bottom: 68px; z-index: 90; width: 224px;
   background: linear-gradient(160deg, rgba(11,17,34,0.97), rgba(19,28,54,0.97));
   border: 1px solid var(--gold); border-radius: 10px; padding: 10px;
   box-shadow: 0 16px 40px rgba(0,0,0,0.85), 0 0 24px rgba(245,185,53,0.35);
   pointer-events: none; display: flex; flex-direction: column; gap: 6px;
   animation: previewPop 0.14s ease-out;
+}
+.toast { z-index: 115 !important; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+/* Combat animations take priority over idle readyPulse */
+.summoned-card.can-attack.lunge-up { animation: lungeUp 0.34s ease-out !important; }
+.summoned-card.can-attack.lunge-down { animation: lungeDown 0.34s ease-out !important; }
+.summoned-card.can-attack.hit-flash { animation: hitFlash 0.36s ease-out !important; }
+.summoned-card.can-attack.tribute-burst { animation: tributeBurst 0.45s ease-out !important; }
+.grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.activity-drawer { max-width: calc(100vw - 24px); }
+@media (hover: none) {
+  .zoom-btn-card { opacity: 0.88 !important; }
 }
 @keyframes previewPop { from { opacity: 0; transform: translateY(8px) scale(0.95); } to { opacity: 1; transform: none; } }
 .duel-card-preview img {
@@ -751,9 +763,10 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 .mat-spacer { height: calc(44px * var(--board-zoom, 1)); }
 .mat-center-emblem { text-align: center; color: var(--gold); font-size: 1.15rem; opacity: 0.7; }
 
-/* Make sideways DEF cards fit cleanly inside Monster Zones at every zoom level */
+/* Make sideways DEF cards fit cleanly inside Monster Zones with readable upright stats */
 .mat-zone .summoned-card { width: calc(46px * var(--board-zoom, 1)); height: calc(64px * var(--board-zoom, 1)); transition: width 0.2s, height 0.2s; }
-.mat-zone .summoned-card.def-mode { width: calc(42px * var(--board-zoom, 1)); height: calc(58px * var(--board-zoom, 1)); transform: rotate(90deg); }
+.mat-zone .summoned-card.def-mode { width: calc(58px * var(--board-zoom, 1)); height: calc(44px * var(--board-zoom, 1)); transform: none; }
+.mat-zone .summoned-card.def-mode img { transform: rotate(90deg) scale(1.25); }
 .mat-zone.st .set-trap-card {
   width: 34px; height: 48px; border-radius: 3px; border: 1px solid var(--purple);
   box-shadow: 0 0 12px rgba(168,85,247,0.55); object-fit: cover;
@@ -761,7 +774,8 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 
 @media (max-width: 700px) {
   .ygo-mat { gap: 4px; }
-  .mat-zone { height: 58px; }
-  .mat-zone.st, .mat-zone.deck-zone, .mat-zone.extra-zone { height: 44px; }
-  .mat-zone .summoned-card { width: 36px; height: 50px; }
+  .mat-zone { height: calc(58px * var(--board-zoom, 1)); }
+  .mat-zone.st, .mat-zone.deck-zone, .mat-zone.extra-zone { height: calc(44px * var(--board-zoom, 1)); }
+  .mat-zone .summoned-card { width: calc(36px * var(--board-zoom, 1)); height: calc(50px * var(--board-zoom, 1)); }
+  .mat-zone .summoned-card.def-mode { width: calc(46px * var(--board-zoom, 1)); height: calc(36px * var(--board-zoom, 1)); }
 }

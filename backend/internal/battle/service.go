@@ -27,31 +27,55 @@ func NewService(db *pgxpool.Pool) *Service {
 	return &Service{db: db}
 }
 
+// HasAllExodiaPieces enforces official Yu-Gi-Oh! Exodia victory (all 5 distinct pieces in hand).
+func HasAllExodiaPieces(names []string) bool {
+	seen := make(map[string]bool, 5)
+	for _, n := range names {
+		switch n {
+		case "Exodia the Forbidden One",
+			"Right Arm of the Forbidden One",
+			"Left Arm of the Forbidden One",
+			"Right Leg of the Forbidden One",
+			"Left Leg of the Forbidden One":
+			seen[n] = true
+		}
+	}
+	return len(seen) == 5
+}
+
 // RunPvEDuel resolves an authentic, server-side Yu-Gi-Oh! auto-duel with
-// archetype synergies, foil evolution bonuses, spell buffs, trap chain counters,
+// official TCG rules, archetype synergies, foil bonuses, spell/trap chains,
 // stamina regeneration, and real card drops.
 func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDuelRequest) (*DuelResult, error) {
-	// 0. Regenerate & consume 5 stamina
-	if err := s.consumeStamina(ctx, accountID, duelStaminaCost); err != nil {
-		return nil, err
-	}
-
-	// 1. Load NPC & zone difficulty
+	// 1. Validate zone, unlock_level & load NPC difficulty BEFORE consuming stamina
 	var npcName, archetypeFocus string
-	var zoneTier int
+	var zoneTier, unlockLevel int
+	var isActive bool
 	err := s.db.QueryRow(ctx, `
-		SELECT COALESCE(fs.npc_name, 'Shadow Duelist'), COALESCE(fs.archetype_focus, ''), fz.tier
+		SELECT COALESCE(fs.npc_name, 'Shadow Duelist'), COALESCE(fs.archetype_focus, ''), fz.tier, fz.unlock_level, fz.is_active
 		FROM farm_zones fz
 		LEFT JOIN farm_subzones fs ON fs.id = $2 AND fs.zone_id = fz.id
 		WHERE fz.id = $1`, req.ZoneID, req.SubZoneID,
-	).Scan(&npcName, &archetypeFocus, &zoneTier)
-	if err != nil {
-		return nil, fmt.Errorf("invalid farm zone")
+	).Scan(&npcName, &archetypeFocus, &zoneTier, &unlockLevel, &isActive)
+	if err != nil || !isActive {
+		return nil, fmt.Errorf("invalid or inactive farm zone")
+	}
+	var playerLvl int
+	if err := s.db.QueryRow(ctx, `SELECT duelist_level FROM account_progression WHERE account_id = $1`, accountID).Scan(&playerLvl); err != nil {
+		playerLvl = 1
+	}
+	if playerLvl < unlockLevel {
+		return nil, fmt.Errorf("duelist level %d required for this zone (current: %d)", unlockLevel, playerLvl)
 	}
 
-	// 2. Load player's active deck (with foil_level + image_url_small + archetype)
+	// 2. Load player's active deck BEFORE consuming stamina
 	deckCards, strategy, err := s.loadPlayerDeck(ctx, accountID, req.DeckID)
 	if err != nil {
+		return nil, err
+	}
+
+	// 3. Regenerate & consume 5 stamina atomically
+	if err := s.consumeStamina(ctx, accountID, duelStaminaCost); err != nil {
 		return nil, err
 	}
 
@@ -112,41 +136,50 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 	}
 	drawCards(5)
 
-	var pField, nField []duelCard
+	var pField, nField, setTraps []duelCard
 	turn := 0
-	maxTurns := 16
+	maxTurns := 18
 	spellBuffATK := 0
 	exodiaWin := false
 
 	for playerLP > 0 && npcLP > 0 && turn < maxTurns {
 		turn++
-		// Draw Phase (Exodia strategy draws 2 cards/turn)
-		if strategy == "Exodia" {
-			drawCards(2)
-		} else {
-			drawCards(1)
+		// Official Rule: Going-1st player skips Turn 1 Draw Phase
+		if turn > 1 {
+			drawCount := 1
+			if strategy == "Exodia" {
+				drawCount = 2
+			}
+			if len(pDeck) == 0 {
+				playerLP = 0
+				events = append(events, DuelEvent{
+					Turn: turn, Actor: "system", Action: "system",
+					PlayerLP: 0, OpponentLP: npcLP,
+					Details: "💀 DECK OUT! No cards left to draw.",
+				})
+				break
+			}
+			drawCards(drawCount)
 		}
 
-		// Check Exodia 5-piece instant win
-		exodiaPieces := 0
-		for _, hc := range pHand {
-			if strings.Contains(hc.Name, "Forbidden One") {
-				exodiaPieces++
-			}
+		// Check Exodia 5 distinct pieces instant win
+		handNames := make([]string, len(pHand))
+		for i, hc := range pHand {
+			handNames[i] = hc.Name
 		}
-		if exodiaPieces >= 5 {
+		if HasAllExodiaPieces(handNames) {
 			npcLP = 0
 			exodiaWin = true
 			events = append(events, DuelEvent{
 				Turn: turn, Actor: "player", Action: "direct_attack",
 				Card: "Exodia the Forbidden One", Damage: 8000,
 				PlayerLP: playerLP, OpponentLP: 0,
-				Details: "✨ EXODIA, OBLITERATE!! All 5 pieces assembled in hand — INSTANT VICTORY!",
+				Details: "✨ EXODIA, OBLITERATE!! All 5 distinct pieces assembled in hand — INSTANT VICTORY!",
 			})
 			break
 		}
 
-		// Main Phase 1: Play a Spell from hand if available
+		// Main Phase 1: Play a Spell or Set a Trap from hand
 		for idx, hc := range pHand {
 			if strings.Contains(hc.CardType, "Spell") {
 				pHand = append(pHand[:idx], pHand[idx+1:]...)
@@ -158,16 +191,25 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 						PlayerLP: playerLP, OpponentLP: npcLP,
 						Details: fmt.Sprintf("✨ Activated %s! All your monsters gain +400 ATK!", hc.Name),
 					})
-				} else if strings.Contains(hc.Name, "Hole") || strings.Contains(hc.Name, "Raigeki") || strings.Contains(hc.Name, "Fissure") {
+				} else if strings.Contains(hc.Name, "Dark Hole") {
+					pField = nil
 					nField = nil
 					events = append(events, DuelEvent{
 						Turn: turn, Actor: "player", Action: "spell",
 						Card: hc.Name, CardImage: hc.ImageURL,
 						PlayerLP: playerLP, OpponentLP: npcLP,
-						Details: fmt.Sprintf("💥 Activated %s! Destroyed all opponent monsters!", hc.Name),
+						Details: "💥 Activated Dark Hole! Destroyed ALL monsters on both sides!",
+					})
+				} else if strings.Contains(hc.Name, "Raigeki") || strings.Contains(hc.Name, "Fissure") {
+					nField = nil
+					events = append(events, DuelEvent{
+						Turn: turn, Actor: "player", Action: "spell",
+						Card: hc.Name, CardImage: hc.ImageURL,
+						PlayerLP: playerLP, OpponentLP: npcLP,
+						Details: fmt.Sprintf("💥 Activated %s! Destroyed opponent's monsters!", hc.Name),
 					})
 				} else {
-					burn := 500 + rand.Intn(350)
+					burn := 500
 					npcLP = maxInt(0, npcLP-burn)
 					events = append(events, DuelEvent{
 						Turn: turn, Actor: "player", Action: "spell",
@@ -177,53 +219,80 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 					})
 				}
 				break
+			} else if strings.Contains(hc.CardType, "Trap") && len(setTraps) < maxSpellTrapZones {
+				pHand = append(pHand[:idx], pHand[idx+1:]...)
+				setTraps = append(setTraps, hc)
+				events = append(events, DuelEvent{
+					Turn: turn, Actor: "player", Action: "trap_set", Card: hc.Name,
+					PlayerLP: playerLP, OpponentLP: npcLP,
+					Details: fmt.Sprintf("🟣 Set Trap Card [%s] face-down.", hc.Name),
+				})
+				break
 			}
 		}
 		if npcLP == 0 {
 			break
 		}
 
-		// Main Phase 1: Normal Summon (Lv 1-4) or Tribute Summon (Lv 5+ if monster on field)
+		// Main Phase 1: Normal Summon (Lv 1-4) or Tribute Summon (Lv 5-6 = 1 tribute, Lv 7+ = 2 tributes) up to 5 zones
 		bestIdx := -1
 		bestATK := -1
-		isTribute := false
+		reqTribs := 0
 		for idx, hc := range pHand {
-			if strings.Contains(hc.CardType, "Spell") || strings.Contains(hc.CardType, "Trap") {
+			if strings.Contains(hc.CardType, "Spell") || strings.Contains(hc.CardType, "Trap") ||
+				strings.Contains(hc.CardType, "Fusion") || strings.Contains(hc.CardType, "Synchro") ||
+				strings.Contains(hc.CardType, "XYZ") || strings.Contains(hc.CardType, "Link") {
 				continue
 			}
-			canSummon := hc.Level <= 4 || (hc.Level >= 5 && len(pField) >= 1)
+			rt := RequiredTributes(hc.Level)
+			canSummon := len(pField) >= rt && (rt > 0 || len(pField) < maxMonsterZones)
 			if canSummon && hc.ATK > bestATK {
 				bestATK = hc.ATK
 				bestIdx = idx
-				isTribute = hc.Level >= 5
+				reqTribs = rt
 			}
 		}
-		if bestIdx >= 0 && len(pField) < 3 {
+		if bestIdx >= 0 {
 			summoned := pHand[bestIdx]
 			pHand = append(pHand[:bestIdx], pHand[bestIdx+1:]...)
-			if isTribute && len(pField) > 0 {
-				tributed := pField[0]
-				pField = append(pField[1:], summoned)
+			if reqTribs > 0 {
+				pField = append(pField[reqTribs:], summoned)
+				events = append(events, DuelEvent{
+					Turn: turn, Actor: "player", Action: "tribute_summon",
+					Card: summoned.Name, CardImage: summoned.ImageURL, CardATK: summoned.ATK,
+					PlayerLP: playerLP, OpponentLP: npcLP,
+					Details: fmt.Sprintf("★ TRIBUTE SUMMON (%d Tribute)! Summoned %s (%d ATK)!", reqTribs, summoned.Name, summoned.ATK),
+				})
+			} else {
+				pField = append(pField, summoned)
 				events = append(events, DuelEvent{
 					Turn: turn, Actor: "player", Action: "summon",
 					Card: summoned.Name, CardImage: summoned.ImageURL, CardATK: summoned.ATK,
 					PlayerLP: playerLP, OpponentLP: npcLP,
-					Details: fmt.Sprintf("★ TRIBUTE SUMMON! Tributed %s to summon %s (%d ATK)!", tributed.Name, summoned.Name, summoned.ATK),
+					Details: fmt.Sprintf("⚔️ Normal Summoned %s (%d ATK)!", summoned.Name, summoned.ATK),
 				})
-			} else {
-				pField = append(pField, summoned)
 			}
-		} else if len(pField) == 0 {
-			// Fallback summon from monster pool so board never stalls
-			pField = append(pField, pMonsters[rand.Intn(len(pMonsters))])
 		}
 
-		// Opponent summons a monster if their board has room
-		if len(nField) < 2 {
-			nField = append(nField, npcDeck[rand.Intn(len(npcDeck))])
+		// Opponent summons a monster if their board has room (respecting 5 zones)
+		if len(nField) < maxMonsterZones && len(npcDeck) > 0 {
+			cand := npcDeck[rand.Intn(len(npcDeck))]
+			rt := RequiredTributes(cand.Level)
+			if len(nField) >= rt {
+				if rt > 0 {
+					nField = append(nField[rt:], cand)
+				} else {
+					nField = append(nField, cand)
+				}
+			}
 		}
 
-		// Battle Phase: strongest monster on each side clashes
+		// Official Rule: Turn 1 player cannot attack
+		if turn == 1 || len(pField) == 0 {
+			continue
+		}
+
+		// Battle Phase: Resolve with exact official Yu-Gi-Oh! battle rules
 		pMon := pField[len(pField)-1]
 		pPower := effectivePower(pMon, strategy, true) + spellBuffATK
 		if activeSynergy != "" && pMon.Archetype == activeSynergy {
@@ -233,68 +302,66 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 			pPower += (pPower * pMon.FoilLevel * 5) / 100
 		}
 
-		// Direct attack if opponent's board was wiped!
 		if len(nField) == 0 {
-			dmg := maxInt(500, pPower)
-			npcLP = maxInt(0, npcLP-dmg)
+			npcLP = maxInt(0, npcLP-pPower)
 			events = append(events, DuelEvent{
 				Turn: turn, Actor: "player", Action: "direct_attack",
 				Card: pMon.Name, CardImage: pMon.ImageURL, CardATK: pPower,
-				Damage: dmg, PlayerLP: playerLP, OpponentLP: npcLP,
-				Details: fmt.Sprintf("💥 DIRECT ATTACK! %s struck directly for %d damage!", pMon.Name, dmg),
+				Damage: pPower, PlayerLP: playerLP, OpponentLP: npcLP,
+				Details: fmt.Sprintf("💥 DIRECT ATTACK! %s struck directly for %d exact damage!", pMon.Name, pPower),
 			})
 			continue
 		}
 
 		nMon := nField[len(nField)-1]
-		nPower := effectivePower(nMon, "Balanced", false) + (zoneTier-1)*200
+		nPower := effectivePower(nMon, "Balanced", false) + (zoneTier-1)*150
+		out := ResolveOfficialBattle(pPower, nPower, nMon.DEF, "ATK")
 
-		if pPower >= nPower {
-			dmg := maxInt(350, pPower-nPower)
-			nField = nField[:len(nField)-1] // opponent monster sent to Graveyard
-			action := "attack"
-			if len(pField) >= 2 {
-				// Second monster on board follows up with a bonus direct strike!
-				dmg += 350
-				action = "direct_attack"
-			}
-			npcLP = maxInt(0, npcLP-dmg)
+		if out.AttackerDestroyed && !out.DefenderDestroyed && len(setTraps) > 0 {
+			tr := setTraps[0]
+			setTraps = setTraps[1:]
+			nField = nField[:len(nField)-1]
 			events = append(events, DuelEvent{
-				Turn: turn, Actor: "player", Action: action,
+				Turn: turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL,
+				OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
+				PlayerLP: playerLP, OpponentLP: npcLP,
+				Details: fmt.Sprintf("⚡ CHAIN LINK 2! Set Trap [%s] negated the counter-attack and destroyed %s!", tr.Name, nMon.Name),
+			})
+			continue
+		}
+
+		npcLP = maxInt(0, npcLP-out.DefenderDamage)
+		playerLP = maxInt(0, playerLP-out.AttackerDamage)
+		if out.DefenderDestroyed {
+			nField = nField[:len(nField)-1]
+		}
+		if out.AttackerDestroyed {
+			pField = pField[:len(pField)-1]
+		}
+		if out.AttackerDestroyed && out.DefenderDestroyed {
+			events = append(events, DuelEvent{
+				Turn: turn, Actor: "player", Action: "attack",
 				Card: pMon.Name, CardImage: pMon.ImageURL, CardATK: pPower,
 				OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
-				Damage: dmg, PlayerLP: playerLP, OpponentLP: npcLP,
-				Details: fmt.Sprintf("%s (%d ATK) destroyed %s (%d ATK) for %d damage!", pMon.Name, pPower, nMon.Name, nPower, dmg),
+				PlayerLP: playerLP, OpponentLP: npcLP,
+				Details: fmt.Sprintf("💥 DOUBLE KO! %s (%d ATK) and %s (%d ATK) destroyed each other (0 damage)!", pMon.Name, pPower, nMon.Name, nPower),
 			})
-		} else {
-			trapChance := 0.30
-			if strategy == "Control" {
-				trapChance = 0.48
-			}
-			if len(pTraps) > 0 && rand.Float64() < trapChance {
-				tr := pTraps[rand.Intn(len(pTraps))]
-				reflectDmg := maxInt(450, nPower/2)
-				nField = nField[:len(nField)-1]
-				npcLP = maxInt(0, npcLP-reflectDmg)
-				events = append(events, DuelEvent{
-					Turn: turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
-					Card: tr.Name, CardImage: tr.ImageURL,
-					OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
-					Damage: reflectDmg, PlayerLP: playerLP, OpponentLP: npcLP,
-					Details: fmt.Sprintf("⚡ CHAIN LINK 2! %s negated & destroyed %s, reflecting %d damage!", tr.Name, nMon.Name, reflectDmg),
-				})
-				continue
-			}
-
-			dmg := maxInt(300, nPower-pPower)
-			pField = pField[:len(pField)-1] // your monster sent to Graveyard
-			playerLP = maxInt(0, playerLP-dmg)
+		} else if out.DefenderDestroyed {
+			events = append(events, DuelEvent{
+				Turn: turn, Actor: "player", Action: "attack",
+				Card: pMon.Name, CardImage: pMon.ImageURL, CardATK: pPower,
+				OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
+				Damage: out.DefenderDamage, PlayerLP: playerLP, OpponentLP: npcLP,
+				Details: fmt.Sprintf("%s (%d ATK) destroyed %s (%d ATK) for %d exact damage!", pMon.Name, pPower, nMon.Name, nPower, out.DefenderDamage),
+			})
+		} else if out.AttackerDestroyed {
 			events = append(events, DuelEvent{
 				Turn: turn, Actor: "opponent", Action: "attack",
 				Card: pMon.Name, CardImage: pMon.ImageURL, CardATK: pPower,
 				OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
-				Damage: dmg, PlayerLP: playerLP, OpponentLP: npcLP,
-				Details: fmt.Sprintf("%s (%d ATK) overpowered %s (%d ATK) for %d damage!", nMon.Name, nPower, pMon.Name, pPower, dmg),
+				Damage: out.AttackerDamage, PlayerLP: playerLP, OpponentLP: npcLP,
+				Details: fmt.Sprintf("%s (%d ATK) overpowered %s (%d ATK) for %d exact damage!", nMon.Name, nPower, pMon.Name, pPower, out.AttackerDamage),
 			})
 		}
 	}
@@ -406,14 +473,20 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 }
 
 func (s *Service) consumeStamina(ctx context.Context, accountID string, cost int) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
 	var cur, maxS, regen int
 	var lastUpd time.Time
-	err := s.db.QueryRow(ctx, `
+	err = tx.QueryRow(ctx, `
 		SELECT current, max_stamina, regen_rate, last_updated
-		FROM player_stamina WHERE account_id = $1`, accountID,
+		FROM player_stamina WHERE account_id = $1 FOR UPDATE`, accountID,
 	).Scan(&cur, &maxS, &regen, &lastUpd)
 	if err != nil {
-		return nil // gracefully skip if row missing
+		return fmt.Errorf("stamina record unavailable: %w", err)
 	}
 	mins := int(time.Since(lastUpd).Minutes())
 	if mins > 0 {
@@ -425,10 +498,12 @@ func (s *Service) consumeStamina(ctx context.Context, accountID string, cost int
 	if cur < cost {
 		return fmt.Errorf("not enough stamina (%d/%d ⚡ — wait to regen or refill in Shop)", cur, maxS)
 	}
-	_, err = s.db.Exec(ctx, `
+	if _, err = tx.Exec(ctx, `
 		UPDATE player_stamina SET current = $1, last_updated = NOW() WHERE account_id = $2`,
-		cur-cost, accountID)
-	return err
+		cur-cost, accountID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
 }
 
 func (s *Service) ListDuelLogs(ctx context.Context, accountID string) ([]DuelResult, error) {
@@ -471,11 +546,15 @@ func (s *Service) loadPlayerDeck(ctx context.Context, accountID, deckID string) 
 
 	rows, err := s.db.Query(ctx, `
 		SELECT c.id, c.name, c.card_type, COALESCE(c.atk, 0), COALESCE(c.def, 0), COALESCE(c.level, 0),
-		       COALESCE(c.archetype, ''), COALESCE(c.image_url_small, ''), COALESCE(pc.foil_level, 0)
+		       COALESCE(c.archetype, ''), COALESCE(c.attribute, ''), COALESCE(c.race, ''),
+		       COALESCE(c.description, ''), COALESCE(c.image_url_small, ''), COALESCE(c.image_url, ''),
+		       dc.quantity, COALESCE(MAX(pc.foil_level), 0)
 		FROM deck_cards dc
 		JOIN cards c ON c.id = dc.card_id
 		LEFT JOIN player_cards pc ON pc.card_id = c.id AND pc.account_id = $2
-		WHERE dc.deck_id = $1 AND dc.zone = 'main'`, resolvedID, accountID)
+		WHERE dc.deck_id = $1 AND dc.zone = 'main'
+		GROUP BY c.id, c.name, c.card_type, c.atk, c.def, c.level, c.archetype, c.attribute, c.race, c.description, c.image_url_small, c.image_url, dc.quantity`,
+		resolvedID, accountID)
 	if err != nil {
 		return nil, "", err
 	}
@@ -484,8 +563,15 @@ func (s *Service) loadPlayerDeck(ctx context.Context, accountID, deckID string) 
 	var cards []duelCard
 	for rows.Next() {
 		var c duelCard
-		if err := rows.Scan(&c.ID, &c.Name, &c.CardType, &c.ATK, &c.DEF, &c.Level, &c.Archetype, &c.ImageURL, &c.FoilLevel); err == nil {
-			cards = append(cards, c)
+		var qty int
+		if err := rows.Scan(&c.ID, &c.Name, &c.CardType, &c.ATK, &c.DEF, &c.Level,
+			&c.Archetype, &c.Attribute, &c.Race, &c.Desc, &c.ImageURL, &c.ImageFull, &qty, &c.FoilLevel); err == nil {
+			if qty <= 0 {
+				qty = 1
+			}
+			for q := 0; q < qty; q++ {
+				cards = append(cards, c)
+			}
 		}
 	}
 	if len(cards) == 0 {

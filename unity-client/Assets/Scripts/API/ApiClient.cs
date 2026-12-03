@@ -27,7 +27,12 @@ namespace DuelWorld.API
 
         public Task<T> Post<T>(string endpoint, object body) => SendJson<T>("POST", endpoint, body);
         public Task<T> Put<T>(string endpoint, object body)  => SendJson<T>("PUT", endpoint, body);
-        public Task<T> Delete<T>(string endpoint)            => Send<T>(UnityWebRequest.Delete(baseUrl + endpoint));
+        public Task<T> Delete<T>(string endpoint)
+        {
+            var req = UnityWebRequest.Delete(baseUrl + endpoint);
+            req.downloadHandler = new DownloadHandlerBuffer();
+            return Send<T>(req);
+        }
 
         private Task<T> SendJson<T>(string method, string endpoint, object body)
         {
@@ -61,12 +66,19 @@ namespace DuelWorld.API
 
     public static class DeviceInfo
     {
-        public static string Fingerprint => Convert.ToBase64String(
-            Encoding.UTF8.GetBytes(
-                SystemInfo.deviceUniqueIdentifier +
-                SystemInfo.processorType +
-                SystemInfo.graphicsDeviceName
-            )
-        )[..32];
+        public static string Fingerprint
+        {
+            get
+            {
+                var raw = Convert.ToBase64String(
+                    Encoding.UTF8.GetBytes(
+                        (SystemInfo.deviceUniqueIdentifier ?? "dev") +
+                        (SystemInfo.processorType ?? "cpu") +
+                        (SystemInfo.graphicsDeviceName ?? "gpu")
+                    )
+                );
+                return raw.Length > 32 ? raw[..32] : raw;
+            }
+        }
     }
 }

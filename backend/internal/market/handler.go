@@ -18,8 +18,14 @@ func (h *Handler) ListListings(c *fiber.Ctx) error {
 	cardID, _ := strconv.ParseInt(c.Query("card_id", "0"), 10, 64)
 	limit, _ := strconv.Atoi(c.Query("limit", "24"))
 	offset, _ := strconv.Atoi(c.Query("offset", "0"))
+	if limit <= 0 {
+		limit = 24
+	}
 	if limit > 100 {
 		limit = 100
+	}
+	if offset < 0 {
+		offset = 0
 	}
 
 	listings, err := h.svc.ListListings(c.Context(), cardID, c.Query("archetype"), c.Query("mode"), limit, offset)
