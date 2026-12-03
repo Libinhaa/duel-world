@@ -169,7 +169,23 @@ function switchTab(tabName) {
   if (tabName === 'market') { safeRun(loadDPMarket); safeRun(loadRMT); safeRun(loadTrades); }
   if (tabName === 'store') safeRun(loadStore);
 }
-document.querySelectorAll('.side-btn').forEach(btn => { btn.onclick = () => switchTab(btn.dataset.tab); });
+document.querySelectorAll('.side-btn').forEach(btn => {
+  btn.onclick = () => {
+    playSFX('click');
+    switchTab(btn.dataset.tab);
+  };
+});
+(function initSidebarCollapse() {
+  const sb = document.getElementById('mainSidebar');
+  const btn = document.getElementById('sidebarCollapseBtn');
+  if (!sb || !btn) return;
+  if (localStorage.getItem('dw_sidebar_collapsed') === '1') sb.classList.add('collapsed');
+  btn.onclick = () => {
+    sb.classList.toggle('collapsed');
+    localStorage.setItem('dw_sidebar_collapsed', sb.classList.contains('collapsed') ? '1' : '0');
+    playSFX('click');
+  };
+})();
 document.getElementById('dockDeckBtn').onclick = () => switchTab('decks');
 document.getElementById('dockCardsBtn').onclick = () => switchTab('collection');
 document.getElementById('dockQuestsBtn').onclick = () => switchTab('farm');
