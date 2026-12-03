@@ -1,26 +1,13 @@
-// ==================== PvE MODES HUB (CAMPAIGN MASTERY, TOWER, BOSS RAIDS, PUZZLES) ====================
+// ==================== EXCLUSIVE GAME MODES HUB (CAMPAIGN, MILLENNIUM TOWER, SHADOW RAID, PUZZLES) ====================
 (function () {
   const $ = (id) => document.getElementById(id);
+
+  let campaignCache = [];
+  let campaignTierFilter = 'all';
 
   function starsStr(n) {
     return '★'.repeat(Math.max(0, Math.min(3, n))) + '☆'.repeat(Math.max(0, 3 - Math.min(3, n)));
   }
-
-  function switchPveMode(mode) {
-    document.querySelectorAll('#pveModeTabs button').forEach(b => b.classList.toggle('active', b.dataset.pve === mode));
-    document.querySelectorAll('.pve-subpanel').forEach(p => p.classList.toggle('hidden', p.id !== 'pve-' + mode));
-    if (mode === 'campaign') loadPveCampaign();
-    if (mode === 'tower') loadPveTower();
-    if (mode === 'raid') loadPveRaid();
-    if (mode === 'puzzles') loadPvePuzzles();
-  }
-
-  document.getElementById('pveModeTabs')?.addEventListener('click', (e) => {
-    const btn = e.target.closest('button[data-pve]');
-    if (!btn) return;
-    playSFX('click');
-    switchPveMode(btn.dataset.pve);
-  });
 
   // Energy cost is currently disabled (0⚡) across all PvE modes
   const diffSel = $('duelDifficultySelect');
@@ -30,69 +17,174 @@
   }
   diffSel?.addEventListener('change', syncDifficultyLabels);
 
-  // ---------- 1. CAMPAIGN MASTERY & QUICK-SWEEP ----------
+  // ---------- 1. EXCLUSIVE CAMPAIGN MASTERY WINDOW ----------
+  function renderCampaignGrid() {
+    const box = $('pveCampaignGrid');
+    if (!box) return;
+    const q = ($('campaignSearchInput')?.value || '').trim().toLowerCase();
+
+    const filtered = campaignCache.filter(sz => {
+      if (campaignTierFilter === 'spotlight' && !sz.is_spotlight) return false;
+      if (campaignTierFilter === 'sweep' && sz.normal_stars < 3 && sz.hard_stars < 3 && sz.shadow_stars < 3) return false;
+      if (/^[1-5]$/.test(campaignTierFilter) && String(sz.zone_tier) !== campaignTierFilter) return false;
+      if (q) {
+        const hay = `${sz.npc_name} ${sz.zone_name} ${sz.name} ${sz.archetype_focus || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    box.innerHTML = '';
+    if (!filtered.length) {
+      box.innerHTML = '<div class="chamfer-panel muted" style="grid-column:1/-1;text-align:center;padding:26px;">No guardians match the current filter.</div>';
+      return;
+    }
+
+    filtered.forEach(sz => {
+      const div = document.createElement('div');
+      div.className = `pve-card ${sz.is_spotlight ? 'spotlight' : ''}`;
+      const canSweepN = sz.normal_stars >= 3;
+      const canSweepH = sz.hard_stars >= 3;
+      const canSweepS = sz.shadow_stars >= 3;
+      const bestSweepDiff = canSweepS ? 'shadow' : canSweepH ? 'hard' : canSweepN ? 'normal' : '';
+      const pityPct = Math.min(100, Math.round(((sz.pity_counter || 0) / 10) * 100));
+
+      div.innerHTML = `
+        <div class="row-between">
+          <strong class="cinzel" style="font-size:0.94rem;color:var(--gold-bright);">${escapeHtml(sz.npc_name)}</strong>
+          ${sz.is_spotlight ? '<span class="pve-pill hot">🔥 2x SPOTLIGHT</span>' : `<span class="pve-pill">Tier ${sz.zone_tier}</span>`}
+        </div>
+        <div class="muted" style="font-size:0.76rem;margin:3px 0 8px;">${escapeHtml(sz.zone_name)} • ${escapeHtml(sz.name)} • <span style="color:var(--cyan);">${escapeHtml(sz.archetype_focus || 'Mixed')}</span></div>
+        <div class="pve-stars-row">
+          <span>Normal <b class="gold-txt">${starsStr(sz.normal_stars)}</b></span>
+          <span>Hard <b class="cyan-txt">${starsStr(sz.hard_stars)}</b></span>
+          <span>Shadow <b class="purp-txt">${starsStr(sz.shadow_stars)}</b></span>
+        </div>
+        <div style="margin:8px 0 10px;">
+          <div class="row-between" style="font-size:0.71rem;margin-bottom:3px;">
+            <span class="muted">Wins: <strong>${sz.total_wins}</strong></span>
+            <span class="muted">UR Pity: <strong>${sz.pity_counter}/10</strong></span>
+          </div>
+          <div class="pity-track"><div class="pity-fill" style="width:${pityPct}%;"></div></div>
+        </div>
+        <div class="row-between" style="gap:6px;flex-wrap:wrap;margin-top:auto;">
+          <button class="btn-cyan sm duel-now-btn">⚔️ Duel in Arena</button>
+          <div class="btn-row">
+            ${bestSweepDiff
+              ? `<button class="btn-gold sm sweep-1-btn">⚡ Sweep 1x</button><button class="btn-ghost sm sweep-3-btn">⚡ 3x</button>`
+              : '<span class="muted" style="font-size:0.7rem;">3★ unlocks Sweep</span>'}
+          </div>
+        </div>
+      `;
+
+      div.querySelector('.duel-now-btn').onclick = () => {
+        playSFX('click');
+        if (typeof activeZoneId !== 'undefined') activeZoneId = sz.zone_id;
+        if (typeof populateRivalsForZone === 'function') populateRivalsForZone(sz.zone_id);
+        const sel = $('rivalSelect');
+        if (sel) {
+          sel.value = String(sz.subzone_id);
+          sel.dispatchEvent(new Event('change'));
+        }
+        if (typeof switchTab === 'function') switchTab('farm');
+        document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        toast(`⚔️ Ready to battle ${sz.npc_name} in the Duel Arena!`);
+      };
+
+      const doSweep = async (runs) => {
+        try {
+          const { sweep } = await api('/pve/sweep', 'POST', { subzone_id: sz.subzone_id, difficulty: bestSweepDiff, runs });
+          playSFX('victory');
+          const drops = (sweep.cards_dropped || []).map(c => c.name).join(', ');
+          toast(`⚡ Swept ${sz.npc_name} (${sweep.difficulty} x${runs}): +${sweep.dp_awarded} DP, +${sweep.xp_awarded} XP${sweep.shadow_essence ? `, +${sweep.shadow_essence} Essence` : ''}${drops ? ` • 🎁 ${drops}` : ''}!`);
+          refreshHUD();
+          loadPveCampaign();
+        } catch (e) { playSFX('error'); toast(e.message); }
+      };
+      div.querySelector('.sweep-1-btn')?.addEventListener('click', () => doSweep(1));
+      div.querySelector('.sweep-3-btn')?.addEventListener('click', () => doSweep(3));
+      box.appendChild(div);
+    });
+  }
+
   async function loadPveCampaign() {
     const box = $('pveCampaignGrid');
     if (!box) return;
     try {
       const { subzones, total_stars, max_stars } = await api('/pve/campaign');
-      if ($('pveTotalStars')) $('pveTotalStars').textContent = `★ ${total_stars} / ${max_stars} Campaign Stars`;
-      box.innerHTML = '';
-      (subzones || []).forEach(sz => {
-        const div = document.createElement('div');
-        div.className = `pve-card ${sz.is_spotlight ? 'spotlight' : ''}`;
-        const canSweepN = sz.normal_stars >= 3;
-        const canSweepH = sz.hard_stars >= 3;
-        const canSweepS = sz.shadow_stars >= 3;
-        const bestSweepDiff = canSweepS ? 'shadow' : canSweepH ? 'hard' : canSweepN ? 'normal' : '';
-        div.innerHTML = `
-          <div class="row-between">
-            <strong class="cinzel" style="font-size:0.88rem;color:var(--gold-bright);">${escapeHtml(sz.npc_name)}</strong>
-            ${sz.is_spotlight ? '<span class="pve-pill hot">🔥 2x SPOTLIGHT</span>' : `<span class="pve-pill">Tier ${sz.zone_tier}</span>`}
-          </div>
-          <div class="muted" style="font-size:0.74rem;margin:2px 0 6px;">${escapeHtml(sz.zone_name)} • ${escapeHtml(sz.name)} (${escapeHtml(sz.archetype_focus || 'Mixed')})</div>
-          <div class="pve-stars-row">
-            <span>Normal: <b class="gold-txt">${starsStr(sz.normal_stars)}</b></span>
-            <span>Hard: <b class="cyan-txt">${starsStr(sz.hard_stars)}</b></span>
-            <span>Shadow: <b class="purp-txt">${starsStr(sz.shadow_stars)}</b></span>
-          </div>
-          <div class="row-between" style="margin-top:8px;">
-            <span class="muted" style="font-size:0.72rem;">Wins: ${sz.total_wins} • Pity: ${sz.pity_counter}/10</span>
-            ${bestSweepDiff
-              ? `<button class="btn-gold sm sweep-btn">⚡ Quick-Sweep (${bestSweepDiff})</button>`
-              : '<span class="muted" style="font-size:0.7rem;">Reach 3★ to unlock Sweep</span>'}
-          </div>
-        `;
-        const sBtn = div.querySelector('.sweep-btn');
-        if (sBtn) {
-          sBtn.onclick = async () => {
-            try {
-              const { sweep } = await api('/pve/sweep', 'POST', { subzone_id: sz.subzone_id, difficulty: bestSweepDiff, runs: 1 });
-              playSFX('victory');
-              const drops = (sweep.cards_dropped || []).map(c => c.name).join(', ');
-              toast(`⚡ Swept ${sz.npc_name} (${sweep.difficulty}): +${sweep.dp_awarded} DP, +${sweep.xp_awarded} XP${sweep.shadow_essence ? `, +${sweep.shadow_essence} Essence` : ''}${drops ? ` • 🎁 ${drops}` : ''}!`);
-              refreshHUD(); loadPveCampaign();
-            } catch (e) { playSFX('error'); toast(e.message); }
-          };
-        }
-        box.appendChild(div);
-      });
+      campaignCache = subzones || [];
+      const mastered = campaignCache.filter(s => s.normal_stars >= 3 || s.hard_stars >= 3 || s.shadow_stars >= 3).length;
+      const spotlight = campaignCache.find(s => s.is_spotlight);
+      const pct = Math.min(100, Math.round(((total_stars || 0) / Math.max(1, max_stars || 135)) * 100));
+
+      if ($('pveTotalStars')) $('pveTotalStars').textContent = `★ ${total_stars} / ${max_stars}`;
+      if ($('pveMasteredCount')) $('pveMasteredCount').textContent = `${mastered} / ${campaignCache.length} Stages`;
+      if ($('pveSpotlightName')) $('pveSpotlightName').textContent = spotlight ? spotlight.npc_name : 'None';
+      if ($('pveStarsProgressFill')) $('pveStarsProgressFill').style.width = `${pct}%`;
+
+      renderCampaignGrid();
     } catch (e) { box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`; }
   }
 
-  // ---------- 2. MILLENNIUM TOWER (50 FLOORS) ----------
+  $('campaignTierFilters')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-tier]');
+    if (!btn) return;
+    playSFX('click');
+    campaignTierFilter = btn.dataset.tier;
+    document.querySelectorAll('#campaignTierFilters .filter-pill').forEach(b => b.classList.toggle('active', b === btn));
+    renderCampaignGrid();
+  });
+  $('campaignSearchInput')?.addEventListener('input', renderCampaignGrid);
+
+  // ---------- 2. EXCLUSIVE MILLENNIUM TOWER WINDOW (50 FLOORS) ----------
   function renderTower(t) {
     if (!t) return;
-    $('towerFloorBadge').textContent = `FLOOR ${t.current_floor} / 50`;
-    $('towerBestBadge').textContent = `Best: F${t.best_floor}`;
-    $('towerLPBadge').textContent = `Carry-Over LP: ${t.current_lp} / 8000`;
-    $('towerBossInfo').innerHTML = `
-      <strong style="color:${t.is_boss_floor ? 'var(--gold-bright)' : 'var(--cyan)'};">${t.is_boss_floor ? '👑 BOSS FLOOR: ' : '⚔️ '}${escapeHtml(t.floor_boss)}</strong>
-      <div class="muted" style="margin-top:3px;">Active Modifier: <strong>${escapeHtml(t.floor_modifier)}</strong>${t.active_blessing ? ` • Blessing: <strong style="color:var(--green)">+250 ATK (${t.blessing_floors_left}F left)</strong>` : ''}</div>
-    `;
+    const lpPct = Math.max(0, Math.min(100, Math.round((t.current_lp / 8000) * 100)));
+    if ($('towerFloorBadge')) $('towerFloorBadge').textContent = `FLOOR ${t.current_floor} / 50`;
+    if ($('towerBestBadge')) $('towerBestBadge').textContent = `F${t.best_floor}`;
+    if ($('towerLPBadge')) $('towerLPBadge').textContent = `${t.current_lp} / 8000`;
+    if ($('towerLPPctText')) $('towerLPPctText').textContent = `${lpPct}%`;
+    if ($('towerLPBarFill')) $('towerLPBarFill').style.width = `${lpPct}%`;
+
+    if ($('towerBossInfo')) {
+      $('towerBossInfo').innerHTML = `
+        <div class="row-between" style="flex-wrap:wrap;gap:6px;">
+          <strong class="cinzel" style="font-size:1.02rem;color:${t.is_boss_floor ? 'var(--gold-bright)' : 'var(--cyan)'};">
+            ${t.is_boss_floor ? '👑 BOSS FLOOR ' + t.current_floor + ': ' : '⚔️ FLOOR ' + t.current_floor + ': '}${escapeHtml(t.floor_boss)}
+          </strong>
+          ${t.is_boss_floor ? '<span class="pve-pill hot">🏛️ SANCTUARY + SC REWARD</span>' : '<span class="pve-pill">Standard Floor</span>'}
+        </div>
+        <div class="muted" style="margin-top:6px;font-size:0.82rem;">
+          Active Floor Modifier: <strong style="color:#f8fafc;">${escapeHtml(t.floor_modifier)}</strong>
+          ${t.active_blessing ? ` • Active Blessing: <strong style="color:var(--green)">+250 ATK (${t.blessing_floors_left}F left)</strong>` : ''}
+        </div>
+      `;
+    }
     const sancBox = $('towerSanctuaryBox');
     if (sancBox) sancBox.classList.toggle('hidden', !t.pending_sanctuary);
     if ($('towerFightBtn')) $('towerFightBtn').disabled = !!t.pending_sanctuary;
+
+    // Render 50-Floor Ascent Roadmap
+    const mapBox = $('towerRoadmapList');
+    if (mapBox) {
+      let html = '';
+      for (let f = 1; f <= 50; f++) {
+        const isBoss = f % 5 === 0;
+        const isCur = f === t.current_floor;
+        const isCleared = f < t.current_floor;
+        const cls = `tower-floor-node ${isCur ? 'current' : isCleared ? 'cleared' : ''} ${isBoss ? 'boss' : ''}`;
+        html += `
+          <div class="${cls}" data-floor="${f}">
+            <span class="tf-num">F${f}</span>
+            <span class="tf-label">${isBoss ? '👑 Boss & Sanctuary' : 'Guardian Floor'}</span>
+            <span class="tf-state">${isCur ? '⚔️ NOW' : isCleared ? '✅' : isBoss ? '💎 SC' : '🔒'}</span>
+          </div>
+        `;
+      }
+      mapBox.innerHTML = html;
+      const curEl = mapBox.querySelector('.tower-floor-node.current');
+      if (curEl) curEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    }
   }
 
   async function loadPveTower() {
@@ -125,31 +217,64 @@
     };
   });
 
-  // ---------- 3. WEEKLY SHADOW BOSS RAID ----------
+  // ---------- 3. EXCLUSIVE WEEKLY SHADOW BOSS RAID WINDOW ----------
   function renderRaid(r) {
     if (!r) return;
     const pct = Math.min(100, Math.round((r.my_total_damage / Math.max(1, r.max_lp)) * 100));
-    $('raidHeaderBox').innerHTML = `
-      <div class="row-between">
-        <div>
-          <strong class="cinzel" style="font-size:1rem;color:var(--gold-bright);">👹 ${escapeHtml(r.name)} — ${escapeHtml(r.title)}</strong>
-          <div class="muted" style="font-size:0.78rem;margin-top:2px;">${escapeHtml(r.passive_skill)}</div>
+    const keysHtml = [0, 1, 2].map(i => `<span class="raid-key-pip ${i < r.keys_remaining ? 'active' : ''}">${i < r.keys_remaining ? '🔑' : '○'}</span>`).join('');
+    const claimed = new Set((r.chests_claimed || []).map(Number));
+
+    if ($('raidHeaderBox')) {
+      $('raidHeaderBox').innerHTML = `
+        <div class="mode-hero-top">
+          <div>
+            <div class="mode-kicker">WEEKLY WORLD BOSS • 8-TURN MAXIMUM DAMAGE ASSAULT</div>
+            <h2 class="panel-title" style="margin:4px 0 4px;font-size:1.35rem;">👹 ${escapeHtml(r.name)} — ${escapeHtml(r.title)}</h2>
+            <div class="muted" style="font-size:0.84rem;">Passive Skill: <strong style="color:#fca5a5;">${escapeHtml(r.passive_skill)}</strong></div>
+          </div>
+          <div class="mode-hero-stats">
+            <div class="mode-stat-chip gold"><span class="ms-lbl">DAILY KEYS</span><strong>${keysHtml} (${r.keys_remaining}/3)</strong></div>
+            <div class="mode-stat-chip purp"><span class="ms-lbl">YOUR DAMAGE</span><strong>${r.my_total_damage.toLocaleString()}</strong></div>
+            ${r.is_enraged ? '<div class="mode-stat-chip red"><span class="ms-lbl">BOSS STATE</span><strong>🔥 ENRAGED</strong></div>' : ''}
+          </div>
         </div>
-        <div class="btn-row">
-          ${r.is_enraged ? '<span class="pve-pill hot">🔥 ENRAGED (50%+)</span>' : ''}
-          <span class="pve-pill">🔑 Keys: ${r.keys_remaining}/3</span>
+        <div class="mode-progress-wrap" style="margin-top:12px;">
+          <div class="row-between" style="font-size:0.76rem;margin-bottom:4px;">
+            <span>Cumulative Damage Progress: <strong style="color:var(--gold-bright)">${r.my_total_damage.toLocaleString()}</strong> / ${r.max_lp.toLocaleString()}</span>
+            <strong style="color:#f87171;">${pct}%</strong>
+          </div>
+          <div class="lp-gauge segmented" style="height:15px;"><div class="lp-fill opp" style="width:${pct}%"></div></div>
         </div>
-      </div>
-      <div class="lp-gauge segmented" style="margin-top:10px;height:14px;"><div class="lp-fill opp" style="width:${pct}%"></div></div>
-      <div class="row-between" style="margin-top:4px;font-size:0.78rem;">
-        <span>Your Total Raid Damage: <strong style="color:var(--gold-bright)">${r.my_total_damage.toLocaleString()}</strong> / ${r.max_lp.toLocaleString()} (${pct}%)</span>
-        <span class="muted">Chests Claimed: ${(r.chests_claimed || []).length}/3 (5k • 15k • 25k)</span>
-      </div>
-    `;
+      `;
+    }
+
+    const msBox = $('raidMilestonesRow');
+    if (msBox) {
+      const tiers = [
+        { dmg: 5000, title: 'Bronze Shadow Chest', reward: '+300 DP • +15 SC' },
+        { dmg: 15000, title: 'Silver Shadow Chest', reward: '+600 DP • +30 SC • +20 Essence' },
+        { dmg: 25000, title: 'Millennium Boss Chest', reward: '+1,200 DP • +60 SC • +50 Essence' },
+      ];
+      msBox.innerHTML = tiers.map(m => {
+        const done = claimed.has(m.dmg) || r.my_total_damage >= m.dmg;
+        return `
+          <div class="raid-milestone-card ${done ? 'claimed' : ''}">
+            <div class="row-between">
+              <strong style="color:${done ? 'var(--green)' : 'var(--gold-bright)'};">${done ? '✅' : '🎁'} ${m.dmg.toLocaleString()} DMG</strong>
+              <span class="pve-pill ${done ? 'ok' : ''}">${done ? 'OPENED' : 'LOCKED'}</span>
+            </div>
+            <div style="font-size:0.8rem;font-weight:600;margin-top:4px;">${m.title}</div>
+            <div class="muted" style="font-size:0.74rem;margin-top:2px;">${m.reward}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
     const lb = $('raidLeaderboardBox');
     if (lb) {
+      const medals = ['🥇', '🥈', '🥉'];
       lb.innerHTML = (r.leaderboard || []).map((e, i) =>
-        `<div class="list-item" style="padding:6px 10px;"><span><strong style="color:var(--gold-bright)">#${i + 1}</strong> ${escapeHtml(e.username)}</span><strong>${e.total_damage.toLocaleString()} dmg</strong></div>`
+        `<div class="list-item ${i < 3 ? 'top-rank-row' : ''}" style="padding:8px 12px;"><span><strong style="color:var(--gold-bright);margin-right:6px;">${medals[i] || ('#' + (i + 1))}</strong>${escapeHtml(e.username)}</span><strong style="color:var(--cyan);">${e.total_damage.toLocaleString()} dmg</strong></div>`
       ).join('') || '<div class="muted">No raid damage recorded yet — be the first!</div>';
     }
   }
@@ -161,6 +286,7 @@
     } catch (e) { toast(e.message); }
   }
 
+  $('refreshRaidBtn')?.addEventListener('click', loadPveRaid);
   $('raidAttackBtn')?.addEventListener('click', async () => {
     try {
       playSFX('directAttack');
@@ -177,36 +303,45 @@
     } catch (e) { playSFX('error'); toast(e.message); }
   });
 
-  // ---------- 4. 1-TURN LETHAL MANUAL DUEL PUZZLES ----------
+  // ---------- 4. EXCLUSIVE 1-TURN LETHAL MANUAL DUEL PUZZLES WINDOW ----------
   async function loadPvePuzzles() {
     const box = $('pvePuzzlesGrid');
     if (!box) return;
     try {
       const { puzzles } = await api('/pve/puzzles');
+      const list = puzzles || [];
+      const solved = list.filter(p => p.cleared).length;
+      const pct = list.length ? Math.round((solved / list.length) * 100) : 0;
+
+      if ($('puzzlesSolvedBadge')) $('puzzlesSolvedBadge').textContent = `${solved} / ${list.length}`;
+      if ($('puzzlesPctBadge')) $('puzzlesPctBadge').textContent = `${pct}%`;
+      if ($('puzzlesProgressFill')) $('puzzlesProgressFill').style.width = `${pct}%`;
+
       box.innerHTML = '';
-      (puzzles || []).forEach(p => {
+      list.forEach((p, idx) => {
         const div = document.createElement('div');
         div.className = `pve-card ${p.cleared ? 'cleared' : ''}`;
         div.innerHTML = `
           <div class="row-between">
-            <strong class="cinzel" style="font-size:0.88rem;color:var(--gold-bright);">${escapeHtml(p.title)}</strong>
-            <span class="pve-pill ${p.cleared ? 'ok' : ''}">${p.cleared ? '✅ SOLVED' : escapeHtml(p.expansion + ' • ' + p.difficulty)}</span>
+            <strong class="cinzel" style="font-size:0.94rem;color:var(--gold-bright);">#${idx + 1} ${escapeHtml(p.title)}</strong>
+            <span class="pve-pill ${p.cleared ? 'ok' : 'hot'}">${p.cleared ? '✅ SOLVED' : escapeHtml(p.expansion + ' • ' + p.difficulty)}</span>
           </div>
-          <div class="muted" style="font-size:0.78rem;margin:6px 0 10px;">${escapeHtml(p.description)}</div>
-          <div class="row-between">
-            <span style="font-size:0.76rem;color:var(--cyan);">Reward: +${p.reward_sc} SC • +${p.reward_dust} Dust</span>
-            <button class="btn-cyan sm solve-puz-btn">🎮 ${p.cleared ? 'Replay' : 'Solve Puzzle'}</button>
+          <div class="muted" style="font-size:0.8rem;margin:8px 0 12px;line-height:1.45;">${escapeHtml(p.description)}</div>
+          <div class="row-between" style="margin-top:auto;">
+            <span class="pve-pill" style="color:var(--cyan);">💎 +${p.reward_sc} SC • ✨ +${p.reward_dust} Dust</span>
+            <button class="btn-gold sm solve-puz-btn">🎮 ${p.cleared ? 'Replay Puzzle' : 'Launch Puzzle'}</button>
           </div>
         `;
         div.querySelector('.solve-puz-btn').onclick = async () => {
           try {
             playSFX('turnChange');
+            if (typeof switchTab === 'function') switchTab('farm');
             document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
             document.getElementById('duelLog').textContent = '';
             const { duel } = await api(`/pve/puzzles/${p.id}/start`, 'POST', {});
             renderManualBoard(duel);
             document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            toast(`🧩 Puzzle loaded on the Playmat — win this turn!`);
+            toast(`🧩 Puzzle #${idx + 1} loaded on the Duel Playmat — win this turn!`);
           } catch (e) { playSFX('error'); toast(e.message); }
         };
         box.appendChild(div);
@@ -214,5 +349,5 @@
     } catch (e) { box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`; }
   }
 
-  window.PvEHub = { loadPveCampaign, loadPveTower, loadPveRaid, loadPvePuzzles, switchPveMode };
+  window.PvEHub = { loadPveCampaign, loadPveTower, loadPveRaid, loadPvePuzzles };
 })();

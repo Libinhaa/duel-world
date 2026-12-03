@@ -161,6 +161,10 @@ function switchTab(tabName) {
   document.querySelectorAll('.side-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabName));
   const safeRun = (fn) => Promise.resolve(fn()).catch(e => toast(e.message || 'Load failed'));
+  if (tabName === 'campaign') safeRun(() => window.PvEHub?.loadPveCampaign());
+  if (tabName === 'tower') safeRun(() => window.PvEHub?.loadPveTower());
+  if (tabName === 'raid') safeRun(() => window.PvEHub?.loadPveRaid());
+  if (tabName === 'puzzles') safeRun(() => window.PvEHub?.loadPvePuzzles());
   if (tabName === 'collection') { safeRun(loadEditions); safeRun(loadMyCards); }
   if (tabName === 'decks') safeRun(loadDecks);
   if (tabName === 'cards') safeRun(() => loadCards(0));
@@ -1073,23 +1077,40 @@ document.getElementById('cardArchetype')?.addEventListener('keydown', (e) => { i
 // ==================== 5. PVP & KOG ====================
 async function loadRank() {
   const r = await api('/pvp/rank');
-  document.getElementById('pvpRankBox').innerHTML = `<strong style="color:var(--gold-bright)">${escapeHtml(r.rank_tier)} (Div ${r.rank_division})</strong> — <strong>${r.rank_points} RP</strong><br/>Peak: ${escapeHtml(r.peak_rank_tier)} • Record: ${r.total_wins}W / ${r.total_losses}L`;
+  const total = (r.total_wins || 0) + (r.total_losses || 0);
+  const wr = total > 0 ? Math.round((r.total_wins / total) * 100) : 0;
+  const emb = document.getElementById('pvpRankEmblem');
+  if (emb) emb.textContent = rankIcons[r.rank_tier] || '🛡️';
+  const titleEl = document.getElementById('pvpHeroTierTitle');
+  if (titleEl) titleEl.textContent = `${(r.rank_tier || 'Rookie').toUpperCase()}${r.rank_division ? ' — DIVISION ' + r.rank_division : ''}`;
+  const rpEl = document.getElementById('pvpRPStat');
+  if (rpEl) rpEl.textContent = `${r.rank_points} RP`;
+  const wrEl = document.getElementById('pvpWinRateStat');
+  if (wrEl) wrEl.textContent = `${wr}% (${r.total_wins}W/${r.total_losses}L)`;
+  const peakEl = document.getElementById('pvpPeakStat');
+  if (peakEl) peakEl.textContent = r.peak_rank_tier || 'Rookie';
+  document.getElementById('pvpRankBox').innerHTML = `Active Standing: <strong style="color:var(--gold-bright)">${escapeHtml(r.rank_tier)} (Div ${r.rank_division})</strong> • Record: <strong>${r.total_wins}W / ${r.total_losses}L</strong>`;
 }
 async function loadLeaderboard() {
   const { leaderboard } = await api('/pvp/leaderboard?limit=20');
-  document.getElementById('leaderboardList').innerHTML = (leaderboard || []).map(e =>
-    `<div class="list-item"><span><strong style="color:var(--gold-bright)">#${e.position}</strong> ${escapeHtml(e.username)}</span><span>${escapeHtml(e.rank_tier)} • <strong>${e.rank_points} RP</strong></span></div>`
-  ).join('') || '<div class="muted">No ranked duelists yet.</div>';
+  const medals = ['🥇', '🥈', '🥉'];
+  document.getElementById('leaderboardList').innerHTML = (leaderboard || []).map((e, i) => {
+    const badge = medals[i] || `#${e.position}`;
+    return `<div class="list-item ${i < 3 ? 'top-rank-row' : ''}"><span><strong style="color:var(--gold-bright);margin-right:6px;">${badge}</strong>${escapeHtml(e.username)}</span><span><span class="pve-pill" style="margin-right:6px;">${escapeHtml(e.rank_tier)}</span><strong>${e.rank_points} RP</strong></span></div>`;
+  }).join('') || '<div class="muted">No ranked duelists yet.</div>';
 }
 document.getElementById('playPvPBtn').onclick = async () => {
   try {
+    playSFX('summon');
     const { match } = await api('/pvp/match', 'POST', {});
+    playSFX(match.player_won ? 'victory' : 'defeat');
     document.getElementById('pvpLastMatch').textContent =
       `${match.player_won ? '🏆 VICTORY' : '💀 DEFEAT'} vs ${match.opponent_name} (${match.turns_played} turns)\n` +
-      `LP: You ${match.player_lp_left} vs ${match.opponent_lp_left}\n` +
-      `RP: ${match.rank_points_delta >= 0 ? '+' : ''}${match.rank_points_delta} → ${match.new_rank_points} RP (${match.new_rank_tier})\n+${match.dp_awarded} DP`;
+      `LP Remaining: You ${match.player_lp_left} vs Opponent ${match.opponent_lp_left}\n` +
+      `Rank Points: ${match.rank_points_delta >= 0 ? '+' : ''}${match.rank_points_delta} → ${match.new_rank_points} RP (${match.new_rank_tier})\n` +
+      `Rewards: +${match.dp_awarded} DP`;
     refreshHUD(); loadRank(); loadLeaderboard(); loadDailyQuests();
-  } catch (e) { toast(e.message); }
+  } catch (e) { playSFX('error'); toast(e.message); }
 };
 document.getElementById('refreshLeaderboardBtn').onclick = loadLeaderboard;
 

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203h" />
+  <link rel="stylesheet" href="styles.css?v=20261203i" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -133,7 +133,7 @@
           </button>
         </div>
 
-        <div class="nav-group-label">PLAY</div>
+        <div class="nav-group-label">GAME MODES</div>
         <button class="side-btn active" data-tab="farm" data-label="Duel Arena" title="Duel Arena">
           <span class="si icon-arena">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
@@ -145,7 +145,60 @@
           <span class="nav-indicator"></span>
         </button>
 
-        <button class="side-btn" data-tab="pvp" data-label="Ranked PvP" title="Ranked PvP">
+        <button class="side-btn" data-tab="campaign" data-label="Campaign Mastery" title="Campaign Mastery">
+          <span class="si icon-campaign">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="8.5"/>
+              <polygon class="compass-needle" points="16.2 7.8 14 14 7.8 16.2 10 10 16.2 7.8"/>
+              <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>
+            </svg>
+          </span>
+          <span class="sl">Campaign</span>
+          <span class="nav-indicator"></span>
+        </button>
+
+        <button class="side-btn" data-tab="tower" data-label="Millennium Tower" title="Millennium Tower (50 Floors)">
+          <span class="si icon-tower">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <g class="tower-spire">
+                <path d="M8 20h8"/>
+                <path d="M9 20l1.2-11h3.6L15 20"/>
+                <path d="M9.5 9L12 4l2.5 5"/>
+                <line x1="10.2" y1="13" x2="13.8" y2="13"/>
+                <line x1="9.7" y1="16.5" x2="14.3" y2="16.5"/>
+              </g>
+              <circle class="tower-beacon" cx="12" cy="3.2" r="1.3" fill="currentColor" stroke="none"/>
+            </svg>
+          </span>
+          <span class="sl">Millennium Tower</span>
+          <span class="nav-indicator"></span>
+        </button>
+
+        <button class="side-btn" data-tab="raid" data-label="Shadow Boss Raid" title="Weekly Shadow Boss Raid">
+          <span class="si icon-raid">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path class="raid-horns" d="M5 7c0-2 1.5-3.5 3-4M19 7c0-2-1.5-3.5-3-4"/>
+              <path d="M6.5 9.5C6.5 6.5 9 4.5 12 4.5s5.5 2 5.5 5v3.2c0 2.1-1.2 3.8-2.8 4.6V20h-5.4v-2.7c-1.6-.8-2.8-2.5-2.8-4.6V9.5z"/>
+              <circle class="raid-eye" cx="9.8" cy="11.5" r="1.2" fill="currentColor" stroke="none"/>
+              <circle class="raid-eye" cx="14.2" cy="11.5" r="1.2" fill="currentColor" stroke="none"/>
+              <path d="M10.5 16h3"/>
+            </svg>
+          </span>
+          <span class="sl">Shadow Raid</span>
+          <span class="nav-indicator"></span>
+        </button>
+
+        <button class="side-btn" data-tab="puzzles" data-label="Duel Puzzles" title="1-Turn Lethal Manual Puzzles">
+          <span class="si icon-puzzles">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path class="puzzle-piece" d="M9.5 4.5a2 2 0 1 1 4 0h3.5a1.5 1.5 0 0 1 1.5 1.5v3.5a2 2 0 1 1 0 4V17a1.5 1.5 0 0 1-1.5 1.5H13.5a2 2 0 1 0-4 0H6A1.5 1.5 0 0 1 4.5 17v-3.5a2 2 0 1 0 0-4V6A1.5 1.5 0 0 1 6 4.5h3.5z"/>
+            </svg>
+          </span>
+          <span class="sl">Duel Puzzles</span>
+          <span class="nav-indicator"></span>
+        </button>
+
+        <button class="side-btn" data-tab="pvp" data-label="Ranked PvP" title="Ranked PvP & KoG Ladder">
           <span class="si icon-pvp">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <g class="crown-body">
@@ -393,60 +446,6 @@
             <div id="duelLog" class="duel-log">Ready in the Duel Arena. Click START AUTO-DUEL to battle the active zone guardian!</div>
           </div>
 
-          <!-- PVE MODES COMMAND HUB (CAMPAIGN MASTERY, MILLENNIUM TOWER, SHADOW BOSS RAID, DUEL PUZZLES) -->
-          <div class="chamfer-panel" style="margin-top:18px;">
-            <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:12px;">
-              <div class="pve-mode-tabs" id="pveModeTabs">
-                <button data-pve="campaign" class="active">🗺️ Campaign Mastery</button>
-                <button data-pve="tower">🗼 Millennium Tower</button>
-                <button data-pve="raid">👹 Shadow Boss Raid</button>
-                <button data-pve="puzzles">🧩 Duel Puzzles (Manual)</button>
-              </div>
-              <span id="pveTotalStars" class="pve-pill">★ 0 / 135 Campaign Stars</span>
-            </div>
-
-            <div id="pve-campaign" class="pve-subpanel">
-              <div id="pveCampaignGrid" class="pve-grid"></div>
-            </div>
-
-            <div id="pve-tower" class="pve-subpanel hidden">
-              <div class="row-between" style="flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-                <div class="btn-row">
-                  <span class="pve-pill hot" id="towerFloorBadge">FLOOR 1 / 50</span>
-                  <span class="pve-pill" id="towerBestBadge">Best: F0</span>
-                  <span class="pve-pill ok" id="towerLPBadge">Carry-Over LP: 8000 / 8000</span>
-                </div>
-                <div class="btn-row">
-                  <button class="btn-gold" id="towerFightBtn">⚔️ CLIMB FLOOR</button>
-                  <button class="btn-ghost sm" data-blessing="reset">↺ Reset Run</button>
-                </div>
-              </div>
-              <div id="towerBossInfo" class="status-box" style="margin-bottom:10px;">Loading Millennium Tower...</div>
-              <div id="towerSanctuaryBox" class="status-box hidden" style="border-color:var(--gold);margin-bottom:10px;">
-                <strong style="color:var(--gold-bright);">🏛️ SANCTUARY UNLOCKED! Choose 1 Blessing before continuing:</strong>
-                <div class="btn-row" style="margin-top:8px;">
-                  <button class="btn-cyan sm" data-blessing="heal">💚 Restore +3,000 LP</button>
-                  <button class="btn-gold sm" data-blessing="atk_250">⚔️ +250 ATK (Next 3 Floors)</button>
-                </div>
-              </div>
-              <div id="towerLogBox" class="duel-log">Climb all 50 floors with carry-over LP. Every 5th floor awards Soul Crystals, Shadow Essence &amp; a Sanctuary Blessing!</div>
-            </div>
-
-            <div id="pve-raid" class="pve-subpanel hidden">
-              <div id="raidHeaderBox" class="status-box" style="margin-bottom:12px;">Loading Weekly Shadow Boss Raid...</div>
-              <div class="btn-row" style="margin-bottom:10px;">
-                <button class="btn-gold" id="raidAttackBtn">👹 ATTACK RAID BOSS (1 Key)</button>
-              </div>
-              <div id="raidLogBox" class="duel-log" style="margin-bottom:12px;">Use your 3 daily Raid Keys to deal maximum 8-turn damage and unlock 5k / 15k / 25k milestone chests!</div>
-              <h3 class="cinzel" style="font-size:0.88rem;color:var(--gold-bright);margin:6px 0;">🏆 TOP RAID DAMAGE LEADERBOARD</h3>
-              <div id="raidLeaderboardBox" class="stack"></div>
-            </div>
-
-            <div id="pve-puzzles" class="pve-subpanel hidden">
-              <div id="pvePuzzlesGrid" class="pve-grid"></div>
-            </div>
-          </div>
-
           <div class="grid-2" style="margin-top:18px;">
             <div class="chamfer-panel">
               <h2 class="panel-title">🗺️ STORY-ARC FARM ZONES</h2>
@@ -460,6 +459,150 @@
               <div id="dailyQuestsList" class="stack"></div>
             </div>
           </div>
+        </section>
+
+        <!-- TAB 1B: EXCLUSIVE CAMPAIGN MASTERY WINDOW -->
+        <section id="tab-campaign" class="tab-panel">
+          <div class="chamfer-panel mode-hero-panel campaign-hero">
+            <div class="mode-hero-top">
+              <div>
+                <div class="mode-kicker">STORY-ARC PROGRESSION • 3★ MASTERY &amp; QUICK-SWEEP</div>
+                <h2 class="panel-title" style="margin:4px 0 6px;font-size:1.35rem;">🗺️ CAMPAIGN MASTERY</h2>
+                <p class="muted" style="margin:0;font-size:0.84rem;">Defeat Story-Arc Guardians across Normal, Hard, and Shadow tiers to earn 3★ Mastery and unlock instant Quick-Sweep farming.</p>
+              </div>
+              <div class="mode-hero-stats">
+                <div class="mode-stat-chip gold"><span class="ms-lbl">TOTAL STARS</span><strong id="pveTotalStars">★ 0 / 135</strong></div>
+                <div class="mode-stat-chip cyan"><span class="ms-lbl">3★ MASTERED</span><strong id="pveMasteredCount">0 Stages</strong></div>
+                <div class="mode-stat-chip purp"><span class="ms-lbl">2x SPOTLIGHT</span><strong id="pveSpotlightName">—</strong></div>
+              </div>
+            </div>
+            <div class="mode-progress-wrap">
+              <div class="mode-progress-track"><div id="pveStarsProgressFill" class="mode-progress-fill" style="width:0%;"></div></div>
+            </div>
+            <div class="mode-filter-bar">
+              <div class="btn-row" id="campaignTierFilters">
+                <button class="filter-pill active" data-tier="all">All Tiers</button>
+                <button class="filter-pill" data-tier="1">Tier 1</button>
+                <button class="filter-pill" data-tier="2">Tier 2</button>
+                <button class="filter-pill" data-tier="3">Tier 3</button>
+                <button class="filter-pill" data-tier="4">Tier 4</button>
+                <button class="filter-pill" data-tier="5">Tier 5</button>
+                <button class="filter-pill" data-tier="spotlight">🔥 2x Spotlight</button>
+                <button class="filter-pill" data-tier="sweep">⚡ Sweepable</button>
+              </div>
+              <input id="campaignSearchInput" type="text" placeholder="Filter guardian or archetype..." style="max-width:230px;padding:7px 10px;" />
+            </div>
+          </div>
+
+          <div id="pveCampaignGrid" class="pve-grid" style="margin-top:16px;"></div>
+        </section>
+
+        <!-- TAB 1C: EXCLUSIVE MILLENNIUM TOWER WINDOW -->
+        <section id="tab-tower" class="tab-panel">
+          <div class="chamfer-panel mode-hero-panel tower-hero">
+            <div class="mode-hero-top">
+              <div>
+                <div class="mode-kicker">ENDURANCE CLIMB • CARRY-OVER LP • SANCTUARY BLESSINGS</div>
+                <h2 class="panel-title" style="margin:4px 0 6px;font-size:1.35rem;">🗼 MILLENNIUM TOWER</h2>
+                <p class="muted" style="margin:0;font-size:0.84rem;">Ascend 50 floors with carry-over Life Points. Every 5th floor features a Boss Guardian, Soul Crystals, Shadow Essence, and a Sanctuary Blessing.</p>
+              </div>
+              <div class="mode-hero-stats">
+                <div class="mode-stat-chip gold"><span class="ms-lbl">CURRENT FLOOR</span><strong id="towerFloorBadge">FLOOR 1 / 50</strong></div>
+                <div class="mode-stat-chip cyan"><span class="ms-lbl">PERSONAL BEST</span><strong id="towerBestBadge">F0</strong></div>
+                <div class="mode-stat-chip green"><span class="ms-lbl">CARRY-OVER LP</span><strong id="towerLPBadge">8000 / 8000</strong></div>
+              </div>
+            </div>
+            <div class="mode-progress-wrap">
+              <div class="row-between" style="font-size:0.75rem;margin-bottom:4px;">
+                <span class="muted">Carry-Over Life Points</span>
+                <span id="towerLPPctText" style="color:var(--green);font-weight:700;">100%</span>
+              </div>
+              <div class="lp-gauge segmented" style="height:14px;"><div id="towerLPBarFill" class="lp-fill you" style="width:100%;"></div></div>
+            </div>
+          </div>
+
+          <div class="tower-layout" style="margin-top:16px;">
+            <div class="chamfer-panel">
+              <div class="row-between" style="margin-bottom:12px;">
+                <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:1rem;">⚔️ CURRENT FLOOR CHALLENGE</h3>
+                <div class="btn-row">
+                  <button class="btn-ghost sm" data-blessing="reset">↺ Reset Run</button>
+                  <button class="btn-gold" id="towerFightBtn">⚔️ CLIMB FLOOR</button>
+                </div>
+              </div>
+              <div id="towerBossInfo" class="status-box" style="margin-bottom:12px;">Loading Millennium Tower...</div>
+              <div id="towerSanctuaryBox" class="status-box hidden" style="border-color:var(--gold);background:rgba(245,185,53,0.08);margin-bottom:12px;">
+                <strong style="color:var(--gold-bright);">🏛️ SANCTUARY UNLOCKED! Choose 1 Blessing before continuing:</strong>
+                <div class="btn-row" style="margin-top:10px;">
+                  <button class="btn-cyan sm" data-blessing="heal">💚 Restore +3,000 LP</button>
+                  <button class="btn-gold sm" data-blessing="atk_250">⚔️ +250 ATK (Next 3 Floors)</button>
+                </div>
+              </div>
+              <h4 class="cinzel" style="font-size:0.84rem;color:var(--muted);margin:10px 0 6px;">📜 TOWER COMBAT LOG</h4>
+              <div id="towerLogBox" class="duel-log" style="min-height:130px;">Climb all 50 floors with carry-over LP. Every 5th floor awards Soul Crystals, Shadow Essence &amp; a Sanctuary Blessing!</div>
+            </div>
+
+            <div class="chamfer-panel">
+              <div class="row-between" style="margin-bottom:10px;">
+                <h3 class="cinzel" style="margin:0;color:var(--cyan);font-size:0.95rem;">🗺️ 50-FLOOR ASCENT MAP</h3>
+                <span class="pve-pill">Boss every 5F</span>
+              </div>
+              <div id="towerRoadmapList" class="tower-roadmap"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 1D: EXCLUSIVE WEEKLY SHADOW BOSS RAID WINDOW -->
+        <section id="tab-raid" class="tab-panel">
+          <div class="chamfer-panel mode-hero-panel raid-hero">
+            <div id="raidHeaderBox">Loading Weekly Shadow Boss Raid...</div>
+            <div id="raidMilestonesRow" class="raid-milestones-grid" style="margin-top:14px;"></div>
+          </div>
+
+          <div class="grid-2" style="margin-top:16px;">
+            <div class="chamfer-panel">
+              <div class="row-between" style="margin-bottom:12px;">
+                <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:1rem;">👹 RAID ASSAULT COMMAND</h3>
+                <button class="btn-gold" id="raidAttackBtn">👹 ATTACK RAID BOSS (1 Key)</button>
+              </div>
+              <div class="status-box" style="margin-bottom:12px;font-size:0.82rem;">
+                <strong style="color:var(--cyan);">How Shadow Boss Raid Works:</strong>
+                <div class="muted" style="margin-top:4px;">Use up to <strong>3 Daily Raid Keys</strong> to deal maximum cumulative damage across an 8-turn assault. Hit <strong>5,000</strong>, <strong>15,000</strong>, and <strong>25,000</strong> total weekly damage to automatically open Milestone Chests!</div>
+              </div>
+              <h4 class="cinzel" style="font-size:0.84rem;color:var(--muted);margin:6px 0;">📜 ASSAULT LOG</h4>
+              <div id="raidLogBox" class="duel-log" style="min-height:130px;">Ready to challenge the Weekly Shadow Boss. Click ATTACK RAID BOSS to spend 1 Raid Key!</div>
+            </div>
+
+            <div class="chamfer-panel">
+              <div class="row-between" style="margin-bottom:10px;">
+                <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:0.98rem;">🏆 SERVER RAID DAMAGE LEADERBOARD</h3>
+                <button class="btn-ghost sm" id="refreshRaidBtn">Refresh</button>
+              </div>
+              <div id="raidLeaderboardBox" class="stack"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 1E: EXCLUSIVE DUEL PUZZLES WINDOW -->
+        <section id="tab-puzzles" class="tab-panel">
+          <div class="chamfer-panel mode-hero-panel puzzles-hero">
+            <div class="mode-hero-top">
+              <div>
+                <div class="mode-kicker">OFFICIAL TCG MECHANICS • 1-TURN LETHAL CHALLENGES</div>
+                <h2 class="panel-title" style="margin:4px 0 6px;font-size:1.35rem;">🧩 DUEL PUZZLES (MANUAL)</h2>
+                <p class="muted" style="margin:0;font-size:0.84rem;">Solve curated Season 1 lethal board states in a single turn using exact spell, trap, and monster effect sequencing. Earn one-time Soul Crystals &amp; Card Dust!</p>
+              </div>
+              <div class="mode-hero-stats">
+                <div class="mode-stat-chip green"><span class="ms-lbl">PUZZLES SOLVED</span><strong id="puzzlesSolvedBadge">0 / 6</strong></div>
+                <div class="mode-stat-chip gold"><span class="ms-lbl">COMPLETION</span><strong id="puzzlesPctBadge">0%</strong></div>
+              </div>
+            </div>
+            <div class="mode-progress-wrap">
+              <div class="mode-progress-track"><div id="puzzlesProgressFill" class="mode-progress-fill" style="width:0%;"></div></div>
+            </div>
+          </div>
+
+          <div id="pvePuzzlesGrid" class="pve-grid" style="margin-top:16px;"></div>
         </section>
 
         <!-- TAB 2: BOOSTER PACK PEDESTAL & VAULT -->
@@ -553,18 +696,39 @@
           </div>
         </section>
 
-        <!-- TAB 5: RANKED PVP & KOG -->
+        <!-- TAB 5: EXCLUSIVE RANKED PVP & KOG WINDOW -->
         <section id="tab-pvp" class="tab-panel">
-          <div class="grid-2">
+          <div class="chamfer-panel mode-hero-panel pvp-hero">
+            <div class="mode-hero-top">
+              <div style="display:flex;align-items:center;gap:14px;">
+                <div id="pvpRankEmblem" class="pvp-rank-emblem">🛡️</div>
+                <div>
+                  <div class="mode-kicker">COMPETITIVE AUTO-DUEL LADDER • ZERO PAY-TO-WIN</div>
+                  <h2 class="panel-title" style="margin:4px 0 4px;font-size:1.35rem;" id="pvpHeroTierTitle">RANKED PVP ARENA</h2>
+                  <div id="pvpRankBox" class="muted" style="font-size:0.84rem;">Loading rank...</div>
+                </div>
+              </div>
+              <div class="mode-hero-stats">
+                <div class="mode-stat-chip gold"><span class="ms-lbl">RANK POINTS</span><strong id="pvpRPStat">0 RP</strong></div>
+                <div class="mode-stat-chip cyan"><span class="ms-lbl">WIN RATE</span><strong id="pvpWinRateStat">0%</strong></div>
+                <div class="mode-stat-chip purp"><span class="ms-lbl">PEAK TIER</span><strong id="pvpPeakStat">Rookie</strong></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-top:16px;">
             <div class="chamfer-panel">
-              <h2 class="panel-title">⚔️ RANKED PVP ARENA</h2>
-              <div id="pvpRankBox" class="status-box">Loading rank...</div>
+              <h3 class="cinzel" style="margin:0 0 10px;color:var(--gold-bright);font-size:1rem;">⚔️ MATCHMAKING COMMAND</h3>
+              <div class="status-box" style="margin-bottom:12px;font-size:0.82rem;">
+                Your active deck battles rank-matched opponents using official TCG rules &amp; AI strategy. Climb from <strong>Rookie</strong> through <strong>Diamond</strong> to claim <strong>King of Games</strong>!
+              </div>
               <button class="btn-gold full" id="playPvPBtn">👑 FIND RANK-MATCHED AUTO-DUEL</button>
-              <div id="pvpLastMatch" class="duel-log" style="margin-top:12px;">No PvP duel played yet this session.</div>
+              <h4 class="cinzel" style="font-size:0.84rem;color:var(--muted);margin:14px 0 6px;">📜 LAST MATCH REPORT</h4>
+              <div id="pvpLastMatch" class="duel-log" style="min-height:110px;">No PvP duel played yet this session.</div>
             </div>
             <div class="chamfer-panel">
-              <div class="row-between">
-                <h2 class="panel-title" style="margin:0;">👑 KING OF GAMES LEADERBOARD</h2>
+              <div class="row-between" style="margin-bottom:10px;">
+                <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:1rem;">👑 KING OF GAMES LEADERBOARD</h3>
                 <button class="btn-ghost sm" id="refreshLeaderboardBtn">Refresh</button>
               </div>
               <div id="leaderboardList" class="stack"></div>
@@ -748,10 +912,10 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203h"></script>
-  <script src="app.js?v=20261203h"></script>
-  <script src="deckmgr.js?v=20261203h"></script>
-  <script src="pve.js?v=20261203h"></script>
-  <script src="vip.js?v=20261203h"></script>
+  <script src="fx.js?v=20261203i"></script>
+  <script src="app.js?v=20261203i"></script>
+  <script src="deckmgr.js?v=20261203i"></script>
+  <script src="pve.js?v=20261203i"></script>
+  <script src="vip.js?v=20261203i"></script>
 </body>
 </html>

@@ -1157,3 +1157,225 @@ body.dm-lock { overflow: hidden; }
   background: linear-gradient(135deg, rgba(245, 185, 53, 0.12), rgba(168, 85, 247, 0.12));
   box-shadow: 0 0 14px rgba(245, 185, 53, 0.22);
 }
+
+/* ==================== NEW GAME MODE SVG ICON MICRO-ANIMATIONS ==================== */
+.side-btn:hover .icon-campaign .compass-needle, .side-btn.active .icon-campaign .compass-needle { transform: rotate(35deg) scale(1.1); }
+.side-btn:hover .icon-tower .tower-spire, .side-btn.active .icon-tower .tower-spire { transform: translateY(-1.2px); }
+.side-btn:hover .icon-tower .tower-beacon, .side-btn.active .icon-tower .tower-beacon { transform: translateY(-1.8px) scale(1.45); }
+.side-btn:hover .icon-raid .raid-horns, .side-btn.active .icon-raid .raid-horns { transform: scale(1.1) translateY(-1px); }
+.side-btn:hover .icon-raid .raid-eye, .side-btn.active .icon-raid .raid-eye { transform: scale(1.45); }
+.side-btn:hover .icon-puzzles .puzzle-piece, .side-btn.active .icon-puzzles .puzzle-piece { transform: rotate(-10deg) scale(1.08); }
+
+/* ==================== EXCLUSIVE GAME MODE WINDOWS ==================== */
+.mode-hero-panel {
+  position: relative;
+  overflow: hidden;
+  padding: 18px 20px;
+}
+.campaign-hero { background: linear-gradient(135deg, rgba(245, 185, 53, 0.12), rgba(15, 23, 42, 0.92) 60%); }
+.tower-hero { background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(15, 23, 42, 0.92) 60%); }
+.raid-hero { background: linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(88, 28, 135, 0.22) 45%, rgba(15, 23, 42, 0.94)); }
+.puzzles-hero { background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(15, 23, 42, 0.92) 60%); }
+.pvp-hero { background: linear-gradient(135deg, rgba(168, 85, 247, 0.16), rgba(245, 185, 53, 0.12) 45%, rgba(15, 23, 42, 0.94)); }
+
+.mode-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.mode-kicker {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--cyan);
+  text-transform: uppercase;
+}
+.mode-hero-stats {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.mode-stat-chip {
+  background: rgba(15, 23, 42, 0.76);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  padding: 8px 13px;
+  min-width: 112px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mode-stat-chip .ms-lbl {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--muted);
+}
+.mode-stat-chip strong {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 1.05rem;
+  color: #fff;
+}
+.mode-stat-chip.gold { border-color: rgba(245, 185, 53, 0.45); }
+.mode-stat-chip.gold strong { color: var(--gold-bright); }
+.mode-stat-chip.cyan { border-color: rgba(56, 189, 248, 0.45); }
+.mode-stat-chip.cyan strong { color: var(--cyan); }
+.mode-stat-chip.purp { border-color: rgba(168, 85, 247, 0.48); }
+.mode-stat-chip.purp strong { color: #d8b4fe; }
+.mode-stat-chip.green { border-color: rgba(52, 211, 153, 0.45); }
+.mode-stat-chip.green strong { color: #4ade80; }
+.mode-stat-chip.red { border-color: rgba(248, 113, 113, 0.55); }
+.mode-stat-chip.red strong { color: #fca5a5; }
+
+.mode-progress-wrap { margin-top: 12px; }
+.mode-progress-track {
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.mode-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #38bdf8, #f5b935);
+  transition: width 0.35s ease;
+}
+
+.mode-filter-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+.filter-pill {
+  background: rgba(30, 41, 59, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #cbd5e1;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 5px 11px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: 0.16s ease;
+}
+.filter-pill:hover { border-color: var(--cyan); color: #fff; }
+.filter-pill.active {
+  background: linear-gradient(135deg, rgba(245, 185, 53, 0.26), rgba(245, 185, 53, 0.1));
+  border-color: var(--gold);
+  color: var(--gold-bright);
+}
+
+.pity-track {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.pity-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #a855f7, #f5b935);
+  transition: width 0.3s ease;
+}
+
+/* Millennium Tower 2-Column Layout + 50-Floor Ascent Roadmap */
+.tower-layout {
+  display: grid;
+  grid-template-columns: 1.45fr 1fr;
+  gap: 18px;
+  align-items: start;
+}
+@media (max-width: 960px) {
+  .tower-layout { grid-template-columns: 1fr; }
+}
+.tower-roadmap {
+  max-height: 380px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-right: 4px;
+}
+.tower-floor-node {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 11px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  font-size: 0.8rem;
+  color: #94a3b8;
+}
+.tower-floor-node.boss {
+  border-color: rgba(245, 185, 53, 0.32);
+  background: rgba(245, 185, 53, 0.06);
+}
+.tower-floor-node.cleared {
+  border-color: rgba(52, 211, 153, 0.32);
+  color: #cbd5e1;
+}
+.tower-floor-node.current {
+  border-color: var(--gold);
+  background: linear-gradient(90deg, rgba(245, 185, 53, 0.22), rgba(56, 189, 248, 0.12));
+  color: #fff;
+  font-weight: 700;
+  box-shadow: 0 0 14px rgba(245, 185, 53, 0.22);
+}
+.tower-floor-node .tf-num {
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  min-width: 34px;
+  color: var(--gold-bright);
+}
+.tower-floor-node .tf-label { flex: 1; }
+.tower-floor-node .tf-state { font-size: 0.74rem; }
+
+/* Shadow Raid Milestones & Keys */
+.raid-milestones-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 10px;
+}
+.raid-milestone-card {
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  border-radius: 10px;
+  padding: 10px 13px;
+}
+.raid-milestone-card.claimed {
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.1);
+}
+.raid-key-pip {
+  display: inline-block;
+  margin-right: 2px;
+  opacity: 0.35;
+}
+.raid-key-pip.active { opacity: 1; }
+
+/* PvP Rank Emblem & Top Rank Rows */
+.pvp-rank-emblem {
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(245, 185, 53, 0.24), rgba(168, 85, 247, 0.28));
+  border: 1px solid rgba(245, 185, 53, 0.65);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.9rem;
+  box-shadow: 0 0 22px rgba(245, 185, 53, 0.28);
+}
+.list-item.top-rank-row {
+  border-color: rgba(245, 185, 53, 0.35);
+  background: linear-gradient(90deg, rgba(245, 185, 53, 0.08), rgba(15, 23, 42, 0.75));
+}
