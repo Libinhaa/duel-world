@@ -462,56 +462,80 @@ document.getElementById('autoDuelX3Btn').onclick = async () => {
   toast('✅ 3x Auto-Duel Blitz complete!');
 };
 
-// ==================== MANUAL PvE DUEL MODE ====================
+// ==================== MANUAL PvE DUEL MODE (OFFICIAL TCG RULES) ====================
 let manualState = null;
+let selectedTargetSlot = 0;
 
 function renderManualBoard(st) {
   manualState = st;
+  if (selectedTargetSlot >= (st.opponent_field || []).length) selectedTargetSlot = 0;
   updateLPBars(st.player_lp, st.opponent_lp, st.opponent_name);
   document.getElementById('manualHandTray').classList.remove('hidden');
   document.getElementById('manualDeckLeft').textContent = `Deck: ${st.deck_remaining}`;
-  document.getElementById('manualTrapsSet').textContent = `Traps Set: ${(st.player_traps || []).length}`;
+  document.getElementById('manualGYInfo').textContent = `GY: ${st.player_gy_count || 0} / ${st.opponent_gy_count || 0}`;
+  document.getElementById('manualTrapsSet').textContent = `Traps: ${(st.player_traps || []).length}/5`;
   document.getElementById('manualTurnInfo').textContent =
-    `Turn ${st.turn} • ${st.summoned_this_turn ? 'Summon used' : 'Can Summon'} • Click Hand cards to Play, or Glowing Green Monsters to Attack!`;
+    `Turn ${st.turn} • ${st.can_attack_turn ? 'Battle Phase Ready' : 'Turn 1 (No Battle Phase)'} • ${st.summoned_this_turn ? 'Normal Summon Used' : 'Can Summon/Set'}`;
 
-  const youSlots = ['youCenterSlot', 'youSlotL', 'youSlotR'];
-  const oppSlots = ['oppCenterSlot', 'oppSlotL', 'oppSlotR'];
+  const youSlots = ['youCenterSlot', 'youSlotL', 'youSlotR', 'youSlot3', 'youSlot4'];
+  const oppSlots = ['oppCenterSlot', 'oppSlotL', 'oppSlotR', 'oppSlot3', 'oppSlot4'];
   youSlots.forEach(id => { document.getElementById(id).innerHTML = ''; });
   oppSlots.forEach(id => { document.getElementById(id).innerHTML = ''; });
 
   (st.player_field || []).forEach((m, idx) => {
     const slotEl = document.getElementById(youSlots[idx]);
     if (!slotEl) return;
-    const atk = m.atk + (st.spell_buff_atk || 0);
-    const canAtt = !m.has_attacked && !st.finished;
-    slotEl.innerHTML = `<div class="summoned-card ${canAtt ? 'can-attack' : ''}" title="${canAtt ? 'Click to Attack!' : 'Already attacked'}"><img src="${m.image_url_small || 'assets/card-back.jpg'}" alt="" /><div class="summoned-atk">${atk}</div></div>`;
+    const isDef = m.position === 'DEF';
+    const statVal = isDef ? `DEF ${m.def}` : `ATK ${m.atk + (st.spell_buff_atk || 0)}`;
+    const canAtt = st.can_attack_turn && !isDef && !m.has_attacked && !st.finished;
+    const imgSrc = m.face_down ? 'assets/card-back.jpg' : (m.image_url_small || 'assets/card-back.jpg');
+    slotEl.innerHTML = `<div class="summoned-card ${isDef ? 'def-mode' : ''} ${canAtt ? 'can-attack' : ''}" title="${m.name} (${m.position}) — Click to Attack or ⇄ to switch position"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div><button class="pos-btn" title="Switch ATK/DEF">⇄</button></div>`;
+    const cardDiv = slotEl.querySelector('.summoned-card');
+    cardDiv.querySelector('.pos-btn').onclick = (e) => {
+      e.stopPropagation();
+      sendManualAction({ action: 'change_position', slot_index: idx });
+    };
     if (canAtt) {
-      slotEl.querySelector('.summoned-card').onclick = () => sendManualAction({ action: 'attack', attacker_slot: idx, target_slot: 0 });
+      cardDiv.onclick = () => sendManualAction({ action: 'attack', attacker_slot: idx, target_slot: selectedTargetSlot });
     }
   });
 
   (st.opponent_field || []).forEach((m, idx) => {
     const slotEl = document.getElementById(oppSlots[idx]);
     if (!slotEl) return;
-    slotEl.innerHTML = `<div class="summoned-card opp-card"><img src="${m.image_url_small || 'assets/card-back.jpg'}" alt="" /><div class="summoned-atk">${m.atk}</div></div>`;
+    const isDef = m.position === 'DEF';
+    const statVal = isDef ? `DEF ${m.def}` : `ATK ${m.atk}`;
+    slotEl.innerHTML = `<div class="summoned-card opp-card ${isDef ? 'def-mode' : ''} ${idx === selectedTargetSlot ? 'targeted' : ''}" title="Click to Target ${m.name}"><img src="${m.image_url_small || 'assets/card-back.jpg'}" alt="" /><div class="summoned-atk">${statVal}</div></div>`;
+    slotEl.querySelector('.summoned-card').onclick = () => {
+      selectedTargetSlot = idx;
+      window.DuelSFX.click();
+      renderManualBoard(manualState);
+    };
   });
 
-  // Render interactive Hand
+  // Render interactive Hand with ATK Summon / DEF Set buttons (Official Tribute counts)
   const handEl = document.getElementById('manualHandCards');
   handEl.innerHTML = '';
   (st.hand || []).forEach((c, idx) => {
     const isSpell = /Spell/i.test(c.type || '');
     const isTrap = /Trap/i.test(c.type || '');
-    const tag = isSpell ? '✨ ACTIVATE' : (isTrap ? '🟣 SET TRAP' : (c.level >= 5 ? `★ TRIBUTE (Lv.${c.level})` : `⚔️ SUMMON (Lv.${c.level})`));
+    const trib = c.level >= 7 ? 2 : (c.level >= 5 ? 1 : 0);
     const el = document.createElement('div');
     el.className = `hand-card ${isSpell ? 'spell-card' : (isTrap ? 'trap-card' : '')}`;
     el.innerHTML = `
       <img src="${c.image_url_small || 'assets/card-back.jpg'}" alt="${c.name}" />
       <div class="hc-name">${c.name}</div>
-      <div class="hc-stat">${!isSpell && !isTrap ? `ATK ${c.atk} / DEF ${c.def}` : c.type}</div>
-      <div class="hc-tag">${tag}</div>
+      <div class="hc-stat">${!isSpell && !isTrap ? `Lv.${c.level} • ${c.atk}/${c.def}` : c.type}</div>
+      ${isSpell ? '<div class="hc-tag">✨ ACTIVATE</div>' :
+        isTrap ? '<div class="hc-tag">🟣 SET TRAP</div>' :
+        `<div class="hc-actions"><button class="hc-btn-atk">${trib ? `★${trib}T ATK` : '⚔️ ATK'}</button><button class="hc-btn-def">🛡️ SET</button></div>`}
     `;
-    el.onclick = () => sendManualAction({ action: 'play_card', hand_index: idx });
+    if (isSpell || isTrap) {
+      el.onclick = () => sendManualAction({ action: 'play_card', hand_index: idx });
+    } else {
+      el.querySelector('.hc-btn-atk').onclick = (e) => { e.stopPropagation(); sendManualAction({ action: 'play_card', hand_index: idx, position: 'ATK' }); };
+      el.querySelector('.hc-btn-def').onclick = (e) => { e.stopPropagation(); sendManualAction({ action: 'play_card', hand_index: idx, position: 'DEF' }); };
+    }
     handEl.appendChild(el);
   });
 
