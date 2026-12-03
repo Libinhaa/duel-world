@@ -694,23 +694,26 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 .dcp-stats { font-family: 'Rajdhani', sans-serif; font-size: 0.82rem; font-weight: 800; color: #fff; }
 .dcp-desc { font-size: 0.7rem; color: #cbd5e1; line-height: 1.3; max-height: 70px; overflow: hidden; }
 
-/* Card Zoom Magnify Mini-Button (Field Monsters, Set Traps, Hand Cards) */
+/* Card Zoom Magnify Mini-Button (appears cleanly on hover) */
 .zoom-btn-card {
   position: absolute; top: 2px; left: 2px; width: 17px; height: 17px; padding: 0; border: none;
-  border-radius: 3px; background: rgba(5,8,17,0.88); color: var(--gold-bright);
+  border-radius: 3px; background: rgba(5,8,17,0.9); color: var(--gold-bright);
   font-size: 0.58rem; cursor: pointer; z-index: 4; display: flex; align-items: center; justify-content: center;
-  opacity: 0.82; transition: 0.15s;
+  opacity: 0; transition: opacity 0.15s, transform 0.15s;
 }
-.zoom-btn-card:hover { opacity: 1; background: var(--gold); color: #111; transform: scale(1.12); }
-.set-trap-wrap { position: relative; width: 34px; height: 48px; }
+.summoned-card:hover .zoom-btn-card,
+.set-trap-wrap:hover .zoom-btn-card,
+.hand-card:hover .zoom-btn-card { opacity: 0.92; }
+.zoom-btn-card:hover { opacity: 1 !important; background: var(--gold); color: #111; transform: scale(1.12); }
+.set-trap-wrap { position: relative; width: calc(34px * var(--board-zoom, 1)); height: calc(48px * var(--board-zoom, 1)); transition: width 0.2s, height 0.2s; }
 .set-trap-wrap .set-trap-card { width: 100%; height: 100%; display: block; }
 
-.holo-field-wrap { perspective: 950px; padding: 6px 0 12px; overflow: auto; }
+.holo-field-wrap { position: relative; perspective: 950px; padding: 6px 0 12px; overflow: visible; }
 .holo-field {
   --board-zoom: 1;
   --board-tilt: 11deg;
-  transform: rotateX(var(--board-tilt)) scale(var(--board-zoom));
-  transform-origin: center top;
+  transform: rotateX(var(--board-tilt));
+  transform-origin: center;
   transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
   background: radial-gradient(ellipse at center, rgba(56,189,248,0.12), rgba(6,10,22,0.92) 78%);
   border: 1px solid var(--border-cyan); border-radius: 10px; padding: 10px 12px;
@@ -718,25 +721,26 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 }
 .ygo-mat {
   display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 7px;
-  max-width: 780px; margin: 0 auto; align-items: center;
+  max-width: min(100%, calc(780px * var(--board-zoom, 1))); margin: 0 auto; align-items: center;
+  transition: max-width 0.2s ease;
 }
 .mat-zone {
-  position: relative; height: 74px; border-radius: 5px;
+  position: relative; height: calc(74px * var(--board-zoom, 1)); border-radius: 5px;
   display: flex; align-items: center; justify-content: center;
   background: rgba(11, 17, 34, 0.72); border: 1px solid rgba(56,189,248,0.28);
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: height 0.2s ease, border-color 0.2s, box-shadow 0.2s;
 }
 .mat-zone.mon { border-color: rgba(245,185,53,0.42); background: rgba(15,23,42,0.82); }
-.mat-zone.st  { height: 56px; border-color: rgba(56,189,248,0.32); }
+.mat-zone.st  { height: calc(56px * var(--board-zoom, 1)); border-color: rgba(56,189,248,0.32); }
 .mat-zone.emz {
-  height: 44px; border-color: rgba(168,85,247,0.55);
+  height: calc(44px * var(--board-zoom, 1)); border-color: rgba(168,85,247,0.55);
   background: radial-gradient(circle, rgba(168,85,247,0.16), rgba(11,17,34,0.8));
 }
 .mat-zone.special { border-color: rgba(148,163,184,0.32); background: rgba(7,11,22,0.86); }
 .mat-zone.gy-zone { flex-direction: column; border-color: rgba(148,163,184,0.45); }
 .mat-zone.field-zone { border-color: rgba(34,197,94,0.4); }
-.mat-zone.deck-zone, .mat-zone.extra-zone { height: 56px; overflow: hidden; border-color: rgba(245,185,53,0.5); }
-.mat-zone .stack-img { width: 34px; height: 48px; object-fit: cover; border-radius: 3px; box-shadow: 2px 2px 0 #0f172a, 4px 4px 8px rgba(0,0,0,0.8); }
+.mat-zone.deck-zone, .mat-zone.extra-zone { height: calc(56px * var(--board-zoom, 1)); overflow: hidden; border-color: rgba(245,185,53,0.5); }
+.mat-zone .stack-img { width: calc(34px * var(--board-zoom, 1)); height: calc(48px * var(--board-zoom, 1)); object-fit: cover; border-radius: 3px; box-shadow: 2px 2px 0 #0f172a, 4px 4px 8px rgba(0,0,0,0.8); transition: width 0.2s, height 0.2s; }
 .mat-zone .z-lbl {
   position: absolute; bottom: 2px; left: 0; right: 0; text-align: center;
   font-family: 'Rajdhani', sans-serif; font-size: 0.6rem; font-weight: 700;
@@ -744,12 +748,12 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
   text-shadow: 0 1px 3px #000;
 }
 .gy-num { font-family: 'Rajdhani', sans-serif; font-size: 1.15rem; font-weight: 800; color: var(--gold-bright); line-height: 1; margin-bottom: 10px; }
-.mat-spacer { height: 44px; }
+.mat-spacer { height: calc(44px * var(--board-zoom, 1)); }
 .mat-center-emblem { text-align: center; color: var(--gold); font-size: 1.15rem; opacity: 0.7; }
 
-/* Make sideways DEF cards fit cleanly inside 74px Monster Zones */
-.mat-zone .summoned-card { width: 46px; height: 64px; }
-.mat-zone .summoned-card.def-mode { width: 42px; height: 58px; transform: rotate(90deg); }
+/* Make sideways DEF cards fit cleanly inside Monster Zones at every zoom level */
+.mat-zone .summoned-card { width: calc(46px * var(--board-zoom, 1)); height: calc(64px * var(--board-zoom, 1)); transition: width 0.2s, height 0.2s; }
+.mat-zone .summoned-card.def-mode { width: calc(42px * var(--board-zoom, 1)); height: calc(58px * var(--board-zoom, 1)); transform: rotate(90deg); }
 .mat-zone.st .set-trap-card {
   width: 34px; height: 48px; border-radius: 3px; border: 1px solid var(--purple);
   box-shadow: 0 0 12px rgba(168,85,247,0.55); object-fit: cover;

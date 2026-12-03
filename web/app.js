@@ -373,11 +373,16 @@ function clearBoardZones() {
   });
 }
 
+// Safe SFX wrapper — audio can NEVER throw or block gameplay
+function playSFX(name) {
+  try { window.DuelSFX?.[name]?.(); } catch {}
+}
+
 // ==================== DUEL BOARD ZOOM & CARD INSPECTOR ====================
 let boardZoom = 1.0;
 let boardTilt3D = true;
 
-function applyBoardCamera(playSfx = true) {
+function applyBoardCamera(doSfx = true) {
   const field = document.getElementById('holoField');
   const valEl = document.getElementById('boardZoomVal');
   const tiltBtn = document.getElementById('boardTiltToggleBtn');
@@ -387,7 +392,7 @@ function applyBoardCamera(playSfx = true) {
   }
   if (valEl) valEl.textContent = `${Math.round(boardZoom * 100)}%`;
   if (tiltBtn) tiltBtn.textContent = boardTilt3D ? '📐 3D' : '📐 2D';
-  if (playSfx && window.DuelSFX) window.DuelSFX.zoom();
+  if (doSfx) playSFX('zoom');
 }
 
 document.getElementById('boardZoomInBtn')?.addEventListener('click', () => {
@@ -465,54 +470,54 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
   }
 
   if (ev.action === 'tribute_summon') {
-    window.DuelSFX.tributeSummon();
+    playSFX('tributeSummon');
     animateSlot(isPlayer ? youSlot : oppSlot, 'tribute-burst');
     triggerDuelFX(`★ TRIBUTE SUMMON: ${ev.card}`, 0, true);
   } else if (ev.action === 'summon') {
     if (/Set\s/i.test(details) && /face-down/i.test(details)) {
-      window.DuelSFX.cardSet();
+      playSFX('cardSet');
     } else if (/switched|Flip/i.test(details)) {
-      window.DuelSFX.changePos();
+      playSFX('changePos');
     } else {
-      window.DuelSFX.summon();
+      playSFX('summon');
     }
     animateSlot(isPlayer ? youSlot : oppSlot, 'lunge-up');
     triggerDuelFX(`⚔️ ${ev.card || ev.opp_card || 'SUMMON'}`, 0, false);
   } else if (ev.action === 'trap_set') {
-    window.DuelSFX.cardSet();
+    playSFX('cardSet');
     triggerDuelFX(`🟣 SET TRAP`, 0, false);
   } else if (ev.action === 'spell') {
-    window.DuelSFX.spellActivate();
-    if (/Dark Hole|Raigeki|Fissure|Destroyed/i.test(details)) setTimeout(() => window.DuelSFX.destroy(), 150);
-    if (/Drew \d+ cards/i.test(details)) setTimeout(() => window.DuelSFX.cardDraw(), 140);
-    if (dmg > 0) setTimeout(() => window.DuelSFX.lpDrop(), 180);
+    playSFX('spellActivate');
+    if (/Dark Hole|Raigeki|Fissure|Destroyed/i.test(details)) setTimeout(() => playSFX('destroy'), 150);
+    if (/Drew \d+ cards/i.test(details)) setTimeout(() => playSFX('cardDraw'), 140);
+    if (dmg > 0) setTimeout(() => playSFX('lpDrop'), 180);
     triggerFieldWave('spell-wave');
     triggerDuelFX(`✨ SPELL: ${ev.card}`, dmg, dmg >= 500 || /Destroyed/i.test(details));
   } else if (ev.action === 'trap_chain') {
-    window.DuelSFX.trapActivate();
-    setTimeout(() => window.DuelSFX.destroy(), 160);
-    if (dmg > 0) setTimeout(() => window.DuelSFX.lpDrop(), 210);
+    playSFX('trapActivate');
+    setTimeout(() => playSFX('destroy'), 160);
+    if (dmg > 0) setTimeout(() => playSFX('lpDrop'), 210);
     triggerFieldWave('trap-chain-fx');
     beam.className = 'attack-beam';
     void beam.offsetWidth;
     animateSlot(oppSlot, 'hit-flash');
     triggerDuelFX(`⚡ CHAIN LINK 2: ${ev.card}!`, dmg, true);
   } else if (ev.action === 'synergy') {
-    window.DuelSFX.spellActivate();
+    playSFX('spellActivate');
     triggerDuelFX(`✦ SYNERGY ACTIVE`, 0, false);
   } else if (ev.action === 'direct_attack') {
     beam.className = `attack-beam ${isPlayer ? '' : 'opp-beam'}`;
     void beam.offsetWidth;
-    window.DuelSFX.directAttack();
-    if (dmg > 0) setTimeout(() => window.DuelSFX.lpDrop(), 170);
+    playSFX('directAttack');
+    if (dmg > 0) setTimeout(() => playSFX('lpDrop'), 170);
     animateSlot(isPlayer ? youSlot : oppSlot, isPlayer ? 'lunge-up' : 'lunge-down');
     triggerDuelFX(`💥 DIRECT ATTACK: ${ev.card || ev.opp_card || ''}`, dmg, true);
   } else if (ev.action === 'attack') {
     beam.className = `attack-beam ${isPlayer ? '' : 'opp-beam'}`;
     void beam.offsetWidth;
-    window.DuelSFX.attack();
-    if (/destroyed|Double KO/i.test(details)) setTimeout(() => window.DuelSFX.destroy(), 130);
-    if (dmg > 0) setTimeout(() => window.DuelSFX.lpDrop(), 180);
+    playSFX('attack');
+    if (/destroyed|Double KO/i.test(details)) setTimeout(() => playSFX('destroy'), 130);
+    if (dmg > 0) setTimeout(() => playSFX('lpDrop'), 180);
     if (isPlayer) {
       animateSlot(youSlot, 'lunge-up');
       animateSlot(oppSlot, 'hit-flash');
@@ -522,8 +527,8 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
     }
     triggerDuelFX(`⚔️ ${ev.card || ev.opp_card || 'ATTACK'}`, dmg, dmg >= 700);
   } else if (ev.action === 'system' && /drew/i.test(details)) {
-    window.DuelSFX.turnChange();
-    setTimeout(() => window.DuelSFX.cardDraw(), 140);
+    playSFX('turnChange');
+    setTimeout(() => playSFX('cardDraw'), 140);
   }
 }
 
@@ -644,7 +649,7 @@ function renderManualBoard(st, playFX = true) {
     bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
     cardDiv.onclick = () => {
       selectedTargetSlot = idx;
-      window.DuelSFX.targetLock();
+      playSFX('targetLock');
       renderManualBoard(manualState, false);
     };
   });
@@ -707,19 +712,19 @@ async function sendManualAction(payload) {
   try {
     const { duel } = await api(`/duels/pve/manual/${manualState.duel_id}/action`, 'POST', payload);
     renderManualBoard(duel);
-  } catch (e) { window.DuelSFX.error(); toast(e.message); }
+  } catch (e) { playSFX('error'); toast(e.message); }
 }
 
 document.getElementById('startManualPvEBtn').onclick = async () => {
   try {
-    window.DuelSFX.turnChange();
-    setTimeout(() => window.DuelSFX.cardDraw(), 110);
+    playSFX('turnChange');
+    setTimeout(() => playSFX('cardDraw'), 110);
     document.getElementById('duelOutcomeOverlay').classList.add('hidden');
     document.getElementById('duelLog').textContent = '';
     const { duel } = await api('/duels/pve/manual/start', 'POST', { zone_id: activeZoneId, subzone_id: activeSubZoneId });
     renderManualBoard(duel);
     refreshHUD();
-  } catch (e) { window.DuelSFX.error(); toast(e.message); }
+  } catch (e) { playSFX('error'); toast(e.message); }
 };
 document.getElementById('manualEndTurnBtn').onclick = () => sendManualAction({ action: 'end_turn' });
 
@@ -750,7 +755,7 @@ document.getElementById('refreshQuestsBtn').onclick = loadDailyQuests;
 
 // ==================== CARD ZOOM MODAL ====================
 function openCardModal(c) {
-  if (window.DuelSFX) window.DuelSFX.zoom();
+  playSFX('zoom');
   document.getElementById('modalCardImg').src = c.image_url || c.image_url_small || 'assets/card-back.jpg?v=ygo';
   document.getElementById('modalCardName').textContent = c.name || 'Card';
   document.getElementById('modalCardMeta').textContent = [c.type, c.attribute, c.race, c.archetype].filter(Boolean).join(' • ');

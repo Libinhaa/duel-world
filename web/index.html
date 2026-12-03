@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css" />
+  <link rel="stylesheet" href="styles.css?v=20261203" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -176,17 +176,6 @@
                 <button class="zoom-btn" id="boardZoomInBtn" title="Zoom In Board">🔍+</button>
                 <button class="zoom-btn" id="boardZoomResetBtn" title="Reset Board Zoom">↺</button>
                 <button class="zoom-btn" id="boardTiltToggleBtn" title="Toggle 3D Perspective / 2D Flat View">📐 3D</button>
-              </div>
-            </div>
-
-            <!-- FLOATING HOVER-ZOOM CARD INSPECTOR -->
-            <div id="duelCardPreview" class="duel-card-preview hidden" aria-hidden="true">
-              <img id="previewCardImg" src="" alt="" />
-              <div class="dcp-body">
-                <div class="dcp-name" id="previewCardName"></div>
-                <div class="dcp-meta" id="previewCardMeta"></div>
-                <div class="dcp-stats" id="previewCardStats"></div>
-                <div class="dcp-desc" id="previewCardDesc"></div>
               </div>
             </div>
 
@@ -563,7 +552,18 @@
     </div>
   </div>
 
-  <script src="fx.js"></script>
-  <script src="app.js"></script>
+  <!-- FLOATING HOVER-ZOOM CARD INSPECTOR (Viewport-level so never clipped by panels) -->
+  <div id="duelCardPreview" class="duel-card-preview hidden" aria-hidden="true">
+    <img id="previewCardImg" src="" alt="" />
+    <div class="dcp-body">
+      <div class="dcp-name" id="previewCardName"></div>
+      <div class="dcp-meta" id="previewCardMeta"></div>
+      <div class="dcp-stats" id="previewCardStats"></div>
+      <div class="dcp-desc" id="previewCardDesc"></div>
+    </div>
+  </div>
+
+  <script src="fx.js?v=20261203"></script>
+  <script src="app.js?v=20261203"></script>
 </body>
 </html>
