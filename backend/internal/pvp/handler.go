@@ -15,11 +15,27 @@ func NewHandler(svc *Service) *Handler {
 }
 
 func (h *Handler) PlayMatch(c *fiber.Ctx) error {
-	res, err := h.svc.PlayMatch(c.Context(), c.Locals("account_id").(string))
+	res, err := h.svc.PlayRankedMatch(c.Context(), c.Locals("account_id").(string))
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	return c.JSON(fiber.Map{"match": res})
+}
+
+func (h *Handler) PlayCasualMatch(c *fiber.Ctx) error {
+	res, err := h.svc.PlayCasualMatch(c.Context(), c.Locals("account_id").(string))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(fiber.Map{"match": res})
+}
+
+func (h *Handler) GetHistory(c *fiber.Ctx) error {
+	items, err := h.svc.GetMatchHistory(c.Context(), c.Locals("account_id").(string), 15)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	return c.JSON(fiber.Map{"history": items})
 }
 
 func (h *Handler) GetRank(c *fiber.Ctx) error {

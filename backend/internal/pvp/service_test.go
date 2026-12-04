@@ -23,4 +23,10 @@ func TestComputeRank(t *testing.T) {
 			t.Errorf("ComputeRank(%d) = (%q, %d), want (%q, %d)", tc.rp, tier, div, tc.wantTier, tc.wantDiv)
 		}
 	}
+	if NextTierRP(0) != 100 || NextTierRP(650) != 1000 || NextTierRP(2600) != 2500 {
+		t.Fatal("NextTierRP thresholds mismatch")
+	}
+	if PromotionSCBonus("Bronze") != 25 || PromotionSCBonus("King of Games") != 150 || PromotionSCBonus("Rookie") != 0 {
+		t.Fatal("PromotionSCBonus values mismatch")
+	}
 }

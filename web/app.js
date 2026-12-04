@@ -166,7 +166,7 @@ function switchTab(tabName) {
   if (tabName === 'collection') { safeRun(loadEditions); safeRun(loadMyCards); }
   if (tabName === 'decks') safeRun(loadDecks);
   if (tabName === 'cards') safeRun(() => loadCards(0));
-  if (tabName === 'pvp') { safeRun(loadRank); safeRun(loadLeaderboard); }
+  if (tabName === 'pvp') { safeRun(loadRank); safeRun(loadLeaderboard); safeRun(loadPvPHistory); }
   if (tabName === 'guilds') { safeRun(loadGuilds); safeRun(loadGuildChat); }
   if (tabName === 'market') { safeRun(loadDPMarket); safeRun(loadRMT); safeRun(loadTrades); }
   if (tabName === 'store') safeRun(loadStore);
@@ -1255,23 +1255,36 @@ document.getElementById('codexPrevBtn')?.addEventListener('click', () => loadCar
 document.getElementById('codexNextBtn')?.addEventListener('click', () => loadCards(codexOffset + CODEX_LIMIT));
 document.getElementById('cardArchetype')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') loadCards(0); });
 
-// ==================== 5. PVP & KOG ====================
+// ==================== 5. RANKED PVP & CASUAL MATCH MODE ====================
 async function loadRank() {
   const r = await api('/pvp/rank');
   const total = (r.total_wins || 0) + (r.total_losses || 0);
   const wr = total > 0 ? Math.round((r.total_wins / total) * 100) : 0;
+  const nextRP = r.next_tier_rp || 100;
+  const pct = Math.min(100, Math.round(((r.rank_points || 0) / Math.max(1, nextRP)) * 100));
+
   const emb = document.getElementById('pvpRankEmblem');
   if (emb) emb.textContent = rankIcons[r.rank_tier] || '🛡️';
   const titleEl = document.getElementById('pvpHeroTierTitle');
   if (titleEl) titleEl.textContent = `${(r.rank_tier || 'Rookie').toUpperCase()}${r.rank_division ? ' — DIVISION ' + r.rank_division : ''}`;
   const rpEl = document.getElementById('pvpRPStat');
   if (rpEl) rpEl.textContent = `${r.rank_points} RP`;
+  const stEl = document.getElementById('pvpStreakStat');
+  if (stEl) stEl.textContent = `🔥 ${r.win_streak || 0} (Best ${r.best_win_streak || 0})`;
   const wrEl = document.getElementById('pvpWinRateStat');
   if (wrEl) wrEl.textContent = `${wr}% (${r.total_wins}W/${r.total_losses}L)`;
   const peakEl = document.getElementById('pvpPeakStat');
   if (peakEl) peakEl.textContent = r.peak_rank_tier || 'Rookie';
-  document.getElementById('pvpRankBox').innerHTML = `Active Standing: <strong style="color:var(--gold-bright)">${escapeHtml(r.rank_tier)} (Div ${r.rank_division})</strong> • Record: <strong>${r.total_wins}W / ${r.total_losses}L</strong>`;
+  const lblEl = document.getElementById('pvpNextTierLabel');
+  if (lblEl) lblEl.textContent = r.rank_points >= 2500 ? '👑 KING OF GAMES (MAX)' : `${r.rank_points} / ${nextRP} RP`;
+  const fillEl = document.getElementById('pvpRPProgressFill');
+  if (fillEl) fillEl.style.width = `${pct}%`;
+  const casPill = document.getElementById('pvpCasualRecordPill');
+  if (casPill) casPill.textContent = `Casual: ${r.casual_wins || 0}W / ${r.casual_losses || 0}L`;
+
+  document.getElementById('pvpRankBox').innerHTML = `Active Standing: <strong style="color:var(--gold-bright)">${escapeHtml(r.rank_tier)} (Div ${r.rank_division})</strong> • Ranked: <strong>${r.total_wins}W / ${r.total_losses}L</strong>`;
 }
+
 async function loadLeaderboard() {
   const { leaderboard } = await api('/pvp/leaderboard?limit=20');
   const medals = ['🥇', '🥈', '🥉'];
@@ -1280,20 +1293,67 @@ async function loadLeaderboard() {
     return `<div class="list-item ${i < 3 ? 'top-rank-row' : ''}"><span><strong style="color:var(--gold-bright);margin-right:6px;">${badge}</strong>${escapeHtml(e.username)}</span><span><span class="pve-pill" style="margin-right:6px;">${escapeHtml(e.rank_tier)}</span><strong>${e.rank_points} RP</strong></span></div>`;
   }).join('') || '<div class="muted">No ranked duelists yet.</div>';
 }
+
+async function loadPvPHistory() {
+  const box = document.getElementById('pvpHistoryList');
+  if (!box) return;
+  try {
+    const { history } = await api('/pvp/history');
+    box.innerHTML = (history || []).map(h => {
+      const modeBadge = h.mode === 'casual'
+        ? '<span class="pve-pill ok" style="margin-right:6px;">CASUAL</span>'
+        : '<span class="pve-pill hot" style="margin-right:6px;">RANKED</span>';
+      const outcome = h.player_won ? '<strong style="color:var(--green);">WIN</strong>' : '<strong style="color:#f87171;">LOSS</strong>';
+      return `<div class="list-item" style="padding:7px 10px;font-size:0.78rem;"><span>${modeBadge}${outcome} vs <strong>${escapeHtml(h.opponent_name)}</strong> (${h.turns_played}T)</span><span class="muted">+${h.dp_awarded} DP</span></div>`;
+    }).join('') || '<div class="muted">No PvP matches played yet.</div>';
+  } catch (e) { box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`; }
+}
+
+function renderPvPMatchReport(match) {
+  const lines = [];
+  const header = match.mode === 'casual' ? '🎲 CASUAL MATCH' : '👑 RANKED MATCH';
+  lines.push(`=== ${header}: ${match.player_won ? '🏆 VICTORY' : '💀 DEFEAT'} vs ${match.opponent_name} (${match.turns_played} turns) ===`);
+  if (match.play_by_play && match.play_by_play.length) {
+    lines.push(...match.play_by_play);
+  }
+  lines.push(`LP Remaining: You ${match.player_lp_left} vs Opponent ${match.opponent_lp_left}`);
+  if (match.mode === 'ranked') {
+    const streakTxt = match.streak_bonus_rp ? ` (incl. +${match.streak_bonus_rp} 🔥 Streak Bonus!)` : '';
+    lines.push(`Rank Points: ${match.rank_points_delta >= 0 ? '+' : ''}${match.rank_points_delta} RP${streakTxt} → ${match.new_rank_points} RP (${match.new_rank_tier} Div ${match.new_rank_division})`);
+    if (match.promoted_to) {
+      lines.push(`🎉 PROMOTED TO ${match.promoted_to.toUpperCase()}! First-time Bonus: +${match.promotion_sc} Soul Crystals!`);
+      toast(`🎉 PROMOTED TO ${match.promoted_to}! +${match.promotion_sc} SC!`);
+    }
+    lines.push(`Rewards: +${match.dp_awarded} DP`);
+  } else {
+    lines.push(`Casual Mode (0 RP Risk) • Rewards: +${match.dp_awarded} DP • +${match.xp_awarded || 0} XP`);
+  }
+  const el = document.getElementById('pvpLastMatch');
+  if (el) { el.textContent = lines.join('\n'); el.scrollTop = el.scrollHeight; }
+}
+
 document.getElementById('playPvPBtn').onclick = async () => {
   try {
     playSFX('summon');
     const { match } = await api('/pvp/match', 'POST', {});
     playSFX(match.player_won ? 'victory' : 'defeat');
-    document.getElementById('pvpLastMatch').textContent =
-      `${match.player_won ? '🏆 VICTORY' : '💀 DEFEAT'} vs ${match.opponent_name} (${match.turns_played} turns)\n` +
-      `LP Remaining: You ${match.player_lp_left} vs Opponent ${match.opponent_lp_left}\n` +
-      `Rank Points: ${match.rank_points_delta >= 0 ? '+' : ''}${match.rank_points_delta} → ${match.new_rank_points} RP (${match.new_rank_tier})\n` +
-      `Rewards: +${match.dp_awarded} DP`;
-    refreshHUD(); loadRank(); loadLeaderboard(); loadDailyQuests();
+    renderPvPMatchReport(match);
+    refreshHUD(); loadRank(); loadLeaderboard(); loadPvPHistory(); loadDailyQuests();
   } catch (e) { playSFX('error'); toast(e.message); }
 };
+
+document.getElementById('playCasualPvPBtn')?.addEventListener('click', async () => {
+  try {
+    playSFX('summon');
+    const { match } = await api('/pvp/casual', 'POST', {});
+    playSFX(match.player_won ? 'victory' : 'defeat');
+    renderPvPMatchReport(match);
+    refreshHUD(); loadRank(); loadPvPHistory(); loadDailyQuests();
+  } catch (e) { playSFX('error'); toast(e.message); }
+});
+
 document.getElementById('refreshLeaderboardBtn').onclick = loadLeaderboard;
+document.getElementById('refreshPvPHistoryBtn')?.addEventListener('click', loadPvPHistory);
 
 // ==================== 6. GUILDS ====================
 async function loadGuilds() {

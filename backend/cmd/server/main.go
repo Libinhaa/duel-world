@@ -196,8 +196,10 @@ func main() {
 	p.Get("/pve/raid",                battleH.GetBossRaid)
 	p.Post("/pve/raid/attack",        battleH.AttackBossRaid)
 
-	// Phase 2: PvP Arena & King of Games Ranking
+	// Phase 2: Ranked PvP, Casual Match & King of Games Ranking
 	p.Post("/pvp/match",          pvpH.PlayMatch)
+	p.Post("/pvp/casual",         pvpH.PlayCasualMatch)
+	p.Get("/pvp/history",         pvpH.GetHistory)
 	p.Get("/pvp/rank",            pvpH.GetRank)
 	p.Get("/pvp/leaderboard",     pvpH.GetLeaderboard)
 

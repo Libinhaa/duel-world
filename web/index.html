@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203p" />
+  <link rel="stylesheet" href="styles.css?v=20261203q" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -731,39 +731,78 @@
           </div>
         </section>
 
-        <!-- TAB 5: EXCLUSIVE RANKED PVP & KOG WINDOW -->
+        <!-- TAB 5: EXCLUSIVE RANKED PVP & CASUAL MATCH WINDOW -->
         <section id="tab-pvp" class="tab-panel">
           <div class="chamfer-panel mode-hero-panel pvp-hero">
             <div class="mode-hero-top">
               <div style="display:flex;align-items:center;gap:14px;">
                 <div id="pvpRankEmblem" class="pvp-rank-emblem">🛡️</div>
                 <div>
-                  <div class="mode-kicker">COMPETITIVE AUTO-DUEL LADDER • ZERO PAY-TO-WIN</div>
+                  <div class="mode-kicker">RANKED LADDER &amp; CASUAL MATCH • ZERO PAY-TO-WIN • NO AUTO-DUEL SWITCH</div>
                   <h2 class="panel-title" style="margin:4px 0 4px;font-size:1.35rem;" id="pvpHeroTierTitle">RANKED PVP ARENA</h2>
                   <div id="pvpRankBox" class="muted" style="font-size:0.84rem;">Loading rank...</div>
                 </div>
               </div>
               <div class="mode-hero-stats">
                 <div class="mode-stat-chip gold"><span class="ms-lbl">RANK POINTS</span><strong id="pvpRPStat">0 RP</strong></div>
+                <div class="mode-stat-chip red"><span class="ms-lbl">WIN STREAK</span><strong id="pvpStreakStat">🔥 0</strong></div>
                 <div class="mode-stat-chip cyan"><span class="ms-lbl">WIN RATE</span><strong id="pvpWinRateStat">0%</strong></div>
                 <div class="mode-stat-chip purp"><span class="ms-lbl">PEAK TIER</span><strong id="pvpPeakStat">Rookie</strong></div>
               </div>
+            </div>
+            <div class="mode-progress-wrap">
+              <div class="row-between" style="font-size:0.74rem;margin-bottom:4px;">
+                <span class="muted">Next Tier Promotion Progress</span>
+                <span id="pvpNextTierLabel" style="color:var(--gold-bright);font-weight:700;">0 / 100 RP</span>
+              </div>
+              <div class="mode-progress-track"><div id="pvpRPProgressFill" class="mode-progress-fill" style="width:0%;"></div></div>
+            </div>
+          </div>
+
+          <!-- DUAL PVP MODE QUEUE CARDS (RANKED + CASUAL) -->
+          <div class="grid-2" style="margin-top:16px;">
+            <div class="chamfer-panel pvp-mode-card ranked-card">
+              <div class="row-between" style="margin-bottom:8px;">
+                <strong class="cinzel" style="font-size:1.05rem;color:var(--gold-bright);">👑 RANKED MATCH</strong>
+                <span class="pve-pill hot">COMPETITIVE LADDER</span>
+              </div>
+              <p class="muted" style="margin:0 0 10px;font-size:0.8rem;">Battle rank-matched duelists to climb from <strong>Rookie</strong> to <strong>King of Games</strong>. Earn <strong>+10 Streak Bonus RP</strong> on 3+ win streaks and one-time <strong>Soul Crystal Promotion Bonuses</strong> (+25 to +150 SC)!</p>
+              <div class="btn-row" style="margin-bottom:12px;">
+                <span class="pve-pill ok">Win: +30 RP • +300 DP</span>
+                <span class="pve-pill">Loss: -15 RP • +75 DP</span>
+              </div>
+              <button class="btn-gold full" id="playPvPBtn">👑 PLAY RANKED MATCH</button>
+            </div>
+
+            <div class="chamfer-panel pvp-mode-card casual-card">
+              <div class="row-between" style="margin-bottom:8px;">
+                <strong class="cinzel" style="font-size:1.05rem;color:var(--cyan);">🎲 CASUAL MATCH</strong>
+                <span class="pve-pill ok">ZERO RP RISK</span>
+              </div>
+              <p class="muted" style="margin:0 0 10px;font-size:0.8rem;">Test new deck builds and off-meta archetypes against random duelists with <strong>0 RP gained or lost</strong>. Still earns Duel Points &amp; Duelist XP every match!</p>
+              <div class="btn-row" style="margin-bottom:12px;">
+                <span class="pve-pill ok">Win: +150 DP • +50 XP</span>
+                <span class="pve-pill">Loss: +60 DP • +20 XP</span>
+                <span class="pve-pill" id="pvpCasualRecordPill">Casual: 0W / 0L</span>
+              </div>
+              <button class="btn-cyan full" id="playCasualPvPBtn">🎲 PLAY CASUAL MATCH</button>
             </div>
           </div>
 
           <div class="grid-2" style="margin-top:16px;">
             <div class="chamfer-panel">
-              <h3 class="cinzel" style="margin:0 0 10px;color:var(--gold-bright);font-size:1rem;">⚔️ MATCHMAKING COMMAND</h3>
-              <div class="status-box" style="margin-bottom:12px;font-size:0.82rem;">
-                Your active deck battles rank-matched opponents using official TCG rules &amp; AI strategy. Climb from <strong>Rookie</strong> through <strong>Diamond</strong> to claim <strong>King of Games</strong>!
+              <h3 class="cinzel" style="margin:0 0 8px;color:var(--gold-bright);font-size:0.98rem;">📜 LIVE MATCH PLAY-BY-PLAY</h3>
+              <div id="pvpLastMatch" class="duel-log" style="min-height:170px;">Select Ranked Match or Casual Match above to duel!</div>
+              <div class="row-between" style="margin:14px 0 8px;">
+                <h4 class="cinzel" style="font-size:0.88rem;color:var(--cyan);margin:0;">🕘 RECENT PVP MATCH HISTORY</h4>
+                <button class="btn-ghost sm" id="refreshPvPHistoryBtn">Refresh</button>
               </div>
-              <button class="btn-gold full" id="playPvPBtn">👑 FIND RANK-MATCHED AUTO-DUEL</button>
-              <h4 class="cinzel" style="font-size:0.84rem;color:var(--muted);margin:14px 0 6px;">📜 LAST MATCH REPORT</h4>
-              <div id="pvpLastMatch" class="duel-log" style="min-height:110px;">No PvP duel played yet this session.</div>
+              <div id="pvpHistoryList" class="stack"></div>
             </div>
+
             <div class="chamfer-panel">
               <div class="row-between" style="margin-bottom:10px;">
-                <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:1rem;">👑 KING OF GAMES LEADERBOARD</h3>
+                <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:0.98rem;">👑 KING OF GAMES LEADERBOARD</h3>
                 <button class="btn-ghost sm" id="refreshLeaderboardBtn">Refresh</button>
               </div>
               <div id="leaderboardList" class="stack"></div>
@@ -962,10 +1001,10 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203p"></script>
-  <script src="app.js?v=20261203p"></script>
-  <script src="deckmgr.js?v=20261203p"></script>
-  <script src="pve.js?v=20261203p"></script>
-  <script src="vip.js?v=20261203p"></script>
+  <script src="fx.js?v=20261203q"></script>
+  <script src="app.js?v=20261203q"></script>
+  <script src="deckmgr.js?v=20261203q"></script>
+  <script src="pve.js?v=20261203q"></script>
+  <script src="vip.js?v=20261203q"></script>
 </body>
 </html>

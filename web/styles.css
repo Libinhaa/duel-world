@@ -1651,3 +1651,18 @@ body.dm-lock { overflow: hidden; }
   font-weight: 600;
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
+
+/* ==================== RANKED & CASUAL PVP QUEUE CARDS ==================== */
+.pvp-mode-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.pvp-mode-card.ranked-card {
+  border-color: rgba(245, 185, 53, 0.45);
+  background: linear-gradient(155deg, rgba(245, 185, 53, 0.1), rgba(15, 23, 42, 0.92));
+}
+.pvp-mode-card.casual-card {
+  border-color: rgba(56, 189, 248, 0.42);
+  background: linear-gradient(155deg, rgba(56, 189, 248, 0.1), rgba(15, 23, 42, 0.92));
+}
