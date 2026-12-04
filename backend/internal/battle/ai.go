@@ -147,7 +147,7 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 				if strings.Contains(nl, "cannon soldier") || strings.Contains(nl, "catapult turtle") {
 					if st.OpponentLP <= 1000 {
 						return AIDecision{
-							Action: ManualActionRequest{Action: "activate_monster", Slot: i},
+							Action: ManualActionRequest{Action: "activate_monster", SlotIndex: i},
 							Reason: fmt.Sprintf("🎯 AI Lethal Burn: Activating %s for game!", pm.Name),
 						}
 					}
@@ -155,7 +155,7 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 				}
 				if len(st.OpponentField) > 0 || strings.Contains(nl, "breaker") || strings.Contains(nl, "black luster") {
 					return AIDecision{
-						Action: ManualActionRequest{Action: "activate_monster", Slot: i},
+						Action: ManualActionRequest{Action: "activate_monster", SlotIndex: i},
 						Reason: fmt.Sprintf("⚡ AI Effect: Activating %s ignition effect", pm.Name),
 					}
 				}
@@ -249,7 +249,7 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 					eff := st.computeMonsterEffectiveATK(pm, true)
 					if (len(st.OpponentField) == 0 && eff >= 800) || (len(st.OpponentField) > 0 && eff > maxOppATK) {
 						return AIDecision{
-							Action: ManualActionRequest{Action: "change_position", Slot: i},
+							Action: ManualActionRequest{Action: "change_position", SlotIndex: i},
 							Reason: fmt.Sprintf("⇄ AI Stance: Switching %s to ATK (%d ATK) to press advantage", pm.Name, eff),
 						}
 					}
@@ -270,7 +270,7 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 						lbl = fmt.Sprintf("🎯 AI LETHAL: %s attacks directly for %d exact game!", pm.Name, eff)
 					}
 					return AIDecision{
-						Action: ManualActionRequest{Action: "attack", Slot: i, TargetSlot: 0},
+						Action: ManualActionRequest{Action: "attack", AttackerSlot: i, TargetSlot: 0},
 						Reason: lbl,
 					}
 				}
@@ -331,7 +331,7 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 
 			if bestAtt >= 0 {
 				return AIDecision{
-					Action: ManualActionRequest{Action: "attack", Slot: bestAtt, TargetSlot: bestTgt},
+					Action: ManualActionRequest{Action: "attack", AttackerSlot: bestAtt, TargetSlot: bestTgt},
 					Reason: bestReason,
 				}
 			}
