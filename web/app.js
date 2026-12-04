@@ -61,6 +61,7 @@ function resetClientState() {
   activityFeed.length = 0;
   window.DeckMgr?.reset();
   window.VIPHub?.stopLoop();
+  window.LivePvP?.cancel();
   hideDuelCardPreview();
   document.getElementById('manualHandTray')?.classList.add('hidden');
   document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
@@ -1332,24 +1333,14 @@ function renderPvPMatchReport(match) {
   if (el) { el.textContent = lines.join('\n'); el.scrollTop = el.scrollHeight; }
 }
 
-document.getElementById('playPvPBtn').onclick = async () => {
-  try {
-    playSFX('summon');
-    const { match } = await api('/pvp/match', 'POST', {});
-    playSFX(match.player_won ? 'victory' : 'defeat');
-    renderPvPMatchReport(match);
-    refreshHUD(); loadRank(); loadLeaderboard(); loadPvPHistory(); loadDailyQuests();
-  } catch (e) { playSFX('error'); toast(e.message); }
+document.getElementById('playPvPBtn').onclick = () => {
+  playSFX('click');
+  window.LivePvP?.startQueue('ranked');
 };
 
-document.getElementById('playCasualPvPBtn')?.addEventListener('click', async () => {
-  try {
-    playSFX('summon');
-    const { match } = await api('/pvp/casual', 'POST', {});
-    playSFX(match.player_won ? 'victory' : 'defeat');
-    renderPvPMatchReport(match);
-    refreshHUD(); loadRank(); loadPvPHistory(); loadDailyQuests();
-  } catch (e) { playSFX('error'); toast(e.message); }
+document.getElementById('playCasualPvPBtn')?.addEventListener('click', () => {
+  playSFX('click');
+  window.LivePvP?.startQueue('casual');
 });
 
 document.getElementById('refreshLeaderboardBtn').onclick = loadLeaderboard;

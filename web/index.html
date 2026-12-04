@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203q" />
+  <link rel="stylesheet" href="styles.css?v=20261203r" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -990,6 +990,23 @@
     </div>
   </div>
 
+  <!-- LIVE REAL-TIME PVP MATCHMAKING QUEUE MODAL -->
+  <div id="pvpQueueModal" class="modal-backdrop hidden">
+    <div class="chamfer-panel pvp-queue-box">
+      <div class="pvp-radar-ring">
+        <div class="pvp-radar-core">⚔️</div>
+      </div>
+      <div class="mode-kicker" style="margin-top:12px;">LIVE WEBSOCKET MATCHMAKING</div>
+      <h2 class="panel-title" id="pvpQueueTitle" style="margin:4px 0 6px;font-size:1.25rem;">👑 RANKED PvP MATCHMAKING</h2>
+      <div id="pvpQueueStatus" class="muted" style="font-size:0.86rem;">Searching for Live Opponent...</div>
+      <div class="pvp-queue-countdown">Tactical AI Opponent fallback in <strong id="pvpQueueTimer">0:15</strong></div>
+      <div class="btn-row" style="justify-content:center;margin-top:14px;">
+        <button class="btn-cyan sm" id="pvpQueueAINowBtn">⚡ Battle Tactical AI Now</button>
+        <button class="btn-ghost sm" id="pvpQueueCancelBtn">✕ Cancel Queue</button>
+      </div>
+    </div>
+  </div>
+
   <!-- FLOATING HOVER-ZOOM CARD INSPECTOR (Viewport-level so never clipped by panels) -->
   <div id="duelCardPreview" class="duel-card-preview hidden" aria-hidden="true">
     <img id="previewCardImg" src="" alt="" />
@@ -1001,10 +1018,11 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203q"></script>
-  <script src="app.js?v=20261203q"></script>
-  <script src="deckmgr.js?v=20261203q"></script>
-  <script src="pve.js?v=20261203q"></script>
-  <script src="vip.js?v=20261203q"></script>
+  <script src="fx.js?v=20261203r"></script>
+  <script src="app.js?v=20261203r"></script>
+  <script src="deckmgr.js?v=20261203r"></script>
+  <script src="pve.js?v=20261203r"></script>
+  <script src="vip.js?v=20261203r"></script>
+  <script src="livepvp.js?v=20261203r"></script>
 </body>
 </html>

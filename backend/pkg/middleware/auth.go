@@ -21,10 +21,14 @@ func JWTAuth(secret string, db ...*pgxpool.Pool) fiber.Handler {
 	}
 	return func(c *fiber.Ctx) error {
 		header := c.Get("Authorization")
-		if !strings.HasPrefix(header, "Bearer ") {
+		var tokenStr string
+		if strings.HasPrefix(header, "Bearer ") {
+			tokenStr = strings.TrimPrefix(header, "Bearer ")
+		} else if strings.EqualFold(c.Get("Upgrade"), "websocket") && c.Query("token") != "" {
+			tokenStr = c.Query("token")
+		} else {
 			return fiber.ErrUnauthorized
 		}
-		tokenStr := strings.TrimPrefix(header, "Bearer ")
 		claims := &Claims{}
 		token, err := jwt.ParseWithClaims(tokenStr, claims, func(t *jwt.Token) (interface{}, error) {
 			if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {

@@ -1666,3 +1666,39 @@ body.dm-lock { overflow: hidden; }
   border-color: rgba(56, 189, 248, 0.42);
   background: linear-gradient(155deg, rgba(56, 189, 248, 0.1), rgba(15, 23, 42, 0.92));
 }
+
+/* ==================== LIVE PVP MATCHMAKING RADAR MODAL ==================== */
+.pvp-queue-box {
+  width: min(440px, 92vw);
+  text-align: center;
+  padding: 26px 24px;
+}
+.pvp-radar-ring {
+  position: relative;
+  width: 82px;
+  height: 82px;
+  margin: 0 auto;
+  border-radius: 50%;
+  border: 2px solid rgba(245, 185, 53, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 28px rgba(245, 185, 53, 0.35);
+}
+.pvp-radar-ring::after {
+  content: "";
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+  border: 2px dashed rgba(56, 189, 248, 0.7);
+  animation: hudOrbitSpin 4s linear infinite;
+}
+.pvp-radar-core { font-size: 2rem; }
+.pvp-queue-countdown {
+  margin-top: 8px;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.95rem;
+  color: var(--cyan);
+}
+.pvp-queue-countdown strong { color: var(--gold-bright); font-size: 1.15rem; }
+.hand-card.disabled-hand { opacity: 0.55; pointer-events: none; }

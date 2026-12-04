@@ -21,6 +21,7 @@ import (
 	"github.com/duelworld/backend/internal/trade"
 	"github.com/duelworld/backend/pkg/config"
 	"github.com/duelworld/backend/pkg/middleware"
+	"github.com/gofiber/contrib/websocket"
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/middleware/cors"
 	"github.com/gofiber/fiber/v2/middleware/limiter"
@@ -196,7 +197,20 @@ func main() {
 	p.Get("/pve/raid",                battleH.GetBossRaid)
 	p.Post("/pve/raid/attack",        battleH.AttackBossRaid)
 
-	// Phase 2: Ranked PvP, Casual Match & King of Games Ranking
+	// Phase 2: Ranked PvP, Casual Match, Live WebSocket Matchmaking & King of Games Ranking
+	livePvPHub := pvp.NewLiveHub(pvpSvc)
+	p.Use("/pvp/ws", func(c *fiber.Ctx) error {
+		if websocket.IsWebSocketUpgrade(c) {
+			c.Locals("ws_mode", c.Query("mode", "ranked"))
+			return c.Next()
+		}
+		return fiber.ErrUpgradeRequired
+	})
+	p.Get("/pvp/ws", websocket.New(func(c *websocket.Conn) {
+		acctID, _ := c.Locals("account_id").(string)
+		mode, _ := c.Locals("ws_mode").(string)
+		livePvPHub.HandleWS(c, acctID, mode)
+	}))
 	p.Post("/pvp/match",          pvpH.PlayMatch)
 	p.Post("/pvp/casual",         pvpH.PlayCasualMatch)
 	p.Get("/pvp/history",         pvpH.GetHistory)
