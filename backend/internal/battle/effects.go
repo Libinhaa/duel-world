@@ -713,27 +713,6 @@ func (st *ManualDuelState) ResolveSpellEffect(card ManualCard) {
 		})
 		return
 
-	case "Dian Keto the Cure Master", "Red Medicine", "Goblin's Secret Remedy", "Blue Medicine", "Mooyan Curry":
-		heal := 1000
-		switch card.Name {
-		case "Red Medicine":
-			heal = 500
-		case "Goblin's Secret Remedy":
-			heal = 600
-		case "Blue Medicine":
-			heal = 400
-		case "Mooyan Curry":
-			heal = 200
-		}
-		st.PlayerLP += heal
-		st.sendPlayerSpellToGY(card)
-		st.pushEvent(DuelEvent{
-			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
-			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-			Details: fmt.Sprintf("💚 Activated %s! Restored +%d Life Points!", card.Name, heal),
-		})
-		return
-
 	case "Soul Exchange": // SDY-041: Tribute 1 opponent monster (forfeit Battle Phase this turn)
 		st.sendPlayerSpellToGY(card)
 		st.CanAttackTurn = false
@@ -863,27 +842,6 @@ func (st *ManualDuelState) ResolveSpellEffect(card ManualCard) {
 		})
 		return
 
-	case "Stop Defense": // SDP-039: Switch 1 opponent Defense Position monster to face-up Attack Position
-		st.sendPlayerSpellToGY(card)
-		switched := ""
-		for i := range st.OpponentField {
-			if st.OpponentField[i].Position == "DEF" {
-				st.OpponentField[i].Position = "ATK"
-				st.OpponentField[i].FaceDown = false
-				switched = st.OpponentField[i].Name
-				break
-			}
-		}
-		msg := "⚔️ Activated Stop Defense (no Defense Position opponent monsters)."
-		if switched != "" {
-			msg = fmt.Sprintf("⚔️ Activated Stop Defense! Forced opponent's [%s] into face-up Attack Position!", switched)
-		}
-		st.pushEvent(DuelEvent{
-			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
-			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP, Details: msg,
-		})
-		return
-
 	case "Toon World": // SDP-024: Continuous Spell — Pay 1000 LP
 		if st.PlayerLP <= 1000 {
 			st.sendPlayerSpellToGY(card)
@@ -985,25 +943,7 @@ func (st *ManualDuelState) ResolveSpellEffect(card ManualCard) {
 		})
 		return
 
-	case "Rush Recklessly": // SDP-037: +700 ATK until end of turn
-		st.sendPlayerSpellToGY(card)
-		if len(st.PlayerField) > 0 {
-			st.PlayerField[len(st.PlayerField)-1].TempATKBonus += 700
-			st.pushEvent(DuelEvent{
-				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
-				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-				Details: fmt.Sprintf("⚡ Activated Rush Recklessly! [%s] gains +700 ATK until End Phase!", st.PlayerField[len(st.PlayerField)-1].Name),
-			})
-			return
-		}
-		st.pushEvent(DuelEvent{
-			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
-			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-			Details: "⚡ Activated Rush Recklessly (no monster on your field to buff).",
-		})
-		return
-
-	case "De-Spell", "Remove Trap", "Mystical Space Typhoon", "Heavy Storm", "Harpie's Feather Duster", "Eternal Rest", "Ancient Telescope", "Polymerization":
+	case "De-Spell", "Remove Trap", "Harpie's Feather Duster", "Eternal Rest", "Ancient Telescope", "Polymerization":
 		st.sendPlayerSpellToGY(card)
 		msg := fmt.Sprintf("✨ Activated %s! (No opposing Spell/Trap target active on field.)", card.Name)
 		if card.Name == "Ancient Telescope" {
