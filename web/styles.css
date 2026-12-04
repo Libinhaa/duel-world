@@ -1634,3 +1634,20 @@ body.dm-lock { overflow: hidden; }
   font-size: 0.82rem;
   color: #e2e8f0;
 }
+
+/* ==================== MATCH PAUSE BANNER (AUTO-DUEL SWITCH) ==================== */
+.match-pause-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin: 8px 0;
+  padding: 9px 14px;
+  border-radius: 9px;
+  background: linear-gradient(90deg, rgba(245, 185, 53, 0.2), rgba(56, 189, 248, 0.14));
+  border: 1px solid rgba(245, 185, 53, 0.65);
+  color: #fef3c7;
+  font-size: 0.82rem;
+  font-weight: 600;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}

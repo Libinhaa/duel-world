@@ -88,8 +88,8 @@ func (s *Service) GetVIPStatus(ctx context.Context, accountID string) (*VIPStatu
 		OfflineCapHours:  tier.OfflineCapHours,
 		DPBonusPct:       tier.DPBonusPct,
 		DropBonusPct:     tier.DropBonusPct,
-		AutoFarmUnlocked: tier.AutoFarmLoop,
-		AutoFarmEnabled:  afEnabled && tier.AutoFarmLoop,
+		AutoFarmUnlocked: false,
+		AutoFarmEnabled:  false,
 		AutoCollect:      autoCol && tier.AutoCollectIdle,
 		LoopSpeedMs:      tier.LoopSpeedMs,
 		CanDailyClaim:    canClaim,
@@ -158,19 +158,7 @@ func (s *Service) UpgradeVIP(ctx context.Context, accountID string, scAmount int
 }
 
 func (s *Service) ToggleVIPAutoFarm(ctx context.Context, accountID string, enabled bool) (*VIPStatus, error) {
-	st, err := s.GetVIPStatus(ctx, accountID)
-	if err != nil {
-		return nil, err
-	}
-	if enabled && !st.AutoFarmUnlocked {
-		return nil, fmt.Errorf("VIP 1 (Silver VIP — 100 VIP Points) required to unlock Auto-Farm Loop")
-	}
-	if _, err := s.db.Exec(ctx, `
-		UPDATE player_vip SET autofarm_enabled = $1, updated_at = NOW() WHERE account_id = $2`,
-		enabled, accountID); err != nil {
-		return nil, err
-	}
-	return s.GetVIPStatus(ctx, accountID)
+	return nil, fmt.Errorf("VIP Auto-Farm is currently disabled and reserved for a future VIP feature")
 }
 
 func (s *Service) ClaimDailyVIP(ctx context.Context, accountID string) (*VIPStatus, int64, int, error) {

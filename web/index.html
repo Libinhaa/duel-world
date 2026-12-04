@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203n" />
+  <link rel="stylesheet" href="styles.css?v=20261203o" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -436,21 +436,25 @@
               </div>
             </div>
 
-            <!-- INTERACTIVE MANUAL PVE HAND TRAY (PvE ONLY) -->
+            <!-- INTERACTIVE PvE DUEL HAND TRAY (Manual + Auto-Duel Switch, PvE ONLY) -->
             <div id="manualHandTray" class="manual-hand-tray hidden">
               <div class="manual-bar-top">
                 <div>
-                  <span style="color:var(--gold-bright);">🎮 MANUAL PvE DUEL</span>
-                  <span id="manualTurnInfo" class="muted" style="margin-left:8px;">Turn 1 • Click a card in Hand to Play, or click your glowing Green Monster on the field to Attack!</span>
+                  <span style="color:var(--gold-bright);">⚔️ ACTIVE PvE DUEL</span>
+                  <span id="manualTurnInfo" class="muted" style="margin-left:8px;">Turn 1 • Click a card in Hand to Play, or toggle AUTO-DUEL ON/OFF anytime!</span>
                 </div>
                 <div class="btn-row">
                   <span class="z-pill speed" id="manualDeckLeft">Deck: 35</span>
                   <span class="z-pill" id="manualGYInfo">GY: 0 / 0</span>
                   <span class="z-pill" id="manualTrapsSet">Traps: 0/5</span>
-                  <button class="btn-auto-toggle sm" id="manualAutoToggleBtn" title="Toggle Auto-Duel AI takeover during Manual PvE">🤖 AUTO-DUEL: OFF</button>
+                  <button class="btn-auto-toggle sm" id="manualAutoToggleBtn" title="Toggle Auto-Duel ON/OFF (automatically pauses match to give you time)">🤖 AUTO-DUEL: OFF</button>
                   <button class="btn-ghost sm" id="manualForfeitBtn">🏳️ FORFEIT</button>
                   <button class="btn-gold sm" id="manualEndTurnBtn">⏭️ END TURN</button>
                 </div>
+              </div>
+              <div id="matchPauseBanner" class="match-pause-banner hidden">
+                <span id="matchPauseText">⏸ MATCH PAUSED — Take your time to inspect the board.</span>
+                <button class="btn-gold sm" id="resumeMatchBtn">▶ RESUME DUEL</button>
               </div>
               <div id="manualHandCards" class="hand-cards-row"></div>
             </div>
@@ -470,23 +474,11 @@
                   <option value="70">4x</option>
                 </select>
                 <button class="btn-cyan" id="collectFarmBtn">🌾 Collect</button>
-                <button class="btn-gold btn-auto-toggle" id="startPvEDuelBtn" title="Toggle Auto-Duel Mode ON or OFF">⚔️ AUTO-DUEL: OFF</button>
-                <button class="btn-cyan" id="startManualPvEBtn">🎮 MANUAL PvE</button>
-                <button class="btn-ghost" id="autoDuelX3Btn">🔁 x3</button>
-                <button class="btn-vip" id="vipAutoFarmToggleBtn" title="VIP 1+ Continuous Auto-Farm Loop">🤖 VIP AUTO-FARM: OFF</button>
+                <button class="btn-gold" id="startDuelBtn">⚔️ START DUEL</button>
+                <button class="btn-auto-toggle" id="autoDuelSwitchBtn" title="Toggle Auto-Duel ON or OFF (PvE only — pauses active match when switched)">🤖 AUTO-DUEL: OFF</button>
               </div>
             </div>
-            <div id="autoDuelBanner" class="auto-duel-banner hidden">
-              <span class="pulse-dot"></span>
-              <span id="autoDuelStatsText">⚔️ Auto-Duel ON • 0W / 0L • +0 DP</span>
-              <button class="btn-ghost sm" id="autoDuelStopBtn">⏹ Turn OFF</button>
-            </div>
-            <div id="vipAutoFarmBanner" class="vip-live-banner hidden">
-              <span class="pulse-dot"></span>
-              <span id="vipAutoFarmStats">🤖 VIP Auto-Farm Active • 0W / 0L • +0 DP • 0 Drops</span>
-              <button class="btn-ghost sm" id="vipStopBannerBtn">⏹ Stop</button>
-            </div>
-            <div id="duelLog" class="duel-log">Ready in the Duel Arena. Click START AUTO-DUEL to battle the active zone guardian!</div>
+            <div id="duelLog" class="duel-log">Ready in the Duel Arena. Click START DUEL to challenge the active zone guardian — toggle AUTO-DUEL ON or OFF anytime!</div>
           </div>
 
           <div class="grid-2" style="margin-top:18px;">
@@ -875,8 +867,8 @@
           <div class="chamfer-panel" style="margin-bottom:18px;">
             <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:10px;">
               <div>
-                <h2 class="panel-title" style="margin:0;">👑 VIP AUTO-FARM CENTER</h2>
-                <div class="muted" style="font-size:0.78rem;margin-top:3px;">Unlock continuous hands-free PvE Auto-Farm, Auto-Collect Idle Rewards, up to 3.0x Farm Speed &amp; 72h Offline Cap (1 SC = 1 VIP Pt • +25 Free Daily VIP Pts).</div>
+                <h2 class="panel-title" style="margin:0;">👑 VIP CENTER</h2>
+                <div class="muted" style="font-size:0.78rem;margin-top:3px;">Unlock up to 3.0x Idle Farm Speed, 72h Offline Cap, and +75% DP Bonus (1 SC = 1 VIP Pt • +25 Free Daily VIP Pts). VIP Auto-Farm is disabled for an upcoming VIP feature rework.</div>
               </div>
               <div class="btn-row">
                 <button class="btn-cyan sm" id="vipDailyClaimBtn">🎁 Daily +25 VIP Pts</button>
@@ -970,10 +962,10 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203n"></script>
-  <script src="app.js?v=20261203n"></script>
-  <script src="deckmgr.js?v=20261203n"></script>
-  <script src="pve.js?v=20261203n"></script>
-  <script src="vip.js?v=20261203n"></script>
+  <script src="fx.js?v=20261203o"></script>
+  <script src="app.js?v=20261203o"></script>
+  <script src="deckmgr.js?v=20261203o"></script>
+  <script src="pve.js?v=20261203o"></script>
+  <script src="vip.js?v=20261203o"></script>
 </body>
 </html>

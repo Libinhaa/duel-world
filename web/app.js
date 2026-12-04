@@ -242,7 +242,7 @@ async function refreshHUD() {
     document.getElementById('hudPassTier').textContent = `${(h.duel_pass_tier || 'free').toUpperCase()} PASS`;
     const vipBtn = document.getElementById('hudVipBtn');
     if (vipBtn) {
-      vipBtn.textContent = `👑 VIP ${h.vip_level || 0}${h.vip_autofarm_enabled ? ' • AUTO' : ''}`;
+      vipBtn.textContent = `👑 VIP ${h.vip_level || 0}`;
       vipBtn.classList.toggle('active-vip', (h.vip_level || 0) >= 1);
     }
 
@@ -725,81 +725,7 @@ async function executePvEDuel(fastMode = false) {
   finally { duelRunning = false; }
 }
 
-let autoDuelModeOn = false;
-let autoDuelLoopTimer = null;
-let autoDuelSession = { wins: 0, losses: 0, dp: 0, drops: 0 };
-
-function updateAutoDuelUI() {
-  const btn = document.getElementById('startPvEDuelBtn');
-  const banner = document.getElementById('autoDuelBanner');
-  const stats = document.getElementById('autoDuelStatsText');
-  if (btn) {
-    btn.textContent = autoDuelModeOn ? '⏹ AUTO-DUEL: ON' : '⚔️ AUTO-DUEL: OFF';
-    btn.classList.toggle('auto-on', autoDuelModeOn);
-  }
-  if (banner) banner.classList.toggle('hidden', !autoDuelModeOn);
-  if (stats) {
-    stats.textContent = `⚔️ Auto-Duel ON • ${autoDuelSession.wins}W / ${autoDuelSession.losses}L • +${autoDuelSession.dp.toLocaleString()} DP • ${autoDuelSession.drops} Drops`;
-  }
-}
-
-async function runAutoDuelTick() {
-  if (!autoDuelModeOn) return;
-  if ((manualState && !manualState.finished) || duelRunning || blitzRunning) {
-    autoDuelLoopTimer = setTimeout(runAutoDuelTick, 600);
-    return;
-  }
-  const duel = await executePvEDuel(false);
-  if (duel) {
-    if (duel.player_won) autoDuelSession.wins++;
-    else autoDuelSession.losses++;
-    autoDuelSession.dp += duel.dp_awarded || 0;
-    if (duel.card_dropped) autoDuelSession.drops++;
-    updateAutoDuelUI();
-  } else {
-    // Stop cleanly on error (e.g. no active deck)
-    setAutoDuelMode(false, true);
-    return;
-  }
-  if (!autoDuelModeOn) return;
-  autoDuelLoopTimer = setTimeout(runAutoDuelTick, 750);
-}
-
-function setAutoDuelMode(enabled, silent = false) {
-  autoDuelModeOn = !!enabled;
-  if (autoDuelLoopTimer) { clearTimeout(autoDuelLoopTimer); autoDuelLoopTimer = null; }
-  if (autoDuelModeOn) {
-    if (manualState && !manualState.finished) {
-      autoDuelModeOn = false;
-      updateAutoDuelUI();
-      setManualAutoMode(true);
-      return;
-    }
-    autoDuelSession = { wins: 0, losses: 0, dp: 0, drops: 0 };
-    updateAutoDuelUI();
-    if (!silent) toast('⚔️ Auto-Duel Mode turned ON — click again anytime to turn OFF!');
-    runAutoDuelTick();
-  } else {
-    updateAutoDuelUI();
-    if (!silent) toast('⏹ Auto-Duel Mode turned OFF.');
-  }
-}
-
-document.getElementById('startPvEDuelBtn').onclick = () => setAutoDuelMode(!autoDuelModeOn);
-document.getElementById('autoDuelStopBtn')?.addEventListener('click', () => setAutoDuelMode(false));
-document.getElementById('autoDuelX3Btn').onclick = async () => {
-  if (blitzRunning || duelRunning) return;
-  if (manualState && !manualState.finished) { toast('Finish or forfeit your Manual PvE duel first!'); return; }
-  blitzRunning = true;
-  toast('🔁 Running 3x Auto-Duel Blitz...');
-  try {
-    for (let n = 0; n < 3; n++) {
-      await executePvEDuel(true);
-      await new Promise(r => setTimeout(r, 450));
-    }
-    toast('✅ 3x Auto-Duel Blitz complete!');
-  } finally { blitzRunning = false; }
-};
+// Legacy Auto-Duel loop replaced by unified PvE Start Duel + Auto-Duel Switch with Auto-Pause (see below)
 
 // ==================== MANUAL PvE DUEL MODE (OFFICIAL TCG RULES) ====================
 let manualState = null;
@@ -961,8 +887,12 @@ function renderManualBoard(st, playFX = true) {
   }
 }
 
-async function sendManualAction(payload) {
+async function sendManualAction(payload, fromAuto = false) {
   if (!manualState || manualState.finished || manualActionPending) return;
+  // Taking a manual action while paused automatically unpauses the match cleanly
+  if (!fromAuto && matchPaused) {
+    setMatchPaused(false);
+  }
   manualActionPending = true;
   try {
     const { duel } = await api(`/duels/pve/manual/${manualState.duel_id}/action`, 'POST', payload);
@@ -971,36 +901,81 @@ async function sendManualAction(payload) {
   finally { manualActionPending = false; }
 }
 
-// ==================== MID-MANUAL AUTO-DUEL ON/OFF AI TAKEOVER ====================
+// ==================== UNIFIED PvE DUEL + AUTO-DUEL SWITCH WITH AUTOMATIC PAUSE (PvE ONLY) ====================
 let manualAutoOn = false;
+let matchPaused = false;
 let manualAutoTimer = null;
 
-function updateManualAutoUI() {
-  const btn = document.getElementById('manualAutoToggleBtn');
-  if (!btn) return;
-  btn.textContent = manualAutoOn ? '⏹ AUTO-DUEL: ON' : '🤖 AUTO-DUEL: OFF';
-  btn.classList.toggle('auto-on', manualAutoOn);
+function updateAutoSwitchUI() {
+  const label = manualAutoOn ? '🤖 AUTO-DUEL: ON' : '🤖 AUTO-DUEL: OFF';
+  ['manualAutoToggleBtn', 'autoDuelSwitchBtn'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.textContent = label;
+    btn.classList.toggle('auto-on', manualAutoOn);
+  });
+  const pauseBanner = document.getElementById('matchPauseBanner');
+  const pauseText = document.getElementById('matchPauseText');
+  const activeDuel = !!(manualState && !manualState.finished);
+  if (pauseBanner) pauseBanner.classList.toggle('hidden', !(matchPaused && activeDuel));
+  if (pauseText && matchPaused && activeDuel) {
+    pauseText.textContent = manualAutoOn
+      ? '⏸ MATCH PAUSED — Auto-Duel switched ON. Click RESUME when ready for the AI to continue!'
+      : '⏸ MATCH PAUSED — Auto-Duel switched OFF. Take your time to inspect the board, then click RESUME or play a card!';
+  }
 }
 
-function setManualAutoMode(enabled, silent = false) {
+function setMatchPaused(paused) {
+  matchPaused = !!paused;
+  if (matchPaused && manualAutoTimer) {
+    clearTimeout(manualAutoTimer);
+    manualAutoTimer = null;
+  }
+  updateAutoSwitchUI();
+  if (!matchPaused && manualAutoOn && manualState && !manualState.finished) {
+    manualAutoTimer = setTimeout(runManualAutoStep, 320);
+  }
+}
+
+function setManualAutoMode(enabled, silent = false, autoPauseIfInMatch = false) {
   manualAutoOn = !!enabled;
   if (manualAutoTimer) { clearTimeout(manualAutoTimer); manualAutoTimer = null; }
-  updateManualAutoUI();
-  if (manualAutoOn) {
-    if (!silent) toast('🤖 Auto-Duel AI takeover ON — click again anytime to resume manual control!');
-    manualAutoTimer = setTimeout(runManualAutoStep, 350);
-  } else if (!silent) {
-    toast('🎮 Auto-Duel OFF — back in Manual control!');
+  const inActiveMatch = !!(manualState && !manualState.finished);
+
+  if (inActiveMatch && autoPauseIfInMatch) {
+    matchPaused = true;
+    updateAutoSwitchUI();
+    if (!silent) {
+      playSFX('click');
+      toast(manualAutoOn
+        ? '⏸ Match paused — Auto-Duel switched ON. Click ▶ RESUME when ready!'
+        : '⏸ Match paused — Auto-Duel switched OFF. Take your time!');
+    }
+    return;
   }
+
+  if (!inActiveMatch) matchPaused = false;
+  updateAutoSwitchUI();
+  if (manualAutoOn && inActiveMatch && !matchPaused) {
+    if (!silent) toast('🤖 Auto-Duel ON!');
+    manualAutoTimer = setTimeout(runManualAutoStep, 380);
+  } else if (!silent) {
+    toast(manualAutoOn ? '🤖 Auto-Duel pre-enabled for your next PvE duel!' : '🎮 Auto-Duel turned OFF.');
+  }
+}
+
+function getAutoStepDelay() {
+  const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10);
+  return Math.max(260, speedVal * 2.4);
 }
 
 async function runManualAutoStep() {
-  if (!manualAutoOn || !manualState || manualState.finished) {
-    setManualAutoMode(false, true);
+  if (!manualAutoOn || matchPaused || !manualState || manualState.finished) {
+    if (!manualState || manualState.finished) setMatchPaused(false);
     return;
   }
   if (manualActionPending) {
-    manualAutoTimer = setTimeout(runManualAutoStep, 350);
+    manualAutoTimer = setTimeout(runManualAutoStep, 300);
     return;
   }
 
@@ -1008,19 +983,20 @@ async function runManualAutoStep() {
   const hand = st.hand || [];
   const field = st.player_field || [];
   const oppField = st.opponent_field || [];
+  const delay = getAutoStepDelay();
 
   // 1. Main Phase: Activate a playable Spell or Set a Trap if room
   if (st.phase !== 'BATTLE') {
     const spellIdx = hand.findIndex(c => /Spell/i.test(c.type || ''));
     if (spellIdx >= 0) {
-      await sendManualAction({ action: 'play_card', hand_index: spellIdx });
-      if (manualAutoOn) manualAutoTimer = setTimeout(runManualAutoStep, 520);
+      await sendManualAction({ action: 'play_card', hand_index: spellIdx }, true);
+      if (manualAutoOn && !matchPaused) manualAutoTimer = setTimeout(runManualAutoStep, delay);
       return;
     }
     const trapIdx = hand.findIndex(c => /Trap/i.test(c.type || ''));
     if (trapIdx >= 0 && (st.player_traps || []).length < 5) {
-      await sendManualAction({ action: 'play_card', hand_index: trapIdx });
-      if (manualAutoOn) manualAutoTimer = setTimeout(runManualAutoStep, 520);
+      await sendManualAction({ action: 'play_card', hand_index: trapIdx }, true);
+      if (manualAutoOn && !matchPaused) manualAutoTimer = setTimeout(runManualAutoStep, delay);
       return;
     }
 
@@ -1038,8 +1014,8 @@ async function runManualAutoStep() {
         }
       });
       if (bestIdx >= 0) {
-        await sendManualAction({ action: 'play_card', hand_index: bestIdx, position: 'ATK' });
-        if (manualAutoOn) manualAutoTimer = setTimeout(runManualAutoStep, 520);
+        await sendManualAction({ action: 'play_card', hand_index: bestIdx, position: 'ATK' }, true);
+        if (manualAutoOn && !matchPaused) manualAutoTimer = setTimeout(runManualAutoStep, delay);
         return;
       }
     }
@@ -1051,33 +1027,40 @@ async function runManualAutoStep() {
     if (attIdx >= 0) {
       let targetIdx = 0;
       if (oppField.length > 0) {
-        // Pick weakest opponent monster the attacker can beat, or lowest ATK
         let lowest = Infinity;
         oppField.forEach((om, i) => {
           const val = om.position === 'DEF' ? (om.def || 0) : (om.effective_atk || om.atk || 0);
           if (val < lowest) { lowest = val; targetIdx = i; }
         });
       }
-      await sendManualAction({ action: 'attack', slot: attIdx, target_slot: targetIdx });
-      if (manualAutoOn) manualAutoTimer = setTimeout(runManualAutoStep, 600);
+      await sendManualAction({ action: 'attack', slot: attIdx, target_slot: targetIdx }, true);
+      if (manualAutoOn && !matchPaused) manualAutoTimer = setTimeout(runManualAutoStep, delay + 80);
       return;
     }
   }
 
   // 4. End Turn
-  await sendManualAction({ action: 'end_turn' });
-  if (manualAutoOn && manualState && !manualState.finished) {
-    manualAutoTimer = setTimeout(runManualAutoStep, 750);
+  await sendManualAction({ action: 'end_turn' }, true);
+  if (manualAutoOn && !matchPaused && manualState && !manualState.finished) {
+    manualAutoTimer = setTimeout(runManualAutoStep, delay + 140);
   }
 }
 
-document.getElementById('manualAutoToggleBtn')?.addEventListener('click', () => setManualAutoMode(!manualAutoOn));
+document.getElementById('manualAutoToggleBtn')?.addEventListener('click', () => setManualAutoMode(!manualAutoOn, false, true));
+document.getElementById('autoDuelSwitchBtn')?.addEventListener('click', () => setManualAutoMode(!manualAutoOn, false, true));
+document.getElementById('resumeMatchBtn')?.addEventListener('click', () => {
+  playSFX('click');
+  setMatchPaused(false);
+  toast(manualAutoOn ? '▶ Duel resumed (Auto-Duel ON)!' : '▶ Duel resumed (Manual control)!');
+});
 
-document.getElementById('startManualPvEBtn').onclick = async () => {
-  if (autoDuelModeOn) setAutoDuelMode(false, true);
-  if (duelRunning || blitzRunning) { toast('Wait for Auto-Duel to finish first!'); return; }
+document.getElementById('startDuelBtn')?.addEventListener('click', async () => {
+  if (manualState && !manualState.finished) {
+    toast('You already have an active PvE duel! Finish or forfeit it first.');
+    return;
+  }
   try {
-    setManualAutoMode(false, true);
+    matchPaused = false;
     playSFX('turnChange');
     setTimeout(() => playSFX('cardDraw'), 110);
     document.getElementById('duelOutcomeOverlay').classList.add('hidden');
@@ -1085,9 +1068,13 @@ document.getElementById('startManualPvEBtn').onclick = async () => {
     const difficulty = document.getElementById('duelDifficultySelect')?.value || 'normal';
     const { duel } = await api('/duels/pve/manual/start', 'POST', { zone_id: activeZoneId, subzone_id: activeSubZoneId, difficulty });
     renderManualBoard(duel);
+    updateAutoSwitchUI();
     refreshHUD();
+    if (manualAutoOn) {
+      manualAutoTimer = setTimeout(runManualAutoStep, 480);
+    }
   } catch (e) { playSFX('error'); toast(e.message); }
-};
+});
 document.getElementById('manualForfeitBtn')?.addEventListener('click', () => {
   if (manualState && !manualState.finished && confirm('Forfeit this Manual PvE duel?')) {
     sendManualAction({ action: 'forfeit' });

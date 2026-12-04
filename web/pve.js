@@ -9,12 +9,7 @@
     return '★'.repeat(Math.max(0, Math.min(3, n))) + '☆'.repeat(Math.max(0, 3 - Math.min(3, n)));
   }
 
-  // Energy cost is currently disabled (0⚡) across all PvE modes
-  const diffSel = $('duelDifficultySelect');
-  function syncDifficultyLabels() {
-    if ($('startManualPvEBtn')) $('startManualPvEBtn').textContent = '🎮 MANUAL PvE';
-  }
-  diffSel?.addEventListener('change', syncDifficultyLabels);
+  // Unified PvE Duel button uses #startDuelBtn + Auto-Duel Switch in app.js
 
   // ---------- 1. EXCLUSIVE CAMPAIGN MASTERY WINDOW ----------
   function renderCampaignGrid() {
