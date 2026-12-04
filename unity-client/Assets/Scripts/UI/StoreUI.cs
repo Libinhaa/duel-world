@@ -11,7 +11,6 @@ namespace DuelWorld.UI
         [SerializeField] private Text   duelPassText;
         [SerializeField] private Text   statusText;
         [SerializeField] private Button dailyBonusButton;
-        [SerializeField] private Button staminaRefillButton;
         [SerializeField] private Button farmSpeedBoostButton;
         [SerializeField] private Button goldPassButton;
         [SerializeField] private Button shadowPassButton;
@@ -19,7 +18,6 @@ namespace DuelWorld.UI
         private void Start()
         {
             dailyBonusButton.onClick.AddListener(OnClaimDailyBonus);
-            staminaRefillButton.onClick.AddListener(() => SpendSC("stamina_refill"));
             farmSpeedBoostButton.onClick.AddListener(() => SpendSC("farm_speed_2x_1h"));
             goldPassButton.onClick.AddListener(() => SubscribePass("gold"));
             shadowPassButton.onClick.AddListener(() => SubscribePass("shadow"));

@@ -14,21 +14,20 @@ import (
 // ==================== DIFFICULTY & 3-STAR MASTERY ====================
 
 type DifficultyConfig struct {
-	Key          string
-	StaminaCost  int
-	RewardMult   float64
-	NPCATKBonus  int
-	ShadowEss    int64
+	Key         string
+	RewardMult  float64
+	NPCATKBonus int
+	ShadowEss   int64
 }
 
 func NormalizeDifficulty(d string) DifficultyConfig {
 	switch strings.ToLower(strings.TrimSpace(d)) {
 	case "hard":
-		return DifficultyConfig{Key: "hard", StaminaCost: 0, RewardMult: 2.2, NPCATKBonus: 200, ShadowEss: 1}
+		return DifficultyConfig{Key: "hard", RewardMult: 2.2, NPCATKBonus: 200, ShadowEss: 1}
 	case "shadow":
-		return DifficultyConfig{Key: "shadow", StaminaCost: 0, RewardMult: 3.8, NPCATKBonus: 400, ShadowEss: 3}
+		return DifficultyConfig{Key: "shadow", RewardMult: 3.8, NPCATKBonus: 400, ShadowEss: 3}
 	default:
-		return DifficultyConfig{Key: "normal", StaminaCost: 0, RewardMult: 1.0, NPCATKBonus: 0, ShadowEss: 0}
+		return DifficultyConfig{Key: "normal", RewardMult: 1.0, NPCATKBonus: 0, ShadowEss: 0}
 	}
 }
 
@@ -193,10 +192,6 @@ func (s *Service) QuickSweepSubZone(ctx context.Context, accountID string, subZo
 		accountID, subZoneID, dc.Key,
 	).Scan(&stars, &zoneTier); err != nil || stars < 3 {
 		return nil, fmt.Errorf("achieve 3★ Mastery on this Guardian (%s) to unlock Instant Quick-Sweep", dc.Key)
-	}
-
-	if err := s.consumeStamina(ctx, accountID, dc.StaminaCost*runs); err != nil {
-		return nil, err
 	}
 
 	dp := int64(float64(280*zoneTier)*dc.RewardMult) * int64(runs)

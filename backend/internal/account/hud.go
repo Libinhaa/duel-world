@@ -25,10 +25,8 @@ type HUDSnapshot struct {
 	CardDust          int64      `json:"card_dust"`
 	CardFragments     int64      `json:"card_fragments"`
 	ShadowEssence     int64      `json:"shadow_essence"`
-	RMTUSDCents       int64      `json:"rmt_usd_cents"`
-	StaminaCurrent    int        `json:"stamina_current"`
-	StaminaMax        int        `json:"stamina_max"`
-	ActiveFarmZone    string     `json:"active_farm_zone"`
+	RMTUSDCents        int64      `json:"rmt_usd_cents"`
+	ActiveFarmZone     string     `json:"active_farm_zone"`
 	ActiveFarmSpeed   float64    `json:"active_farm_speed"`
 	FarmLastCollected *time.Time `json:"farm_last_collected,omitempty"`
 	FarmOfflineCapHrs int        `json:"farm_offline_cap_hours"`
@@ -47,7 +45,6 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 	h := &HUDSnapshot{
 		AccountID:    accountID,
 		DuelPassTier: "free",
-		StaminaMax:   100,
 	}
 
 	// Account + Progression + Wallet
@@ -80,21 +77,6 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 		JOIN rmt_wallets rw ON rw.account_id = COALESCE(a.main_account_id, a.id)
 		WHERE a.id = $1`, accountID,
 	).Scan(&h.RMTUSDCents)
-
-	// Stamina (with real-time elapsed regeneration)
-	var regenRate int
-	var lastUpd time.Time
-	if err := s.db.QueryRow(ctx, `
-		SELECT current, max_stamina, regen_rate, last_updated FROM player_stamina WHERE account_id = $1`, accountID,
-	).Scan(&h.StaminaCurrent, &h.StaminaMax, &regenRate, &lastUpd); err == nil {
-		mins := int(time.Since(lastUpd).Minutes())
-		if mins > 0 && regenRate > 0 {
-			h.StaminaCurrent += mins * regenRate
-			if h.StaminaCurrent > h.StaminaMax {
-				h.StaminaCurrent = h.StaminaMax
-			}
-		}
-	}
 
 	// Active farm session
 	var collected time.Time

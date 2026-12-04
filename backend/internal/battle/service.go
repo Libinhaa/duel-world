@@ -13,10 +13,9 @@ import (
 )
 
 const (
-	startingLP       = 8000
-	duelStaminaCost  = 5
-	synergyBonusATK  = 300
-	cardDropChance   = 0.35
+	startingLP      = 8000
+	synergyBonusATK = 300
+	cardDropChance  = 0.35
 )
 
 type Service struct {
@@ -74,11 +73,7 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		return nil, err
 	}
 
-	// 3. Regenerate & consume difficulty-scaled stamina atomically
 	dc := NormalizeDifficulty(req.Difficulty)
-	if err := s.consumeStamina(ctx, accountID, dc.StaminaCost); err != nil {
-		return nil, err
-	}
 
 	// Separate monsters, spells, traps
 	var pMonsters, pSpells, pTraps []duelCard
@@ -585,43 +580,6 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		Events:         events,
 		CreatedAt:      time.Now(),
 	}, nil
-}
-
-func (s *Service) consumeStamina(ctx context.Context, accountID string, cost int) error {
-	if cost <= 0 {
-		return nil
-	}
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-
-	var cur, maxS, regen int
-	var lastUpd time.Time
-	err = tx.QueryRow(ctx, `
-		SELECT current, max_stamina, regen_rate, last_updated
-		FROM player_stamina WHERE account_id = $1 FOR UPDATE`, accountID,
-	).Scan(&cur, &maxS, &regen, &lastUpd)
-	if err != nil {
-		return fmt.Errorf("stamina record unavailable: %w", err)
-	}
-	mins := int(time.Since(lastUpd).Minutes())
-	if mins > 0 {
-		cur += mins * regen
-		if cur > maxS {
-			cur = maxS
-		}
-	}
-	if cur < cost {
-		return fmt.Errorf("not enough stamina (%d/%d ⚡ — wait to regen or refill in Shop)", cur, maxS)
-	}
-	if _, err = tx.Exec(ctx, `
-		UPDATE player_stamina SET current = $1, last_updated = NOW() WHERE account_id = $2`,
-		cur-cost, accountID); err != nil {
-		return err
-	}
-	return tx.Commit(ctx)
 }
 
 func (s *Service) ListDuelLogs(ctx context.Context, accountID string) ([]DuelResult, error) {

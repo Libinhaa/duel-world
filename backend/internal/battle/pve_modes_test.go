@@ -3,14 +3,14 @@ package battle
 import "testing"
 
 func TestDifficultyAndMasteryStars(t *testing.T) {
-	if NormalizeDifficulty("normal").StaminaCost != 0 {
-		t.Fatal("normal should cost 0 stamina (energy cost disabled)")
+	if NormalizeDifficulty("normal").RewardMult != 1.0 {
+		t.Fatal("normal should have 1.0x rewards")
 	}
-	if NormalizeDifficulty("hard").StaminaCost != 0 || NormalizeDifficulty("hard").RewardMult != 2.2 {
-		t.Fatal("hard should cost 0 stamina and have 2.2x rewards")
+	if NormalizeDifficulty("hard").RewardMult != 2.2 {
+		t.Fatal("hard should have 2.2x rewards")
 	}
-	if NormalizeDifficulty("shadow").StaminaCost != 0 || NormalizeDifficulty("shadow").ShadowEss != 3 {
-		t.Fatal("shadow should cost 0 stamina and grant 3 Shadow Essence")
+	if NormalizeDifficulty("shadow").ShadowEss != 3 {
+		t.Fatal("shadow should grant 3 Shadow Essence")
 	}
 	if ComputeMasteryStars(false, 8000, 3, false) != 0 {
 		t.Fatal("loss must award 0 stars")

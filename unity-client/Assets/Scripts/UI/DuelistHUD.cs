@@ -12,7 +12,8 @@ namespace DuelWorld.UI
         public string account_id, username, rank_tier, active_farm_zone, active_deck_name, active_deck_strategy, guild_tag, duel_pass_tier;
         public long   duelist_id, duelist_xp, xp_to_next_level, total_wins, total_losses;
         public long   duel_points, soul_crystals, card_dust, card_fragments, shadow_essence, rmt_usd_cents;
-        public int    duelist_level, rank_division, rank_points, stamina_current, stamina_max, quests_ready_count, total_cards_owned;
+        public int    duelist_level, rank_division, rank_points, vip_level, quests_ready_count, total_cards_owned;
+        public bool   vip_autofarm_enabled;
         public float  active_farm_speed;
     }
 
@@ -33,9 +34,7 @@ namespace DuelWorld.UI
         [SerializeField] private Text   dustText;
         [SerializeField] private Text   rmtUsdText;
 
-        [Header("Stamina & Dock")]
-        [SerializeField] private Slider staminaBar;
-        [SerializeField] private Text   staminaText;
+        [Header("Dock")]
         [SerializeField] private Text   farmDockText;
         [SerializeField] private Text   questsBadgeText;
 
@@ -71,8 +70,6 @@ namespace DuelWorld.UI
                 dustText.text = $"{h.card_dust:N0} Dust";
                 rmtUsdText.text = $"${h.rmt_usd_cents / 100f:F2}";
 
-                if (staminaBar != null) staminaBar.value = h.stamina_max > 0 ? (float)h.stamina_current / h.stamina_max : 1f;
-                staminaText.text = $"{h.stamina_current}/{h.stamina_max}";
                 farmDockText.text = string.IsNullOrEmpty(h.active_farm_zone)
                     ? "Farm: Inactive"
                     : $"{h.active_farm_zone} ({h.active_farm_speed:F1}x)";

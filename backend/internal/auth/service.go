@@ -106,9 +106,6 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*AuthRespo
 	if _, err := tx.Exec(ctx, `INSERT INTO account_progression (account_id) VALUES ($1)`, acctID); err != nil {
 		return nil, err
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO player_stamina (account_id) VALUES ($1)`, acctID); err != nil {
-		return nil, err
-	}
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}

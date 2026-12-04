@@ -114,10 +114,6 @@ document.getElementById('clearActivityBtn').onclick = () => {
   document.getElementById('activityList').innerHTML = '<div class="muted">No recent events yet.</div>';
 };
 document.getElementById('hudRefreshBtn').onclick = () => { refreshHUD(); toast('HUD synchronized!'); };
-document.getElementById('hudQuickRefillBtn').onclick = async () => {
-  try { const r = await api('/store/spend', 'POST', { item_code: 'stamina_refill' }); toast(`Stamina refilled! (${r.soul_crystals} SC left)`); refreshHUD(); }
-  catch (e) { toast(e.message); }
-};
 
 // ==================== AUTH ====================
 document.querySelectorAll('[data-auth]').forEach(btn => {
@@ -234,9 +230,6 @@ async function refreshHUD() {
     document.getElementById('hudRankIcon').textContent = rankIcons[h.rank_tier] || '🛡️';
     document.getElementById('hudRank').textContent = `${h.rank_tier.toUpperCase()} ${h.rank_division ? 'DIV ' + h.rank_division : ''}`;
     document.getElementById('hudRP').textContent = `${h.rank_points} RP • ${h.total_wins}W/${h.total_losses}L`;
-
-    document.getElementById('hudStaminaText').textContent = `${h.stamina_current}/${h.stamina_max}`;
-    document.getElementById('hudStaminaBar').style.width = `${Math.min(100, (h.stamina_current / Math.max(1, h.stamina_max)) * 100)}%`;
 
     document.getElementById('hudDP').textContent = h.duel_points.toLocaleString();
     document.getElementById('hudSC').textContent = h.soul_crystals.toLocaleString();

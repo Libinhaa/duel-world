@@ -127,11 +127,6 @@ html, body { margin: 0; padding: 0; min-height: 100vh; background: var(--bg); co
 .cur-plate.ess { border-color: rgba(168,85,247,0.55); color: #d8b4fe; }
 
 .hud-right { display: flex; align-items: center; gap: 7px; }
-.stamina-plate { min-width: 112px; padding: 4px 9px; background: rgba(15,23,42,0.9); border: 1px solid var(--border); border-radius: 6px; }
-.stamina-row { display: flex; justify-content: space-between; align-items: center; font-family: 'Rajdhani', sans-serif; font-size: 0.8rem; margin-bottom: 3px; }
-.mini-plus { width: 17px; height: 17px; border-radius: 4px; border: none; background: var(--gold); color: #111; font-weight: 900; cursor: pointer; line-height: 1; }
-.stamina-track { height: 5px; background: #1e293b; border-radius: 999px; overflow: hidden; }
-.stamina-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #22c55e, #f5b935); transition: width 0.35s; }
 .pass-badge {
   padding: 5px 10px; border-radius: 6px; font-family: 'Rajdhani', sans-serif; font-weight: 700; font-size: 0.78rem;
   background: linear-gradient(135deg, #4f46e5, #7c3aed); border: 1px solid rgba(196,181,253,0.45); letter-spacing: 0.08em;

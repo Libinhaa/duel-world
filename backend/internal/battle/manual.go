@@ -227,11 +227,7 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 		return nil, err
 	}
 
-	// 2. Consume difficulty-scaled stamina atomically only after validation passes
 	dc := NormalizeDifficulty(req.Difficulty)
-	if err := s.consumeStamina(ctx, accountID, dc.StaminaCost); err != nil {
-		return nil, err
-	}
 	rawNPC := s.loadNPCDeck(ctx, archetypeFocus, zoneTier)
 
 	pDeck := make([]ManualCard, 0, len(rawDeck))

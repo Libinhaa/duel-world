@@ -13,7 +13,6 @@ import (
 const currentSeason = 1
 
 var CatalogItems = []StoreItem{
-	{Code: "stamina_refill", Name: "Stamina Refill", CostSC: 30, Description: "Instant full stamina restore"},
 	{Code: "offline_extender_24h", Name: "Offline Gain Extender", CostSC: 50, Description: "Increases offline farm cap to 24h"},
 	{Code: "farm_speed_2x_1h", Name: "Farm Speed Boost (1h)", CostSC: 40, Description: "2x farm speed for 1 hour"},
 	{Code: "xp_booster_24h", Name: "XP Booster (24h)", CostSC: 80, Description: "+50% Duelist XP for 24 hours"},
@@ -113,10 +112,6 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 	// Apply pay-to-fast effect (all checked; rollback on failure)
 	effectMsg := item.Description
 	switch item.Code {
-	case "stamina_refill":
-		if _, err := tx.Exec(ctx, `UPDATE player_stamina SET current = max_stamina, last_updated = NOW() WHERE account_id = $1`, accountID); err != nil {
-			return 0, "", err
-		}
 	case "offline_extender_24h":
 		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET offline_cap_hours = 24 WHERE account_id = $1 AND is_active = TRUE`, accountID)
 		if err != nil {
