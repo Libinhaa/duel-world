@@ -314,6 +314,10 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 					}
 					if out.DefenderDestroyed {
 						sc := 1000 + out.DefenderDamage + oATK/2
+						// When clearing a DEF monster (0 battle dmg), prefer the weakest attacker that can still break it, saving stronger beaters for direct attacks!
+						if om.Position == "DEF" && out.DefenderDamage == 0 {
+							sc = 1000 + om.DEF - pATK/4
+						}
 						reason := fmt.Sprintf("⚔️ AI Battle: %s (%d ATK) destroys %s for %d damage", pm.Name, pATK, om.Name, out.DefenderDamage)
 						if out.DefenderDamage >= st.OpponentLP {
 							sc += 100000

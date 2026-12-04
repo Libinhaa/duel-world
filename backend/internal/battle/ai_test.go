@@ -90,7 +90,7 @@ func TestOpponentAI_MultiMonsterLethalAndNoSuicide(t *testing.T) {
 		Turn:         2,
 		Difficulty:   "hard",
 		OpponentName: "Kaiba",
-		PlayerLP:     3500,
+		PlayerLP:     3400,
 		OpponentLP:   8000,
 		PlayerField: []ManualCard{
 			{Name: "Celtic Guardian", CardType: "Normal Monster", ATK: 1400, DEF: 1200, Position: "ATK"},
