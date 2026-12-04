@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203j" />
+  <link rel="stylesheet" href="styles.css?v=20261203k" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -53,14 +53,31 @@
 
   <!-- ==================== FULL GAME SHELL ==================== -->
   <div id="gameShell" class="game-shell hidden">
-    <!-- TOP MILLENNIUM COMMAND HUD -->
-    <header class="hud-topbar">
+    <!-- TOP MILLENNIUM COMMAND HUD (Master Duel + Duel Links + Tag Force inspired) -->
+    <header class="hud-topbar ygo-hud">
+      <!-- Subtle Holographic Scanline & Millennium Eye Center Crest -->
+      <div class="hud-holo-line" aria-hidden="true"></div>
+      <div class="hud-millennium-eye" aria-hidden="true" title="Millennium Network Active">
+        <svg viewBox="0 0 64 36" fill="none">
+          <path d="M4 18C14 5 50 5 60 18C50 31 14 31 4 18Z" stroke="url(#eyeGold)" stroke-width="2" fill="rgba(245,185,53,0.08)"/>
+          <circle cx="32" cy="18" r="7.5" stroke="url(#eyeGold)" stroke-width="1.8" fill="rgba(56,189,248,0.18)"/>
+          <circle cx="32" cy="18" r="3" fill="#fde047"/>
+          <path d="M32 25.5L28 34M32 25.5L36 34M32 25.5V35" stroke="url(#eyeGold)" stroke-width="1.5" stroke-linecap="round"/>
+          <defs>
+            <linearGradient id="eyeGold" x1="4" y1="6" x2="60" y2="30" gradientUnits="userSpaceOnUse">
+              <stop stop-color="#fde047"/><stop offset="0.5" stop-color="#f59e0b"/><stop offset="1" stop-color="#38bdf8"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+
       <div class="hud-left">
         <div class="hud-crest-wrap">
           <svg class="xp-ring" viewBox="0 0 44 44">
             <circle class="xp-ring-bg" cx="22" cy="22" r="19" />
             <circle class="xp-ring-fg" id="hudXPRing" cx="22" cy="22" r="19" stroke-dasharray="119.4" stroke-dashoffset="119.4" />
           </svg>
+          <div class="hud-orbit-ring" aria-hidden="true"></div>
           <img src="assets/duelist-emblem.jpg" alt="Crest" class="hud-avatar-img" />
           <div class="hud-lvl-tag" id="hudLevelBadge">1</div>
         </div>
@@ -77,7 +94,7 @@
         </div>
       </div>
 
-      <!-- RANK PLATE -->
+      <!-- RANK PLATE (Master Duel Tier Crest) -->
       <div class="hud-rank-plate" id="hudRankBox">
         <span class="rank-icon" id="hudRankIcon">🛡️</span>
         <div>
@@ -86,14 +103,32 @@
         </div>
       </div>
 
-      <!-- CURRENCY PLATES -->
+      <!-- FRANCHISE CURRENCY PLATES (Custom Vector Orbs & Gems) -->
       <div class="hud-currencies">
-        <div class="cur-plate dp" title="Duel Points"><i>💰</i><strong id="hudDP">0</strong><span>DP</span></div>
-        <div class="cur-plate sc" title="Soul Crystals"><i>💎</i><strong id="hudSC">0</strong><span>SC</span></div>
-        <div class="cur-plate dust" title="Card Dust"><i>✨</i><strong id="hudDust">0</strong><span>DUST</span></div>
-        <div class="cur-plate frags" title="Fragments"><i>🧩</i><strong id="hudFrags">0</strong><span>FRAG</span></div>
-        <div class="cur-plate ess" title="Shadow Essence"><i>🔮</i><strong id="hudEssence">0</strong><span>ESS</span></div>
-        <div class="cur-plate usd" title="Official RMT USD"><i>💵</i><strong id="hudUSD">$0.00</strong><span>USD</span></div>
+        <div class="cur-plate dp" title="Duel Points (DP)">
+          <i class="cur-svg"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(245,185,53,0.18)" stroke="#f5b935" stroke-width="1.8"/><polygon points="12,6 14,10 18,10.5 15,13.5 15.8,17.5 12,15.5 8.2,17.5 9,13.5 6,10.5 10,10" fill="#fde047"/></svg></i>
+          <strong id="hudDP">0</strong><span>DP</span>
+        </div>
+        <div class="cur-plate sc" title="Soul Crystals (SC)">
+          <i class="cur-svg"><svg viewBox="0 0 24 24" fill="none"><polygon points="6,4 18,4 21,10 12,21 3,10" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="1.8"/><polyline points="3,10 21,10" stroke="#bae6fd" stroke-width="1.3"/><polyline points="9,4 12,10 15,4" stroke="#bae6fd" stroke-width="1.3"/><line x1="12" y1="10" x2="12" y2="21" stroke="#38bdf8" stroke-width="1.3"/></svg></i>
+          <strong id="hudSC">0</strong><span>SC</span>
+        </div>
+        <div class="cur-plate dust" title="Card Dust (CP)">
+          <i class="cur-svg"><svg viewBox="0 0 24 24" fill="none"><polygon points="12,3 20,12 12,21 4,12" fill="rgba(250,204,21,0.18)" stroke="#fbbf24" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="#fef08a"/></svg></i>
+          <strong id="hudDust">0</strong><span>CP</span>
+        </div>
+        <div class="cur-plate frags" title="Millennium Shards (FRAG)">
+          <i class="cur-svg"><svg viewBox="0 0 24 24" fill="none"><polygon points="12,3 21,19 3,19" fill="rgba(245,158,11,0.2)" stroke="#f59e0b" stroke-width="1.8"/><circle cx="12" cy="13.5" r="2.2" fill="#fde047"/></svg></i>
+          <strong id="hudFrags">0</strong><span>SHARD</span>
+        </div>
+        <div class="cur-plate ess" title="Shadow Essence (ESS)">
+          <i class="cur-svg"><svg viewBox="0 0 24 24" fill="none"><path d="M12 3C16.5 7 19 10.5 19 14a7 7 0 1 1-14 0c0-3.5 2.5-7 7-11z" fill="rgba(168,85,247,0.25)" stroke="#c084fc" stroke-width="1.8"/><circle cx="12" cy="14.5" r="2.2" fill="#e9d5ff"/></svg></i>
+          <strong id="hudEssence">0</strong><span>ESS</span>
+        </div>
+        <div class="cur-plate usd" title="Official RMT USD">
+          <i class="cur-svg"><svg viewBox="0 0 24 24" fill="none"><rect x="3" y="6" width="18" height="12" rx="2.5" fill="rgba(34,197,94,0.2)" stroke="#4ade80" stroke-width="1.8"/><circle cx="12" cy="12" r="2.8" stroke="#86efac" stroke-width="1.5"/></svg></i>
+          <strong id="hudUSD">$0.00</strong><span>USD</span>
+        </div>
       </div>
 
       <!-- STAMINA & SYSTEM ACTIONS -->
@@ -314,7 +349,16 @@
                   <div class="lp-gauge segmented"><div id="oppLPBar" class="lp-fill opp"></div></div>
                 </div>
               </div>
-              <div class="vs-medallion">VS</div>
+              <div class="vs-core">
+                <div class="vs-medallion"><span>VS</span></div>
+                <div class="phase-ribbon" id="duelPhaseRibbon" aria-label="Duel Phase Indicator">
+                  <span class="ph-step" data-ph="DP">DP</span>
+                  <span class="ph-step" data-ph="SP">SP</span>
+                  <span class="ph-step active" data-ph="MP1">MP1</span>
+                  <span class="ph-step" data-ph="BP">BP</span>
+                  <span class="ph-step" data-ph="EP">EP</span>
+                </div>
+              </div>
               <div class="duelist-bar you">
                 <div class="db-col">
                   <div class="db-label"><span class="db-name" id="youArenaName">DUELIST</span><span class="db-lp" id="playerLPVal">8000 LP</span></div>
@@ -912,10 +956,10 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203j"></script>
-  <script src="app.js?v=20261203j"></script>
-  <script src="deckmgr.js?v=20261203j"></script>
-  <script src="pve.js?v=20261203j"></script>
-  <script src="vip.js?v=20261203j"></script>
+  <script src="fx.js?v=20261203k"></script>
+  <script src="app.js?v=20261203k"></script>
+  <script src="deckmgr.js?v=20261203k"></script>
+  <script src="pve.js?v=20261203k"></script>
+  <script src="vip.js?v=20261203k"></script>
 </body>
 </html>

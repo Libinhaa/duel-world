@@ -370,10 +370,22 @@ document.getElementById('collectFarmBtn').onclick = async () => {
   } catch (e) { toast(e.message); }
 };
 
+function setDuelPhaseRibbon(phaseCode) {
+  const ribbon = document.getElementById('duelPhaseRibbon');
+  if (!ribbon) return;
+  ribbon.querySelectorAll('.ph-step').forEach(el => {
+    el.classList.toggle('active', el.dataset.ph === phaseCode);
+  });
+}
+
 function updateLPBars(pLP, oLP, oppName) {
   if (oppName) document.getElementById('oppNameVal').textContent = oppName.toUpperCase();
-  document.getElementById('playerLPVal').textContent = `${pLP} LP`;
-  document.getElementById('oppLPVal').textContent = `${oLP} LP`;
+  const pValEl = document.getElementById('playerLPVal');
+  const oValEl = document.getElementById('oppLPVal');
+  pValEl.textContent = `${pLP} LP`;
+  oValEl.textContent = `${oLP} LP`;
+  pValEl.classList.toggle('lp-critical', pLP > 0 && pLP <= 2000);
+  oValEl.classList.toggle('lp-critical', oLP > 0 && oLP <= 2000);
   document.getElementById('playerLPBar').style.width = `${Math.max(0, Math.min(100, (pLP / 8000) * 100))}%`;
   document.getElementById('oppLPBar').style.width = `${Math.max(0, Math.min(100, (oLP / 8000) * 100))}%`;
 }
@@ -533,6 +545,14 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
     if (ev.opp_card) {
       renderSummonedOnSlot(oppSlot, { name: ev.opp_card, image_url_small: ev.opp_card_image, atk: ev.opp_card_atk || null }, true);
     }
+  }
+
+  if (ev.action === 'attack' || ev.action === 'direct_attack' || ev.action === 'trap_chain') {
+    setDuelPhaseRibbon('BP');
+  } else if (ev.action === 'system' && /drew/i.test(details)) {
+    setDuelPhaseRibbon('DP');
+  } else if (ev.action === 'summon' || ev.action === 'tribute_summon' || ev.action === 'spell' || ev.action === 'trap_set') {
+    setDuelPhaseRibbon('MP1');
   }
 
   if (ev.action === 'tribute_summon') {
@@ -739,6 +759,7 @@ function renderManualBoard(st, playFX = true) {
   document.getElementById('manualGYInfo').textContent = `GY: ${st.player_gy_count || 0} / ${st.opponent_gy_count || 0}`;
   document.getElementById('manualTrapsSet').textContent = `Traps: ${(st.player_traps || []).length}/5`;
   const phaseLbl = st.phase === 'BATTLE' ? 'Battle Phase' : 'Main Phase 1';
+  setDuelPhaseRibbon(st.phase === 'BATTLE' ? 'BP' : 'MP1');
   const fxBadges = [];
   if (st.swords_turns_left > 0) fxBadges.push(`✨ Swords: ${st.swords_turns_left}T`);
   if (st.jinzo_active) fxBadges.push('⚡ JINZO (Traps Locked)');

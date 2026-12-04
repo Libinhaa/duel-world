@@ -1379,3 +1379,174 @@ body.dm-lock { overflow: hidden; }
   border-color: rgba(245, 185, 53, 0.35);
   background: linear-gradient(90deg, rgba(245, 185, 53, 0.08), rgba(15, 23, 42, 0.75));
 }
+
+/* ==================== FRANCHISE-INSPIRED MILLENNIUM HUD ELEMENTS ==================== */
+.hud-topbar.ygo-hud {
+  position: sticky;
+  top: 0;
+  background:
+    radial-gradient(ellipse 46% 120% at 50% 0%, rgba(245, 185, 53, 0.14), transparent 70%),
+    linear-gradient(180deg, rgba(8, 13, 28, 0.98), rgba(10, 17, 36, 0.94));
+  border-bottom: 1px solid rgba(245, 185, 53, 0.42);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.72), 0 1px 0 rgba(56, 189, 248, 0.25) inset;
+}
+.hud-holo-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent 0%, rgba(56, 189, 248, 0.65) 22%, rgba(253, 224, 71, 0.95) 50%, rgba(56, 189, 248, 0.65) 78%, transparent 100%);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.hud-millennium-eye {
+  position: absolute;
+  left: 50%;
+  bottom: -15px;
+  transform: translateX(-50%);
+  width: 54px;
+  height: 26px;
+  background: radial-gradient(circle at 50% 45%, rgba(15, 23, 42, 0.98), rgba(7, 10, 22, 0.96));
+  border: 1px solid rgba(245, 185, 53, 0.55);
+  border-radius: 0 0 16px 16px;
+  border-top: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.7), 0 0 14px rgba(245, 185, 53, 0.28);
+  pointer-events: none;
+  z-index: 42;
+}
+.hud-millennium-eye svg { width: 38px; height: 21px; filter: drop-shadow(0 0 6px rgba(245, 185, 53, 0.6)); }
+
+/* Orbiting Millennium Ring on Duelist Crest */
+.hud-orbit-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1px dashed rgba(245, 185, 53, 0.45);
+  animation: hudOrbitSpin 16s linear infinite;
+  pointer-events: none;
+}
+@keyframes hudOrbitSpin { to { transform: rotate(360deg); } }
+
+/* Master Duel Beveled Currency Plates + Custom Vector Orbs */
+.hud-currencies .cur-plate {
+  position: relative;
+  overflow: hidden;
+  padding: 5px 11px;
+  background: linear-gradient(160deg, rgba(19, 29, 54, 0.95), rgba(9, 14, 28, 0.96));
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 8px;
+  clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%);
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
+}
+.hud-currencies .cur-plate::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(120deg, transparent 20%, rgba(255, 255, 255, 0.08) 50%, transparent 80%);
+  transform: translateX(-120%);
+  transition: transform 0.55s ease;
+  pointer-events: none;
+}
+.hud-currencies .cur-plate:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(56, 189, 248, 0.22);
+}
+.hud-currencies .cur-plate:hover::after { transform: translateX(120%); }
+.cur-plate .cur-svg {
+  width: 17px;
+  height: 17px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.cur-plate .cur-svg svg { width: 17px; height: 17px; filter: drop-shadow(0 0 4px rgba(245, 185, 53, 0.35)); }
+.cur-plate.dp { border-color: rgba(245, 185, 53, 0.38); }
+.cur-plate.sc { border-color: rgba(56, 189, 248, 0.48); color: #bae6fd; }
+.cur-plate.dust { border-color: rgba(251, 191, 36, 0.42); color: #fde68a; }
+.cur-plate.frags { border-color: rgba(245, 158, 11, 0.42); }
+.cur-plate.ess { border-color: rgba(192, 132, 252, 0.48); color: #e9d5ff; }
+.cur-plate.usd { border-color: rgba(74, 222, 128, 0.48); color: #bbf7d0; }
+
+/* Master Duel Phase Ribbon + Hologram VS Core */
+.vs-core {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+.vs-medallion {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  background: radial-gradient(circle at 35% 30%, #fef08a, #d97706 70%, #78350f);
+  box-shadow: 0 0 24px rgba(245, 185, 53, 0.6), inset 0 0 10px rgba(255, 255, 255, 0.55);
+}
+.vs-medallion::after {
+  content: "";
+  position: absolute;
+  inset: -5px;
+  border-radius: 50%;
+  border: 1.5px dashed rgba(56, 189, 248, 0.65);
+  animation: hudOrbitSpin 12s linear infinite reverse;
+  pointer-events: none;
+}
+.phase-ribbon {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: rgba(8, 13, 28, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+}
+.phase-ribbon .ph-step {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 1px 6px;
+  border-radius: 999px;
+  color: rgba(148, 163, 184, 0.65);
+  transition: all 0.2s ease;
+}
+.phase-ribbon .ph-step.active {
+  background: linear-gradient(135deg, #38bdf8, #2563eb);
+  color: #fff;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+}
+.phase-ribbon .ph-step[data-ph="BP"].active {
+  background: linear-gradient(135deg, #f97316, #dc2626);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.85);
+}
+
+/* Duel Links / Master Duel Critical LP Pulse */
+.db-lp {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  text-shadow: 0 0 12px rgba(245, 185, 53, 0.45);
+}
+.db-lp.lp-critical {
+  color: #f87171 !important;
+  text-shadow: 0 0 14px rgba(239, 68, 68, 0.95);
+  animation: lpDangerPulse 0.8s ease-in-out infinite;
+}
+@keyframes lpDangerPulse {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.62; transform: scale(1.06); }
+}
+
+/* Duel-Disk Energy Conduit Bottom Status Dock */
+.status-dock {
+  border-top: 1px solid rgba(56, 189, 248, 0.42);
+  box-shadow: 0 -6px 26px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(245, 185, 53, 0.28) inset;
+}
+.dock-pill {
+  clip-path: polygon(6px 0, 100% 0, calc(100% - 6px) 100%, 0 100%);
+  border-radius: 4px;
+}
