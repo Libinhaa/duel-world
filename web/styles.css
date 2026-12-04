@@ -1906,3 +1906,79 @@ button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
 }
+
+/* ==================== LANGUAGE SWITCHER BUTTON & DROPDOWN ==================== */
+.lang-dropdown {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.auth-lang-wrap {
+  position: fixed;
+  top: 16px;
+  right: 18px;
+  z-index: 40;
+}
+.lang-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid rgba(245, 185, 53, 0.45);
+  background: rgba(15, 23, 42, 0.86);
+  color: #f8fafc;
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 700;
+  font-size: 0.8rem;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  white-space: nowrap;
+}
+.lang-pill-btn:hover {
+  border-color: var(--gold-bright);
+  background: rgba(30, 41, 59, 0.96);
+  box-shadow: 0 0 14px rgba(245, 185, 53, 0.28);
+}
+.lang-dropdown-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 168px;
+  padding: 6px;
+  border-radius: 10px;
+  background: rgba(10, 15, 30, 0.98);
+  border: 1px solid rgba(245, 185, 53, 0.55);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.72);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  z-index: 90;
+}
+.lang-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 10px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #e2e8f0;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.lang-opt:hover {
+  background: rgba(56, 189, 248, 0.14);
+  color: #fff;
+}
+.lang-opt.active {
+  background: rgba(245, 185, 53, 0.18);
+  border-color: rgba(245, 185, 53, 0.55);
+  color: var(--gold-bright);
+}

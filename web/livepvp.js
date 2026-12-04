@@ -247,7 +247,8 @@
   $('manualForfeitBtn')?.addEventListener('click', (e) => {
     if (liveState && !liveState.finished) {
       e.stopImmediatePropagation();
-      if (confirm('Forfeit this Live PvP match?')) {
+      const q = 'Forfeit this Live PvP match?';
+      if (confirm(window.DW_I18N ? window.DW_I18N.tText(q) : q)) {
         sendLiveAction({ action: 'forfeit' });
       }
     }

@@ -106,7 +106,8 @@ function dmRenderLauncher() {
         catch (e) { toast(e.message); }
       };
       div.querySelector('.dm-del').onclick = async () => {
-        if (!confirm(`Delete deck "${d.name}"? This cannot be undone.`)) return;
+        const q = `Delete deck "${d.name}"? This cannot be undone.`;
+        if (!confirm(window.DW_I18N ? window.DW_I18N.tText(q) : q)) return;
         try { await api(`/me/decks/${d.id}`, 'DELETE'); toast('Deck deleted.'); refreshHUD(); loadDecks(); }
         catch (e) { toast(e.message); }
       };
@@ -205,7 +206,8 @@ function dmBuildWindow() {
   w.addEventListener('mousedown', (e) => { if (e.target === w) dmRequestClose(); });
   slotSel.onchange = () => {
     const target = parseInt(slotSel.value, 10);
-    if (DM.dirty && !confirm('Discard unsaved changes and switch slot?')) { slotSel.value = String(DM.slot); return; }
+    const q = 'Discard unsaved changes and switch slot?';
+    if (DM.dirty && !confirm(window.DW_I18N ? window.DW_I18N.tText(q) : q)) { slotSel.value = String(DM.slot); return; }
     dmLoadSlot(target);
   };
   dmEl('dmName').oninput = (e) => { DM.name = e.target.value; dmMarkDirty(); };
@@ -229,7 +231,8 @@ function dmBuildWindow() {
     dmRenderDeck();
   };
   dmEl('dmClear').onclick = () => {
-    if (!DM.cards.length || !confirm('Remove every card from this deck?')) return;
+    const q = 'Remove every card from this deck?';
+    if (!DM.cards.length || !confirm(window.DW_I18N ? window.DW_I18N.tText(q) : q)) return;
     DM.cards = [];
     dmMarkDirty();
     dmRenderAll();
@@ -354,7 +357,8 @@ function dmLoadSlot(slot) {
   dmRenderAll();
 }
 function dmRequestClose() {
-  if (DM.dirty && !confirm('You have unsaved deck changes. Close without saving?')) return;
+  const q = 'You have unsaved deck changes. Close without saving?';
+  if (DM.dirty && !confirm(window.DW_I18N ? window.DW_I18N.tText(q) : q)) return;
   dmClose();
 }
 function dmClose() {

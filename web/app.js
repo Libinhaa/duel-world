@@ -155,18 +155,20 @@ async function api(path, method = 'GET', body = null) {
 // ==================== TOAST & ACTIVITY FEED ====================
 const activityFeed = [];
 function toast(msg) {
+  const translated = window.DW_I18N ? window.DW_I18N.tText(String(msg)) : String(msg);
   const el = document.getElementById('toast');
-  el.textContent = msg;
+  el.textContent = translated;
   el.classList.remove('hidden');
   clearTimeout(window._toastTimer);
   window._toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
-  activityFeed.unshift({ msg: String(msg), time: new Date().toLocaleTimeString() });
+  activityFeed.unshift({ msg: translated, time: new Date().toLocaleTimeString() });
   if (activityFeed.length > 20) activityFeed.pop();
   document.getElementById('activityList').innerHTML = activityFeed.map(a =>
     `<div class="list-item" style="padding:7px 10px;font-size:0.78rem;"><span>${escapeHtml(a.msg)}</span><small class="muted">${escapeHtml(a.time)}</small></div>`
   ).join('');
   document.getElementById('hudBellDot').classList.remove('hidden');
 }
+window.toast = toast;
 
 document.getElementById('hudSfxBtn').onclick = () => {
   const on = window.DuelSFX.toggle();
@@ -1104,7 +1106,8 @@ document.getElementById('startDuelBtn')?.addEventListener('click', async () => {
   } catch (e) { playSFX('error'); toast(e.message); }
 });
 document.getElementById('manualForfeitBtn')?.addEventListener('click', () => {
-  if (manualState && !manualState.finished && confirm('Forfeit this Manual PvE duel?')) {
+  const q = 'Forfeit this Manual PvE duel?';
+  if (manualState && !manualState.finished && confirm(window.DW_I18N ? window.DW_I18N.tText(q) : q)) {
     sendManualAction({ action: 'forfeit' });
   }
 });

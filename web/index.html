@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261204u" />
+  <link rel="stylesheet" href="styles.css?v=20261204v" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -16,6 +16,14 @@
 
   <!-- ==================== TITLE / AUTH SCREEN ==================== -->
   <section id="authSection" class="title-screen">
+    <div class="lang-dropdown auth-lang-wrap" data-no-i18n>
+      <button type="button" class="lang-pill-btn" id="authLangBtn" title="Change Language">🇺🇸 EN ▾</button>
+      <div class="lang-dropdown-menu hidden" id="authLangMenu">
+        <button type="button" class="lang-opt" data-set-lang="en">🇺🇸 English</button>
+        <button type="button" class="lang-opt" data-set-lang="pt-BR">🇧🇷 Português (BR)</button>
+        <button type="button" class="lang-opt" data-set-lang="es">🇪🇸 Español</button>
+      </div>
+    </div>
     <div class="title-hero">
       <div class="emblem-halo">
         <img src="assets/duelist-emblem.jpg" alt="Duel World Crest" class="title-emblem" />
@@ -135,6 +143,14 @@
       <div class="hud-right">
         <button class="vip-hud-badge" id="hudVipBtn" title="VIP Auto-Farm Status — Click to open VIP Center">👑 VIP 0</button>
         <div class="pass-badge" id="hudPassTier">FREE</div>
+        <div class="lang-dropdown" data-no-i18n>
+          <button type="button" class="lang-pill-btn" id="hudLangBtn" title="Change Language">🇺🇸 EN ▾</button>
+          <div class="lang-dropdown-menu hidden" id="langMenu">
+            <button type="button" class="lang-opt" data-set-lang="en">🇺🇸 English</button>
+            <button type="button" class="lang-opt" data-set-lang="pt-BR">🇧🇷 Português (BR)</button>
+            <button type="button" class="lang-opt" data-set-lang="es">🇪🇸 Español</button>
+          </div>
+        </div>
         <button class="icon-btn" id="hudSfxBtn" title="Toggle Sound FX">🔊</button>
         <button class="icon-btn" id="hudSettingsBtn" title="Settings &amp; Content Timers">⚙️</button>
         <button class="icon-btn" id="hudBellBtn" title="Activity Feed">🔔<span class="bell-dot hidden" id="hudBellDot"></span></button>
@@ -496,7 +512,7 @@
             </div>
 
             <div class="stage-controls">
-              <div id="arenaStageHint" class="farm-inline-status">⚔️ Duel Arena — Pick your Rival &amp; Difficulty, then click <strong>START DUEL</strong>!</div>
+              <div id="arenaStageHint" class="farm-inline-status" data-i18n-html="arena_hint">⚔️ Duel Arena — Pick your Rival &amp; Difficulty, then click <strong>START DUEL</strong>!</div>
               <div class="btn-row">
                 <select id="rivalSelect" style="max-width:190px;padding:7px 10px;" title="Select Zone Guardian Rival"></select>
                 <select id="duelDifficultySelect" style="max-width:130px;padding:7px 8px;" title="PvE Difficulty Tier">
@@ -672,7 +688,7 @@
               </div>
               <div class="status-box" style="margin-bottom:12px;font-size:0.82rem;">
                 <strong style="color:var(--cyan);">How Shadow Boss Raid Works:</strong>
-                <div class="muted" style="margin-top:4px;">Use up to <strong>3 Daily Raid Keys</strong> to deal maximum cumulative damage across an 8-turn assault. Hit <strong>5,000</strong>, <strong>15,000</strong>, and <strong>25,000</strong> total weekly damage to automatically open Milestone Chests!</div>
+                <div class="muted" style="margin-top:4px;" data-i18n-html="raid_how">Use up to <strong>3 Daily Raid Keys</strong> to deal maximum cumulative damage across an 8-turn assault. Hit <strong>5,000</strong>, <strong>15,000</strong>, and <strong>25,000</strong> total weekly damage to automatically open Milestone Chests!</div>
               </div>
               <h4 class="cinzel" style="font-size:0.84rem;color:var(--muted);margin:6px 0;">📜 ASSAULT LOG</h4>
               <div id="raidLogBox" class="duel-log" style="min-height:130px;">Ready to challenge the Weekly Shadow Boss. Click ATTACK RAID BOSS to spend 1 Raid Key!</div>
@@ -836,7 +852,7 @@
                 <strong class="cinzel" style="font-size:1.05rem;color:var(--gold-bright);">👑 RANKED MATCH</strong>
                 <span class="pve-pill hot">COMPETITIVE LADDER</span>
               </div>
-              <p class="muted" style="margin:0 0 10px;font-size:0.8rem;">Battle rank-matched duelists to climb from <strong>Rookie</strong> to <strong>King of Games</strong>. Earn <strong>+10 Streak Bonus RP</strong> on 3+ win streaks and one-time <strong>Soul Crystal Promotion Bonuses</strong> (+25 to +150 SC)!</p>
+              <p class="muted" style="margin:0 0 10px;font-size:0.8rem;" data-i18n-html="pvp_ranked_desc">Battle rank-matched duelists to climb from <strong>Rookie</strong> to <strong>King of Games</strong>. Earn <strong>+10 Streak Bonus RP</strong> on 3+ win streaks and one-time <strong>Soul Crystal Promotion Bonuses</strong> (+25 to +150 SC)!</p>
               <div class="btn-row" style="margin-bottom:12px;">
                 <span class="pve-pill ok">Win: +30 RP • +300 DP</span>
                 <span class="pve-pill">Loss: -15 RP • +75 DP</span>
@@ -849,7 +865,7 @@
                 <strong class="cinzel" style="font-size:1.05rem;color:var(--cyan);">🎲 CASUAL MATCH</strong>
                 <span class="pve-pill ok">ZERO RP RISK</span>
               </div>
-              <p class="muted" style="margin:0 0 10px;font-size:0.8rem;">Test new deck builds and off-meta archetypes against random duelists with <strong>0 RP gained or lost</strong>. Still earns Duel Points &amp; Duelist XP every match!</p>
+              <p class="muted" style="margin:0 0 10px;font-size:0.8rem;" data-i18n-html="pvp_casual_desc">Test new deck builds and off-meta archetypes against random duelists with <strong>0 RP gained or lost</strong>. Still earns Duel Points &amp; Duelist XP every match!</p>
               <div class="btn-row" style="margin-bottom:12px;">
                 <span class="pve-pill ok">Win: +150 DP • +50 XP</span>
                 <span class="pve-pill">Loss: +60 DP • +20 XP</span>
@@ -1108,6 +1124,18 @@
         <button class="btn-ghost sm" id="closeSettingsModalBtn">✕</button>
       </div>
 
+      <div class="settings-section" style="margin-bottom:14px;">
+        <div class="row-between" style="margin-bottom:6px;flex-wrap:wrap;gap:8px;">
+          <strong class="cinzel" style="color:var(--gold-bright);font-size:0.92rem;">🌐 INTERFACE LANGUAGE</strong>
+          <div class="btn-row" data-no-i18n>
+            <button type="button" class="filter-pill" data-set-lang="en">🇺🇸 English</button>
+            <button type="button" class="filter-pill" data-set-lang="pt-BR">🇧🇷 Português (BR)</button>
+            <button type="button" class="filter-pill" data-set-lang="es">🇪🇸 Español</button>
+          </div>
+        </div>
+        <div class="muted" style="font-size:0.78rem;">Choose your preferred display language. Applied instantly without reloading.</div>
+      </div>
+
       <div class="settings-section">
         <div class="row-between" style="margin-bottom:8px;">
           <strong class="cinzel" style="color:var(--gold-bright);font-size:0.92rem;">🔔 FLOATING CONTENT NOTIFICATIONS</strong>
@@ -1183,12 +1211,13 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261204u"></script>
-  <script src="app.js?v=20261204u"></script>
-  <script src="deckmgr.js?v=20261204u"></script>
-  <script src="pve.js?v=20261204u"></script>
-  <script src="vip.js?v=20261204u"></script>
-  <script src="livepvp.js?v=20261204u"></script>
-  <script src="timers.js?v=20261204u"></script>
+  <script src="i18n.js?v=20261204v"></script>
+  <script src="fx.js?v=20261204v"></script>
+  <script src="app.js?v=20261204v"></script>
+  <script src="deckmgr.js?v=20261204v"></script>
+  <script src="pve.js?v=20261204v"></script>
+  <script src="vip.js?v=20261204v"></script>
+  <script src="livepvp.js?v=20261204v"></script>
+  <script src="timers.js?v=20261204v"></script>
 </body>
 </html>

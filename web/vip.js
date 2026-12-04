@@ -79,7 +79,8 @@
   }
 
   async function upgradeVIP(scAmount) {
-    if (!confirm(`Spend ${scAmount} Soul Crystals for +${scAmount} VIP Points?`)) return;
+    const q = `Spend ${scAmount} Soul Crystals for +${scAmount} VIP Points?`;
+    if (!confirm(window.DW_I18N ? window.DW_I18N.tText(q) : q)) return;
     try {
       const r = await api('/vip/upgrade', 'POST', { sc_amount: scAmount });
       playSFX('victory');
