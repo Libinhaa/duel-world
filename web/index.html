@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203m" />
+  <link rel="stylesheet" href="styles.css?v=20261203n" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -447,6 +447,7 @@
                   <span class="z-pill speed" id="manualDeckLeft">Deck: 35</span>
                   <span class="z-pill" id="manualGYInfo">GY: 0 / 0</span>
                   <span class="z-pill" id="manualTrapsSet">Traps: 0/5</span>
+                  <button class="btn-auto-toggle sm" id="manualAutoToggleBtn" title="Toggle Auto-Duel AI takeover during Manual PvE">🤖 AUTO-DUEL: OFF</button>
                   <button class="btn-ghost sm" id="manualForfeitBtn">🏳️ FORFEIT</button>
                   <button class="btn-gold sm" id="manualEndTurnBtn">⏭️ END TURN</button>
                 </div>
@@ -469,11 +470,16 @@
                   <option value="70">4x</option>
                 </select>
                 <button class="btn-cyan" id="collectFarmBtn">🌾 Collect</button>
-                <button class="btn-gold" id="startPvEDuelBtn">⚔️ AUTO-DUEL</button>
+                <button class="btn-gold btn-auto-toggle" id="startPvEDuelBtn" title="Toggle Auto-Duel Mode ON or OFF">⚔️ AUTO-DUEL: OFF</button>
                 <button class="btn-cyan" id="startManualPvEBtn">🎮 MANUAL PvE</button>
                 <button class="btn-ghost" id="autoDuelX3Btn">🔁 x3</button>
                 <button class="btn-vip" id="vipAutoFarmToggleBtn" title="VIP 1+ Continuous Auto-Farm Loop">🤖 VIP AUTO-FARM: OFF</button>
               </div>
+            </div>
+            <div id="autoDuelBanner" class="auto-duel-banner hidden">
+              <span class="pulse-dot"></span>
+              <span id="autoDuelStatsText">⚔️ Auto-Duel ON • 0W / 0L • +0 DP</span>
+              <button class="btn-ghost sm" id="autoDuelStopBtn">⏹ Turn OFF</button>
             </div>
             <div id="vipAutoFarmBanner" class="vip-live-banner hidden">
               <span class="pulse-dot"></span>
@@ -964,10 +970,10 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203m"></script>
-  <script src="app.js?v=20261203m"></script>
-  <script src="deckmgr.js?v=20261203m"></script>
-  <script src="pve.js?v=20261203m"></script>
-  <script src="vip.js?v=20261203m"></script>
+  <script src="fx.js?v=20261203n"></script>
+  <script src="app.js?v=20261203n"></script>
+  <script src="deckmgr.js?v=20261203n"></script>
+  <script src="pve.js?v=20261203n"></script>
+  <script src="vip.js?v=20261203n"></script>
 </body>
 </html>

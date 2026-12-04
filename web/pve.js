@@ -12,7 +12,6 @@
   // Energy cost is currently disabled (0⚡) across all PvE modes
   const diffSel = $('duelDifficultySelect');
   function syncDifficultyLabels() {
-    if ($('startPvEDuelBtn')) $('startPvEDuelBtn').textContent = '⚔️ AUTO-DUEL';
     if ($('startManualPvEBtn')) $('startManualPvEBtn').textContent = '🎮 MANUAL PvE';
   }
   diffSel?.addEventListener('change', syncDifficultyLabels);
