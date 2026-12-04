@@ -588,119 +588,8 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			st.PlayerGYCount = len(st.PlayerGY)
 		}
 
-		// Opponent Turn (Turn + 1)
-		st.Turn++
-		if len(st.OpponentField) < maxMonsterZones && len(st.npcPool) > 0 {
-			oppMon := st.npcPool[rand.Intn(len(st.npcPool))]
-			reqT := RequiredTributes(oppMon.Level)
-			if len(st.OpponentField) < reqT {
-				for _, cand := range st.npcPool {
-					if cand.Level <= 4 {
-						oppMon = cand
-						reqT = 0
-						break
-					}
-				}
-			}
-			if len(st.OpponentField) >= reqT {
-				for t := 0; t < reqT; t++ {
-					st.OpponentGY = append(st.OpponentGY, st.OpponentField[0])
-					st.OpponentField = st.OpponentField[1:]
-					st.OpponentGYCount = len(st.OpponentGY)
-				}
-				if oppMon.DEF > oppMon.ATK+400 {
-					oppMon.Position = "DEF"
-				} else {
-					oppMon.Position = "ATK"
-				}
-				st.OpponentField = append(st.OpponentField, oppMon)
-				st.pushEvent(DuelEvent{
-					Turn: st.Turn, Actor: "opponent", Action: "summon",
-					OppCard: oppMon.Name, OppCardImage: oppMon.ImageURL, OppCardATK: oppMon.ATK,
-					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-					Details: fmt.Sprintf("🔴 %s summoned %s in %s Position (%d ATK / %d DEF).", st.OpponentName, oppMon.Name, oppMon.Position, oppMon.ATK, oppMon.DEF),
-				})
-				// Trigger Summon-response Traps (Trap Hole, Bottomless Trap Hole, Torrential Tribute, Solemn Judgment, Chain Destruction)
-				st.ResolveTrapOnOpponentSummon(len(st.OpponentField) - 1)
-			}
-		}
-
-		// Swords of Revealing Light stalls opponent attacks for 3 turns!
-		if st.SwordsTurnsLeft > 0 {
-			st.SwordsTurnsLeft--
-			st.pushEvent(DuelEvent{
-				Turn: st.Turn, Actor: "system", Action: "system",
-				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-				Details: fmt.Sprintf("✨ Swords of Revealing Light blocked %s's Battle Phase (%d turn(s) remaining)!", st.OpponentName, st.SwordsTurnsLeft),
-			})
-		} else {
-			// Opponent Battle Phase: attack with strongest ATK-position monster
-			oIdx := -1
-			for i := range st.OpponentField {
-				if st.OpponentField[i].Position == "ATK" && (oIdx == -1 || st.OpponentField[i].ATK > st.OpponentField[oIdx].ATK) {
-					oIdx = i
-				}
-			}
-			if oIdx >= 0 && st.PlayerLP > 0 {
-				oppAtt := st.OpponentField[oIdx]
-				oppATK := st.computeMonsterEffectiveATK(oppAtt, false)
-
-				// Trigger authentic Set Trap effect (respects Jinzo lock & 1-turn Set rule!)
-				if !st.ResolveTrapOnOpponentAttack(oppAtt, oIdx) {
-					// Recompute oppATK in case Mirror Wall / Fairy Box / Reinforcements modified stats!
-					if oIdx < len(st.OpponentField) {
-						oppAtt = st.OpponentField[oIdx]
-						oppATK = st.computeMonsterEffectiveATK(oppAtt, false)
-					}
-					if len(st.PlayerField) == 0 {
-						if !st.TryKuribohHandTrap(oppATK) {
-							st.PlayerLP = maxInt(0, st.PlayerLP-oppATK)
-							st.pushEvent(DuelEvent{
-								Turn: st.Turn, Actor: "opponent", Action: "direct_attack",
-								OppCard: oppAtt.Name, OppCardImage: oppAtt.ImageURL, OppCardATK: oppATK, Damage: oppATK,
-								PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-								Details: fmt.Sprintf("💥 %s attacked directly with %s for %d exact damage!", st.OpponentName, oppAtt.Name, oppATK),
-							})
-						}
-					} else {
-						pDef := st.PlayerField[0]
-						wasFaceDown := pDef.FaceDown
-						st.PlayerField[0].FaceDown = false
-						pATK := st.computeMonsterEffectiveATK(pDef, true)
-						out := ResolveOfficialBattle(oppATK, pATK, pDef.DEF, pDef.Position)
-						if out.DefenderDamage > 0 && st.TryKuribohHandTrap(out.DefenderDamage) {
-							out.DefenderDamage = 0
-						}
-						st.PlayerLP = maxInt(0, st.PlayerLP-out.DefenderDamage)
-						st.OpponentLP = maxInt(0, st.OpponentLP-out.AttackerDamage)
-						if out.DefenderDestroyed {
-							st.PlayerField = st.PlayerField[1:]
-							st.PlayerGY = append(st.PlayerGY, pDef)
-							st.PlayerGYCount = len(st.PlayerGY)
-						}
-						if out.AttackerDestroyed && oIdx < len(st.OpponentField) {
-							st.OpponentGY = append(st.OpponentGY, st.OpponentField[oIdx])
-							st.OpponentField = append(st.OpponentField[:oIdx], st.OpponentField[oIdx+1:]...)
-							st.OpponentGYCount = len(st.OpponentGY)
-						}
-						st.pushEvent(DuelEvent{
-							Turn: st.Turn, Actor: "opponent", Action: "attack",
-							Card: pDef.Name, CardImage: pDef.ImageURL, CardATK: pATK,
-							OppCard: oppAtt.Name, OppCardImage: oppAtt.ImageURL, OppCardATK: oppATK,
-							Damage: out.DefenderDamage, PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-							Details: fmt.Sprintf("🔴 %s (%d ATK) attacked your %s (%s) — you took %d dmg, opp took %d dmg.",
-								oppAtt.Name, oppATK, pDef.Name, pDef.Position, out.DefenderDamage, out.AttackerDamage),
-						})
-						if wasFaceDown {
-							st.TriggerFlipEffect(pDef)
-						}
-						if out.DefenderDestroyed {
-							st.TriggerMonsterDestroyed(pDef)
-						}
-					}
-				}
-			}
-		}
+		// Tactical, difficulty-aware Opponent Turn AI (Summons, Tributes, DEF Walls, Multi-Attack Lethal)
+		RunOpponentTurnAI(st)
 
 		// Start Player's Next Turn
 		if st.PlayerLP > 0 && st.OpponentLP > 0 {
@@ -899,4 +788,12 @@ func (h *Handler) DoManualAction(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	return c.JSON(fiber.Map{"duel": st})
+}
+
+func (h *Handler) DoAutoDuelStep(c *fiber.Ctx) error {
+	st, dec, err := h.svc.RunAutoDuelStep(c.Context(), c.Locals("account_id").(string), c.Params("id"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(fiber.Map{"duel": st, "ai_decision": dec})
 }

@@ -182,6 +182,7 @@ func main() {
 	p.Post("/duels/pve",              battleH.StartPvEDuel)
 	p.Post("/duels/pve/manual/start", battleH.StartManualPvE)
 	p.Post("/duels/pve/manual/:id/action", battleH.DoManualAction)
+	p.Post("/duels/pve/manual/:id/ai-step", battleH.DoAutoDuelStep)
 	p.Get("/duels/logs",              battleH.ListLogs)
 
 	// PvE Progression: Campaign Mastery, Quick-Sweep, Millennium Tower, Duel Puzzles & Shadow Boss Raids

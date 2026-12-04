@@ -975,74 +975,30 @@ async function runManualAutoStep() {
     return;
   }
   if (manualActionPending) {
-    manualAutoTimer = setTimeout(runManualAutoStep, 300);
+    manualAutoTimer = setTimeout(runManualAutoStep, 280);
     return;
   }
 
-  const st = manualState;
-  const hand = st.hand || [];
-  const field = st.player_field || [];
-  const oppField = st.opponent_field || [];
+  manualActionPending = true;
   const delay = getAutoStepDelay();
-
-  // 1. Main Phase: Activate a playable Spell or Set a Trap if room
-  if (st.phase !== 'BATTLE') {
-    const spellIdx = hand.findIndex(c => /Spell/i.test(c.type || ''));
-    if (spellIdx >= 0) {
-      await sendManualAction({ action: 'play_card', hand_index: spellIdx }, true);
-      if (manualAutoOn && !matchPaused) manualAutoTimer = setTimeout(runManualAutoStep, delay);
-      return;
+  try {
+    const { duel, ai_decision } = await api(`/duels/pve/manual/${manualState.duel_id}/ai-step`, 'POST', {});
+    renderManualBoard(duel);
+    if (ai_decision && ai_decision.reason) {
+      const infoEl = document.getElementById('manualTurnInfo');
+      if (infoEl && !duel.finished) infoEl.textContent = ai_decision.reason;
     }
-    const trapIdx = hand.findIndex(c => /Trap/i.test(c.type || ''));
-    if (trapIdx >= 0 && (st.player_traps || []).length < 5) {
-      await sendManualAction({ action: 'play_card', hand_index: trapIdx }, true);
-      if (manualAutoOn && !matchPaused) manualAutoTimer = setTimeout(runManualAutoStep, delay);
-      return;
-    }
-
-    // 2. Normal/Tribute Summon highest-ATK playable monster in ATK position
-    if (!st.summoned_this_turn) {
-      let bestIdx = -1;
-      let bestATK = -1;
-      hand.forEach((c, idx) => {
-        if (/Spell|Trap/i.test(c.type || '')) return;
-        const trib = c.level >= 7 ? 2 : (c.level >= 5 ? 1 : 0);
-        const canSummon = field.length >= trib && (trib > 0 || field.length < 5);
-        if (canSummon && (c.atk || 0) > bestATK) {
-          bestATK = c.atk || 0;
-          bestIdx = idx;
-        }
-      });
-      if (bestIdx >= 0) {
-        await sendManualAction({ action: 'play_card', hand_index: bestIdx, position: 'ATK' }, true);
-        if (manualAutoOn && !matchPaused) manualAutoTimer = setTimeout(runManualAutoStep, delay);
-        return;
-      }
-    }
+  } catch (e) {
+    playSFX('error');
+    toast(e.message);
+    setMatchPaused(true);
+    return;
+  } finally {
+    manualActionPending = false;
   }
 
-  // 3. Battle Phase: Attack with every ready ATK-position monster
-  if (st.can_attack_turn) {
-    const attIdx = field.findIndex(m => m.position !== 'DEF' && !m.has_attacked);
-    if (attIdx >= 0) {
-      let targetIdx = 0;
-      if (oppField.length > 0) {
-        let lowest = Infinity;
-        oppField.forEach((om, i) => {
-          const val = om.position === 'DEF' ? (om.def || 0) : (om.effective_atk || om.atk || 0);
-          if (val < lowest) { lowest = val; targetIdx = i; }
-        });
-      }
-      await sendManualAction({ action: 'attack', slot: attIdx, target_slot: targetIdx }, true);
-      if (manualAutoOn && !matchPaused) manualAutoTimer = setTimeout(runManualAutoStep, delay + 80);
-      return;
-    }
-  }
-
-  // 4. End Turn
-  await sendManualAction({ action: 'end_turn' }, true);
   if (manualAutoOn && !matchPaused && manualState && !manualState.finished) {
-    manualAutoTimer = setTimeout(runManualAutoStep, delay + 140);
+    manualAutoTimer = setTimeout(runManualAutoStep, delay);
   }
 }
 
