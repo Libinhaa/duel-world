@@ -426,6 +426,7 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 					Details: fmt.Sprintf("⚔️ Normal Summoned %s in Attack Position (%d ATK).", card.Name, card.ATK+st.SpellBuffATK),
 				})
+				st.TriggerOnSummonEffect(card)
 			}
 		}
 

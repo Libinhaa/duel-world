@@ -586,6 +586,16 @@ func RunOpponentTurnAI(st *ManualDuelState) {
 		if wasFaceDown {
 			st.TriggerFlipEffect(pDef)
 		}
+		// Wall of Illusion (SDY-032): returns attacking monster to opponent's hand after damage calculation!
+		if strings.EqualFold(pDef.Name, "Wall of Illusion") && !out.AttackerDestroyed && oIdx < len(st.OpponentField) {
+			bounced := st.OpponentField[oIdx]
+			st.OpponentField = append(st.OpponentField[:oIdx], st.OpponentField[oIdx+1:]...)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: pDef.Name, CardImage: pDef.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("💨 [Wall of Illusion] Effect: Returned attacking [%s] to opponent's hand!", bounced.Name),
+			})
+		}
 		if out.DefenderDestroyed {
 			st.TriggerMonsterDestroyed(pDef)
 		}

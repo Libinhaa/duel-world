@@ -207,3 +207,70 @@ func TestStarterDeckAuthenticSpellEffects(t *testing.T) {
 		t.Fatalf("Toon World should cost 1000 LP and be Continuous Spell (LP=%d, cont=%d)", st.PlayerLP, len(st.PlayerContinuous))
 	}
 }
+
+func TestComprehensiveCardEffectAuditFixes(t *testing.T) {
+	// 1. Trap Master & Armed Ninja FLIP must NEVER destroy opponent monsters!
+	st := &ManualDuelState{
+		Turn:       3,
+		PlayerLP:   8000,
+		OpponentLP: 8000,
+		OpponentField: []ManualCard{
+			{Name: "Blue-Eyes White Dragon", CardType: "Normal Monster", ATK: 3000, DEF: 2500, Position: "ATK"},
+		},
+	}
+	st.TriggerFlipEffect(ManualCard{Name: "Trap Master", CardType: "Flip Effect Monster", Desc: "FLIP: Select 1 Trap Card on the field and destroy it."})
+	st.TriggerFlipEffect(ManualCard{Name: "Armed Ninja", CardType: "Flip Effect Monster", Desc: "FLIP: Target 1 Spell Card on the field; destroy that target."})
+	if len(st.OpponentField) != 1 {
+		t.Fatalf("Trap Master / Armed Ninja must NOT destroy opponent monsters, got field len=%d", len(st.OpponentField))
+	}
+
+	// 2. Hiro's Shadow Scout FLIP must NEVER draw a card for the player!
+	st.pDeck = []ManualCard{{Name: "Dark Magician", CardType: "Normal Monster", ATK: 2500}}
+	st.TriggerFlipEffect(ManualCard{Name: "Hiro's Shadow Scout", CardType: "Flip Effect Monster", Desc: "FLIP: Your opponent draws 3 cards."})
+	if len(st.Hand) != 0 {
+		t.Fatalf("Hiro's Shadow Scout must NOT draw for the player, hand len=%d", len(st.Hand))
+	}
+
+	// 3. Two-Pronged Attack must NOT auto-fire on opponent attack!
+	st.PlayerTraps = []ManualCard{
+		{Name: "Two-Pronged Attack", CardType: "Trap Card", Desc: "Select and destroy 2 of your monsters and 1 of your opponent's monsters.", SummonedOnTurn: 1},
+	}
+	if stopped := st.ResolveTrapOnOpponentAttack(st.OpponentField[0], 0); stopped || len(st.OpponentField) != 1 {
+		t.Fatalf("Two-Pronged Attack must NOT auto-fire on opponent attack! stopped=%v field=%d", stopped, len(st.OpponentField))
+	}
+
+	// 4. Ultimate Offering grants extra Normal Summon for 500 LP
+	st.SummonedThisTurn = true
+	st.PlayerTraps = []ManualCard{{Name: "Ultimate Offering", CardType: "Continuous Trap Card", SummonedOnTurn: 1}}
+	if err := st.ActivateSetTrapManually(0); err != nil {
+		t.Fatalf("Ultimate Offering should activate cleanly: %v", err)
+	}
+	if st.SummonedThisTurn || st.PlayerLP != 7500 {
+		t.Fatalf("Ultimate Offering should reset SummonedThisTurn and cost 500 LP (LP=%d, summoned=%v)", st.PlayerLP, st.SummonedThisTurn)
+	}
+
+	// 5. Sonic Bird searches Ritual Spell from Deck
+	st.pDeck = []ManualCard{{Name: "Black Illusion Ritual", CardType: "Ritual Spell Card"}}
+	st.TriggerOnSummonEffect(ManualCard{Name: "Sonic Bird", CardType: "Effect Monster"})
+	if len(st.Hand) != 1 || st.Hand[0].Name != "Black Illusion Ritual" {
+		t.Fatalf("Sonic Bird should search Black Illusion Ritual, hand=%+v", st.Hand)
+	}
+
+	// 6. Limiter Removal strictly buffs Machine-Type monsters only (never Spellcasters!)
+	st.PlayerField = []ManualCard{
+		{ID: 1, Name: "Dark Magician", Race: "Spellcaster", ATK: 2500},
+		{ID: 2, Name: "Jinzo", Race: "Machine", ATK: 2400},
+	}
+	st.ResolveSpellEffect(ManualCard{Name: "Limiter Removal", CardType: "Quick-Play Spell Card"})
+	if st.PlayerField[0].TempATKBonus != 0 || st.PlayerField[1].TempATKBonus != 2400 {
+		t.Fatalf("Limiter Removal should only double Machines (DM=%d, Jinzo=%d)", st.PlayerField[0].TempATKBonus, st.PlayerField[1].TempATKBonus)
+	}
+
+	// 7. Single-target Equip Spell (Axe of Despair) boosts only the equipped monster, not all monsters!
+	st.PlayerContinuous = []ManualCard{{Name: "Axe of Despair", CardType: "Equip Spell Card"}}
+	dmATK := st.computeMonsterEffectiveATK(st.PlayerField[0], true)
+	jinzoATK := st.computeMonsterEffectiveATK(st.PlayerField[1], true)
+	if dmATK != 3500 || jinzoATK != 4800 {
+		t.Fatalf("Axe of Despair should only buff slot 0 (+1000 -> 3500) and NOT slot 1 (2400+2400=4800), got DM=%d Jinzo=%d", dmATK, jinzoATK)
+	}
+}

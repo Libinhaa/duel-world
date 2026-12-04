@@ -72,8 +72,8 @@ func (st *ManualDuelState) computeMonsterEffectiveATK(m ManualCard, isPlayer boo
 		atk += fieldSpellATKDelta(st.PlayerFieldSpell.Name, m.Race, m.Attribute)
 	}
 
-	// Continuous / Equip Spell modifiers on player's side
-	if isPlayer {
+	// Continuous / Equip Spell modifiers on player's side (single-target Equips apply to the equipped monster, NOT the whole board!)
+	if isPlayer && len(st.PlayerField) > 0 && st.PlayerField[0].ID == m.ID && st.PlayerField[0].Name == m.Name {
 		for _, sp := range st.PlayerContinuous {
 			switch sp.Name {
 			case "United We Stand":
@@ -94,8 +94,12 @@ func (st *ManualDuelState) computeMonsterEffectiveATK(m ManualCard, isPlayer boo
 		}
 	}
 
-	// Monster self-continuous ATK modifiers (LOB–IOC)
+	// Monster self-continuous ATK modifiers (LOB–IOC & Starter Decks)
 	switch m.Name {
+	case "Maha Vailo": // SDJ-015 / MRL-012: +500 ATK for each Equip Card equipped to it
+		if isPlayer {
+			atk += len(st.PlayerContinuous) * 500
+		}
 	case "Buster Blader": // PSV-050: +500 ATK per Dragon on opponent field or GY
 		dragons := 0
 		for _, om := range st.OpponentField {
@@ -583,7 +587,7 @@ func (st *ManualDuelState) ResolveSpellEffect(card ManualCard) {
 		})
 		return
 
-	case "Limiter Removal": // PSV-064: Double ATK of all your Machine monsters (or strongest monster) this turn
+	case "Limiter Removal": // PSV-064: Double ATK of all your Machine monsters this turn (strictly Machines only!)
 		st.sendPlayerSpellToGY(card)
 		boosted := 0
 		for i := range st.PlayerField {
@@ -592,13 +596,14 @@ func (st *ManualDuelState) ResolveSpellEffect(card ManualCard) {
 				boosted++
 			}
 		}
-		if boosted == 0 && len(st.PlayerField) > 0 {
-			st.PlayerField[0].TempATKBonus += 800
+		msg := "⚡ Activated Limiter Removal — you control no Machine-Type monsters."
+		if boosted > 0 {
+			msg = fmt.Sprintf("⚡ Activated Limiter Removal! Doubled the ATK of %d Machine monster(s) for this turn!", boosted)
 		}
 		st.pushEvent(DuelEvent{
 			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-			Details: "⚡ Activated Limiter Removal! Doubled your Machine monsters' ATK for this turn!",
+			Details: msg,
 		})
 		return
 
@@ -1185,7 +1190,7 @@ func (st *ManualDuelState) TriggerFlipEffect(m ManualCard) {
 		})
 		return
 
-	case "Princess of Tsurugi": // MRD-083: 500 burn
+	case "Princess of Tsurugi": // MRD-083: 500 burn per opponent Spell/Trap (min 500 if backrow)
 		dmg := 500
 		st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
 		st.pushEvent(DuelEvent{
@@ -1194,9 +1199,34 @@ func (st *ManualDuelState) TriggerFlipEffect(m ManualCard) {
 			Details: "🔥 FLIP EFFECT [Princess of Tsurugi]: Inflicted 500 effect damage!",
 		})
 		return
+
+	case "Trap Master", "Armed Ninja": // SDY-033 / SDP-016: Destroy 1 Trap / Spell Card (NEVER monsters!)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🔍 FLIP EFFECT [%s]: Checked opponent's Spell/Trap zone (no opposing Spell/Trap target).", m.Name),
+		})
+		return
+
+	case "Hiro's Shadow Scout": // SDP-017: Opponent draws 3 cards (milling Spells) — never draws for YOU!
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "👁️ FLIP EFFECT [Hiro's Shadow Scout]: Forced opponent to draw 3 cards and discard any Spells drawn!",
+		})
+		return
+
+	case "Big Eye", "Jigen Bakudan": // SDJ-018 / SDP-012: Deck peek / Standby delayed bomb (never instant monster pop!)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("👁️ FLIP EFFECT [%s]: Effect armed!", m.Name),
+		})
+		return
 	}
 
-	// Generic FLIP text parser for all other LOB–IOC Flip monsters
+	// Generic FLIP text parser (strictly faithful — never destroys monsters on Spell/Trap text, never draws for you on opponent-draw text!)
+	descL := strings.ToLower(m.Desc)
 	if m2 := reInflictDmg.FindStringSubmatch(m.Desc); len(m2) == 2 {
 		if dmg, err := strconv.Atoi(m2[1]); err == nil && dmg > 0 {
 			st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
@@ -1219,7 +1249,7 @@ func (st *ManualDuelState) TriggerFlipEffect(m ManualCard) {
 			return
 		}
 	}
-	if strings.Contains(strings.ToLower(m.Desc), "draw") {
+	if strings.Contains(descL, "draw 1") && !strings.Contains(descL, "opponent") {
 		st.draw(1)
 		st.pushEvent(DuelEvent{
 			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
@@ -1228,7 +1258,9 @@ func (st *ManualDuelState) TriggerFlipEffect(m ManualCard) {
 		})
 		return
 	}
-	if strings.Contains(strings.ToLower(m.Desc), "destroy") && len(st.OpponentField) > 0 {
+	if strings.Contains(descL, "destroy") && strings.Contains(descL, "monster") &&
+		!strings.Contains(descL, "spell") && !strings.Contains(descL, "trap") &&
+		!strings.Contains(descL, "standby") && len(st.OpponentField) > 0 {
 		v := st.OpponentField[0]
 		st.OpponentField = st.OpponentField[1:]
 		st.OpponentGY = append(st.OpponentGY, v)
@@ -1238,6 +1270,40 @@ func (st *ManualDuelState) TriggerFlipEffect(m ManualCard) {
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 			Details: fmt.Sprintf("💥 FLIP EFFECT [%s]: Destroyed [%s]!", m.Name, v.Name),
 		})
+	}
+}
+
+// TriggerOnSummonEffect handles Normal/Flip Summon searchers (Sonic Bird, Senju of the Thousand Hands, etc.).
+func (st *ManualDuelState) TriggerOnSummonEffect(m ManualCard) {
+	switch m.Name {
+	case "Sonic Bird": // SDP-011: Search 1 Ritual Spell Card from Deck to Hand
+		for i, c := range st.pDeck {
+			if strings.Contains(c.CardType, "Spell") && (strings.Contains(c.CardType, "Ritual") || strings.Contains(strings.ToLower(c.Name), "ritual")) {
+				st.pDeck = append(st.pDeck[:i], st.pDeck[i+1:]...)
+				st.DeckRemaining = len(st.pDeck)
+				st.Hand = append(st.Hand, c)
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+					Details: fmt.Sprintf("🦅 [Sonic Bird] Effect: Searched Ritual Spell [%s] from your Deck to your Hand!", c.Name),
+				})
+				return
+			}
+		}
+	case "Senju of the Thousand Hands": // SRL-080: Search 1 Ritual Monster from Deck to Hand
+		for i, c := range st.pDeck {
+			if strings.Contains(c.CardType, "Ritual") && strings.Contains(c.CardType, "Monster") {
+				st.pDeck = append(st.pDeck[:i], st.pDeck[i+1:]...)
+				st.DeckRemaining = len(st.pDeck)
+				st.Hand = append(st.Hand, c)
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+					Details: fmt.Sprintf("🙏 [Senju of the Thousand Hands] Effect: Searched Ritual Monster [%s] from your Deck to your Hand!", c.Name),
+				})
+				return
+			}
+		}
 	}
 }
 
@@ -1695,6 +1761,23 @@ func (st *ManualDuelState) ResolveTrapOnOpponentAttack(attacker ManualCard, atta
 			})
 			return true
 
+		case "Reverse Trap": // SDY-048: Reverses ATK/DEF increases into decreases (-500 ATK on attacker)
+			st.consumeTrapToGY(i)
+			if attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
+				st.OpponentField[attackerIdx].TempATKBonus -= 500
+			}
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
+				Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🔄 CHAIN LINK 2! [Reverse Trap] weakened %s by -500 ATK!", attacker.Name),
+			})
+			return false
+
+		case "Two-Pronged Attack", "Ultimate Offering", "Seven Tools of the Bandit", "Magic Jammer", "Gryphon Wing", "Trap Hole", "Bottomless Trap Hole", "Torrential Tribute", "Solemn Judgment", "Chain Destruction":
+			// Non-attack Traps MUST NEVER auto-fire as fake Sakuretsu Armor during Battle Phase!
+			continue
+
 		default:
 			// Official Card-Text Trap Interpreter — reads the Trap's real YGOProDeck text!
 			stopped, fired := st.resolveTrapFromCardText(i, tr, attacker, attackerIdx)
@@ -1793,7 +1876,8 @@ func (st *ManualDuelState) resolveTrapFromCardText(trapIdx int, tr ManualCard, a
 		})
 		return true, true
 	}
-	if strings.Contains(lower, "destroy") && strings.Contains(lower, "monster") && attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
+	// Only auto-destroy an attacking monster if the Trap's official text explicitly triggers on an attack!
+	if strings.Contains(lower, "destroy") && strings.Contains(lower, "attack") && attackerIdx >= 0 && attackerIdx < len(st.OpponentField) {
 		st.consumeTrapToGY(trapIdx)
 		st.OpponentGY = append(st.OpponentGY, st.OpponentField[attackerIdx])
 		st.OpponentField = append(st.OpponentField[:attackerIdx], st.OpponentField[attackerIdx+1:]...)
@@ -1802,7 +1886,7 @@ func (st *ManualDuelState) resolveTrapFromCardText(trapIdx int, tr ManualCard, a
 			Turn: st.Turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
 			Card: tr.Name, CardImage: tr.ImageURL, OppCard: attacker.Name,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-			Details: fmt.Sprintf("💥 CHAIN LINK 2! [%s] destroyed %s!", tr.Name, attacker.Name),
+			Details: fmt.Sprintf("💥 CHAIN LINK 2! [%s] destroyed attacking %s!", tr.Name, attacker.Name),
 		})
 		return true, true
 	}
@@ -1925,6 +2009,48 @@ func (st *ManualDuelState) ActivateSetTrapManually(slotIdx int) error {
 			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL, Damage: target.ATK,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 			Details: fmt.Sprintf("💥 Activated [Ring of Destruction]! Destroyed %s — BOTH players took %d damage!", target.Name, target.ATK),
+		})
+		return nil
+	case "Ultimate Offering": // SDY-050 / SDK-050: Pay 500 LP for an extra Normal Summon this turn
+		if st.PlayerLP <= 500 {
+			return fmt.Errorf("need more than 500 LP to activate Ultimate Offering")
+		}
+		st.consumeTrapToGY(slotIdx)
+		st.PlayerLP -= 500
+		st.SummonedThisTurn = false
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "⚡ Activated [Ultimate Offering] (paid 500 LP)! You may perform an additional Normal Summon this turn!",
+		})
+		return nil
+	case "Two-Pronged Attack": // SDK-049: Destroy 2 of your monsters to destroy 1 opponent monster
+		if len(st.PlayerField) < 2 || targetIdx < 0 {
+			return fmt.Errorf("Two-Pronged Attack requires 2 monsters on your field and 1 opponent monster")
+		}
+		st.consumeTrapToGY(slotIdx)
+		st.PlayerGY = append(st.PlayerGY, st.PlayerField[0], st.PlayerField[1])
+		st.PlayerField = st.PlayerField[2:]
+		st.PlayerGYCount = len(st.PlayerGY)
+		st.OpponentGY = append(st.OpponentGY, target)
+		st.OpponentField = st.OpponentField[1:]
+		st.OpponentGYCount = len(st.OpponentGY)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("💥 Activated [Two-Pronged Attack]! Sacrificed 2 of your monsters to destroy [%s]!", target.Name),
+		})
+		return nil
+	case "Castle Walls": // SDY/SDK/SDP: +500 DEF
+		if len(st.PlayerField) == 0 {
+			return fmt.Errorf("you need a monster on the field to boost DEF")
+		}
+		st.consumeTrapToGY(slotIdx)
+		st.PlayerField[0].DEF += 500
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🛡️ Activated [Castle Walls]! Boosted [%s] by +500 DEF!", st.PlayerField[0].Name),
 		})
 		return nil
 	case "Compulsory Evacuation Device":
