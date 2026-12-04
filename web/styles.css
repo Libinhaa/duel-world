@@ -1845,3 +1845,64 @@ body.dm-lock { overflow: hidden; }
   border-color: #34d399;
 }
 .dw-switch input:checked + .dw-slider::before { transform: translateX(20px); background: #fff; }
+
+/* ==================== CONFIRM MODAL & INTERACTIVE MARKET UI ==================== */
+.dw-confirm-box {
+  width: min(440px, 92vw);
+  padding: 20px 22px;
+  border-color: rgba(245, 185, 53, 0.55);
+  box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78);
+}
+.market-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.market-create-box {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.2);
+}
+.market-row-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.market-thumb {
+  width: 34px;
+  height: 50px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid rgba(245, 185, 53, 0.45);
+  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.9);
+}
+.market-watch-btn.watching {
+  color: var(--gold-bright);
+  border-color: rgba(245, 185, 53, 0.65);
+  background: rgba(245, 185, 53, 0.14);
+}
+.trade-items-summary {
+  font-size: 0.76rem;
+  color: #cbd5e1;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.price-bar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  background: rgba(30, 41, 59, 0.55);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 0.8rem;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}

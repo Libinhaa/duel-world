@@ -20,19 +20,41 @@ type CheckoutRequest struct {
 	BundleCode string `json:"bundle_code"` // starter_pack, duelist_pack, champion_pack, kings_hoard
 }
 
+func findBundleByCode(code string) *SCBundle {
+	for i := range CatalogBundles {
+		if CatalogBundles[i].Code == code {
+			return &CatalogBundles[i]
+		}
+	}
+	return nil
+}
+
+type stripeWebhookEvent struct {
+	ID   string `json:"id"`
+	Type string `json:"type"`
+	Data struct {
+		Object struct {
+			ID       string            `json:"id"`
+			Metadata map[string]string `json:"metadata"`
+		} `json:"object"`
+	} `json:"data"`
+}
+
+func parseStripeEvent(body []byte) (*stripeWebhookEvent, error) {
+	var evt stripeWebhookEvent
+	if err := json.Unmarshal(body, &evt); err != nil || evt.ID == "" || evt.Type == "" {
+		return nil, fmt.Errorf("invalid Stripe event payload")
+	}
+	return &evt, nil
+}
+
 // CreateStripeCheckout prepares a Stripe Checkout session (or sandbox credit strictly in non-production).
 func (h *Handler) CreateStripeCheckout(c *fiber.Ctx) error {
 	var req CheckoutRequest
 	if err := c.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid request body")
 	}
-	var bundle *SCBundle
-	for i := range CatalogBundles {
-		if CatalogBundles[i].Code == req.BundleCode {
-			bundle = &CatalogBundles[i]
-			break
-		}
-	}
+	bundle := findBundleByCode(req.BundleCode)
 	if bundle == nil {
 		return fiber.NewError(fiber.StatusBadRequest, fmt.Sprintf("unknown bundle %q", req.BundleCode))
 	}
@@ -122,7 +144,8 @@ func verifyStripeSignature(payload []byte, sigHeader, secret string) bool {
 	return false
 }
 
-// StripeWebhook verifies Stripe-Signature and deduplicates events via stripe_webhook_events.
+// StripeWebhook verifies Stripe-Signature, deduplicates events atomically via stripe_webhook_events,
+// and fulfills supported checkout.session.completed Soul Crystal bundle events.
 func (h *Handler) StripeWebhook(c *fiber.Ctx) error {
 	secret := os.Getenv("STRIPE_WEBHOOK_SECRET")
 	if secret == "" {
@@ -132,15 +155,18 @@ func (h *Handler) StripeWebhook(c *fiber.Ctx) error {
 	if !verifyStripeSignature(body, c.Get("Stripe-Signature"), secret) {
 		return fiber.NewError(fiber.StatusUnauthorized, "invalid Stripe-Signature")
 	}
-	var evt struct {
-		ID   string `json:"id"`
-		Type string `json:"type"`
-	}
-	if err := json.Unmarshal(body, &evt); err != nil || evt.ID == "" {
-		return fiber.NewError(fiber.StatusBadRequest, "invalid Stripe event payload")
+	evt, err := parseStripeEvent(body)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 
-	tag, err := h.svc.db.Exec(c.Context(), `
+	tx, err := h.svc.db.Begin(c.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "failed to start webhook transaction")
+	}
+	defer tx.Rollback(c.Context())
+
+	tag, err := tx.Exec(c.Context(), `
 		INSERT INTO stripe_webhook_events (event_id, event_type)
 		VALUES ($1, $2) ON CONFLICT (event_id) DO NOTHING`, evt.ID, evt.Type)
 	if err != nil {
@@ -149,5 +175,35 @@ func (h *Handler) StripeWebhook(c *fiber.Ctx) error {
 	if tag.RowsAffected() == 0 {
 		return c.JSON(fiber.Map{"received": true, "duplicate": true})
 	}
-	return c.JSON(fiber.Map{"received": true, "event_id": evt.ID, "type": evt.Type})
+
+	fulfilled := false
+	if evt.Type == "checkout.session.completed" {
+		accountID := evt.Data.Object.Metadata["account_id"]
+		bundleCode := evt.Data.Object.Metadata["bundle_code"]
+		if bundle := findBundleByCode(bundleCode); bundle != nil && accountID != "" {
+			totalSC := bundle.SoulCrystals + bundle.BonusSC
+			var bal int
+			if err := tx.QueryRow(c.Context(), `
+				UPDATE account_wallets SET soul_crystals = soul_crystals + $1, updated_at = NOW()
+				WHERE account_id = $2 RETURNING soul_crystals`, totalSC, accountID,
+			).Scan(&bal); err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError, "failed to credit Soul Crystals")
+			}
+			payRef := evt.Data.Object.ID
+			if payRef == "" {
+				payRef = evt.ID
+			}
+			if _, err := tx.Exec(c.Context(), `
+				INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason, stripe_payment_id)
+				VALUES ($1, $2, $3, $4, $5)`, accountID, totalSC, bal, "bundle_"+bundle.Code, payRef); err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError, "failed to record Soul Crystal transaction")
+			}
+			fulfilled = true
+		}
+	}
+
+	if err := tx.Commit(c.Context()); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "failed to commit webhook transaction")
+	}
+	return c.JSON(fiber.Map{"received": true, "event_id": evt.ID, "type": evt.Type, "fulfilled": fulfilled})
 }

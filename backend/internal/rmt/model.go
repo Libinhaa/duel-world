@@ -29,6 +29,7 @@ type RMTWallet struct {
 	MonthlySalesUSDCents int64  `json:"monthly_sales_usd_cents"`
 	KYCVerified          bool   `json:"kyc_verified"`
 	KYCRequired          bool   `json:"kyc_required"`
+	SandboxMode          bool   `json:"sandbox_mode"`
 }
 
 type RMTOrder struct {

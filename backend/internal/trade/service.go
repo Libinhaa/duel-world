@@ -26,39 +26,97 @@ func NewService(db *pgxpool.Pool) *Service {
 	return &Service{db: db}
 }
 
+// CalculateTradeTax computes the total DP tax for a trade with totalCards cards.
+func CalculateTradeTax(totalCards int) int64 {
+	if totalCards <= 0 {
+		return 0
+	}
+	return int64(totalCards * tradeTaxDPPerCard)
+}
+
+// ValidateInitiateTradeRequest validates a trade proposal and returns total card quantity.
+func ValidateInitiateTradeRequest(initiatorID string, req InitiateTradeRequest) (int, error) {
+	if req.ReceiverID == "" || req.ReceiverID == initiatorID {
+		return 0, fmt.Errorf("invalid receiver")
+	}
+	if len(req.OfferedCards) == 0 && len(req.RequestedCards) == 0 {
+		return 0, fmt.Errorf("trade must include at least one card")
+	}
+	var totalQty int
+	for _, c := range req.OfferedCards {
+		if c.CardID <= 0 || c.Quantity <= 0 {
+			return 0, fmt.Errorf("invalid card or quantity")
+		}
+		totalQty += c.Quantity
+	}
+	for _, c := range req.RequestedCards {
+		if c.CardID <= 0 || c.Quantity <= 0 {
+			return 0, fmt.Errorf("invalid card or quantity")
+		}
+		totalQty += c.Quantity
+	}
+	return totalQty, nil
+}
+
 func (s *Service) ListTrades(ctx context.Context, accountID string) ([]Trade, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, initiator_id, receiver_id, status::text, initiator_confirmed, receiver_confirmed,
-		       tax_dp, expires_at, completed_at, created_at
-		FROM trades
-		WHERE initiator_id = $1 OR receiver_id = $1
-		ORDER BY created_at DESC LIMIT 50`, accountID)
+		SELECT t.id, t.initiator_id, COALESCE(ai.username, ''), t.receiver_id, COALESCE(ar.username, ''),
+		       t.status::text, t.initiator_confirmed, t.receiver_confirmed,
+		       t.tax_dp, t.expires_at, t.completed_at, t.created_at
+		FROM trades t
+		LEFT JOIN accounts ai ON ai.id = t.initiator_id
+		LEFT JOIN accounts ar ON ar.id = t.receiver_id
+		WHERE t.initiator_id = $1 OR t.receiver_id = $1
+		ORDER BY t.created_at DESC LIMIT 50`, accountID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 
 	var trades []Trade
+	var tradeIDs []string
+	idxByID := make(map[string]int)
 	for rows.Next() {
 		var t Trade
 		if err := rows.Scan(
-			&t.ID, &t.InitiatorID, &t.ReceiverID, &t.Status,
-			&t.InitiatorConfirmed, &t.ReceiverConfirmed,
+			&t.ID, &t.InitiatorID, &t.InitiatorName, &t.ReceiverID, &t.ReceiverName,
+			&t.Status, &t.InitiatorConfirmed, &t.ReceiverConfirmed,
 			&t.TaxDP, &t.ExpiresAt, &t.CompletedAt, &t.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
+		idxByID[t.ID] = len(trades)
+		tradeIDs = append(tradeIDs, t.ID)
 		trades = append(trades, t)
+	}
+	rows.Close()
+
+	if len(tradeIDs) > 0 {
+		itemRows, err := s.db.Query(ctx, `
+			SELECT ti.trade_id::text, ti.id::text, ti.owner_id::text, ti.card_id, COALESCE(c.name, ''), COALESCE(c.image_url_small, ''), ti.quantity
+			FROM trade_items ti
+			LEFT JOIN cards c ON c.id = ti.card_id
+			WHERE ti.trade_id = ANY($1::uuid[])`, tradeIDs)
+		if err == nil {
+			defer itemRows.Close()
+			for itemRows.Next() {
+				var tid string
+				var it TradeItem
+				if err := itemRows.Scan(&tid, &it.ID, &it.OwnerID, &it.CardID, &it.CardName, &it.CardImage, &it.Quantity); err == nil {
+					if idx, ok := idxByID[tid]; ok {
+						trades[idx].Items = append(trades[idx].Items, it)
+					}
+				}
+			}
+		}
 	}
 	return trades, nil
 }
 
 func (s *Service) InitiateTrade(ctx context.Context, initiatorID string, req InitiateTradeRequest) (*Trade, error) {
-	if req.ReceiverID == "" || req.ReceiverID == initiatorID {
-		return nil, fmt.Errorf("invalid receiver")
-	}
-	if len(req.OfferedCards) == 0 && len(req.RequestedCards) == 0 {
-		return nil, fmt.Errorf("trade must include at least one card")
+	totalQty, err := ValidateInitiateTradeRequest(initiatorID, req)
+	if err != nil {
+		return nil, err
 	}
 
 	// Verify both accounts meet level (25+) and 72h account age requirements
@@ -69,20 +127,7 @@ func (s *Service) InitiateTrade(ctx context.Context, initiatorID string, req Ini
 		return nil, fmt.Errorf("receiver: %w", err)
 	}
 
-	var totalQty int
-	for _, c := range req.OfferedCards {
-		if c.Quantity <= 0 {
-			return nil, fmt.Errorf("invalid quantity")
-		}
-		totalQty += c.Quantity
-	}
-	for _, c := range req.RequestedCards {
-		if c.Quantity <= 0 {
-			return nil, fmt.Errorf("invalid quantity")
-		}
-		totalQty += c.Quantity
-	}
-	taxDP := int64(totalQty * tradeTaxDPPerCard)
+	taxDP := CalculateTradeTax(totalQty)
 
 	tx, err := s.db.Begin(ctx)
 	if err != nil {

@@ -316,9 +316,10 @@ func (s *Service) GetWallet(ctx context.Context, accountID string) (*RMTWallet, 
 		FROM rmt_wallets WHERE account_id = $1`, ownerID,
 	).Scan(&w.AccountID, &w.AvailableUSDCents, &w.PendingUSDCents, &w.MonthlySalesUSDCents, &w.KYCVerified)
 	if err != nil {
-		return &RMTWallet{AccountID: ownerID}, nil
+		return &RMTWallet{AccountID: ownerID, SandboxMode: !s.isProduction()}, nil
 	}
 	w.KYCRequired = w.MonthlySalesUSDCents >= KYCThresholdCents && !w.KYCVerified
+	w.SandboxMode = !s.isProduction()
 	return &w, nil
 }
 
@@ -347,8 +348,11 @@ func (s *Service) RequestPayout(ctx context.Context, accountID string, amountCen
 	if monthly >= KYCThresholdCents && !kyc {
 		return "", fmt.Errorf("KYC verification required before withdrawing over $500/month")
 	}
-	if s.isProduction() && (connectID == nil || *connectID == "") {
-		return "", fmt.Errorf("Stripe Connect account onboarding required before requesting payouts")
+	if s.isProduction() {
+		if connectID == nil || *connectID == "" {
+			return "", fmt.Errorf("Stripe Connect account onboarding required before requesting payouts")
+		}
+		return "", fmt.Errorf("live Stripe Connect payout transfer API is not enabled yet")
 	}
 
 	if _, err := tx.Exec(ctx, `

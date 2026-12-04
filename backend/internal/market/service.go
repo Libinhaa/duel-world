@@ -28,7 +28,41 @@ func NewService(db *pgxpool.Pool) *Service {
 	return &Service{db: db}
 }
 
-func (s *Service) ListListings(ctx context.Context, cardID int64, archetype, mode string, limit, offset int) ([]Listing, error) {
+// CalculateListingFee returns the 2% DP listing sink (rounded up).
+func CalculateListingFee(priceDP int64) int64 {
+	return int64(math.Ceil(float64(priceDP) * listingFeeRate))
+}
+
+// CalculateSaleTax returns (platformTaxDP, sellerProceedsDP) for a completed sale.
+func CalculateSaleTax(priceDP int64) (int64, int64) {
+	tax := int64(math.Floor(float64(priceDP) * saleTaxRate))
+	return tax, priceDP - tax
+}
+
+// ValidateCreateListingRequest normalizes defaults and validates listing parameters.
+func ValidateCreateListingRequest(req CreateListingRequest) (CreateListingRequest, error) {
+	if req.CardID <= 0 {
+		return req, fmt.Errorf("valid card_id is required")
+	}
+	if req.Quantity <= 0 {
+		req.Quantity = 1
+	}
+	if req.Quantity > maxSameCardCap {
+		return req, fmt.Errorf("quantity cannot exceed %d", maxSameCardCap)
+	}
+	if req.Mode == "" {
+		req.Mode = "buyout"
+	}
+	if req.Mode != "buyout" && req.Mode != "auction" {
+		return req, fmt.Errorf("mode must be 'buyout' or 'auction'")
+	}
+	if req.PriceDP < minListingPrice {
+		return req, fmt.Errorf("minimum listing price is %d DP", minListingPrice)
+	}
+	return req, nil
+}
+
+func (s *Service) ListListings(ctx context.Context, cardID int64, archetype, search, mode string, limit, offset int) ([]Listing, error) {
 	q := `SELECT ml.id, ml.seller_id, a.username, ml.card_id, c.name, c.card_type, COALESCE(c.image_url_small,''),
 	             ml.quantity, ml.mode::text, ml.price_dp, ml.is_rmt, ml.status::text, ml.expires_at, ml.created_at
 	      FROM market_listings ml
@@ -46,6 +80,11 @@ func (s *Service) ListListings(ctx context.Context, cardID int64, archetype, mod
 	if archetype != "" {
 		q += fmt.Sprintf(" AND c.archetype ILIKE $%d", i)
 		args = append(args, "%"+archetype+"%")
+		i++
+	}
+	if search != "" {
+		q += fmt.Sprintf(" AND c.name ILIKE $%d", i)
+		args = append(args, "%"+search+"%")
 		i++
 	}
 	if mode != "" {
@@ -97,17 +136,9 @@ func (s *Service) GetListing(ctx context.Context, listingID string) (*Listing, e
 }
 
 func (s *Service) CreateListing(ctx context.Context, sellerID string, req CreateListingRequest) (*Listing, error) {
-	if req.Quantity <= 0 {
-		req.Quantity = 1
-	}
-	if req.Mode == "" {
-		req.Mode = "buyout"
-	}
-	if req.Mode != "buyout" && req.Mode != "auction" {
-		return nil, fmt.Errorf("mode must be 'buyout' or 'auction'")
-	}
-	if req.PriceDP < minListingPrice {
-		return nil, fmt.Errorf("minimum listing price is %d DP", minListingPrice)
+	req, err := ValidateCreateListingRequest(req)
+	if err != nil {
+		return nil, err
 	}
 
 	// Check seller Duelist Level
@@ -135,7 +166,7 @@ func (s *Service) CreateListing(ctx context.Context, sellerID string, req Create
 		return nil, fmt.Errorf("max %d of the same card can be listed simultaneously", maxSameCardCap)
 	}
 
-	listingFee := int64(math.Ceil(float64(req.PriceDP) * listingFeeRate))
+	listingFee := CalculateListingFee(req.PriceDP)
 
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
@@ -297,8 +328,7 @@ func (s *Service) BuyListing(ctx context.Context, buyerID, listingID string) err
 	}
 
 	// Credit seller (minus 5% platform tax)
-	tax := int64(math.Floor(float64(priceDP) * saleTaxRate))
-	sellerProceeds := priceDP - tax
+	_, sellerProceeds := CalculateSaleTax(priceDP)
 	if _, err := tx.Exec(ctx, `
 		UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW()
 		WHERE account_id = $2`,
@@ -417,8 +447,7 @@ func (s *Service) SettleExpiredListings(ctx context.Context) (int, error) {
 				WHERE listing_id = $1 ORDER BY bid_dp DESC LIMIT 1`, it.id,
 			).Scan(&winnerID, &winBid)
 			if err == nil && winnerID != "" && winBid > 0 {
-				tax := int64(math.Floor(float64(winBid) * saleTaxRate))
-				proceeds := winBid - tax
+				_, proceeds := CalculateSaleTax(winBid)
 				if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, proceeds, it.sellerID); err != nil {
 					return 0, err
 				}

@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203t" />
+  <link rel="stylesheet" href="styles.css?v=20261204u" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -927,28 +927,43 @@
             <div class="chamfer-panel">
               <div class="row-between">
                 <h2 class="panel-title" style="margin:0;">💹 PLAYER DP MARKET</h2>
-                <button class="btn-ghost sm" id="refreshMarketBtn">Refresh</button>
+                <button class="btn-ghost sm" id="refreshMarketBtn">🔄 Refresh</button>
               </div>
-              <div class="btn-row" style="margin:10px 0;">
-                <input id="dpListCardId" type="number" placeholder="Card ID" style="max-width:110px;" />
-                <input id="dpListPrice" type="number" placeholder="Price DP (100+)" style="max-width:140px;" />
-                <select id="dpListMode" style="max-width:110px;">
-                  <option value="buyout">Buyout</option>
-                  <option value="auction">Auction</option>
-                </select>
-                <button class="btn-gold sm" id="createDPListingBtn">List Card</button>
+              <div class="market-filter-bar" style="margin:10px 0 8px;">
+                <input id="dpMarketSearch" type="text" placeholder="Search card name..." style="flex:1;min-width:140px;" />
+                <div class="btn-row" id="dpMarketModeFilters">
+                  <button class="filter-pill active" data-mkt-mode="">All</button>
+                  <button class="filter-pill" data-mkt-mode="buyout">Buyout</button>
+                  <button class="filter-pill" data-mkt-mode="auction">Auction</button>
+                  <button class="filter-pill" data-mkt-mode="watchlist">⭐ Watchlist</button>
+                </div>
               </div>
-              <div id="dpMarketList" class="stack"></div>
+              <div class="market-create-box">
+                <div class="btn-row" style="flex-wrap:wrap;gap:6px;">
+                  <select id="dpListCardSelect" style="flex:1;min-width:160px;" title="Pick a tradeable card from your Vault">
+                    <option value="">Select card from Vault...</option>
+                  </select>
+                  <input id="dpListPrice" type="number" min="100" step="10" placeholder="Price DP (100+)" style="max-width:130px;" />
+                  <select id="dpListMode" style="max-width:105px;">
+                    <option value="buyout">Buyout</option>
+                    <option value="auction">Auction</option>
+                  </select>
+                  <button class="btn-gold sm" id="createDPListingBtn">List Card</button>
+                </div>
+                <div id="dpListFeeHint" class="muted" style="font-size:0.74rem;margin-top:5px;">2% listing fee • 5% sale tax • Level 25+ to sell (Level 40+ for Auctions)</div>
+              </div>
+              <div id="dpMarketList" class="stack" style="margin-top:10px;"></div>
             </div>
             <div class="chamfer-panel">
               <div class="row-between">
                 <h2 class="panel-title" style="margin:0;">💰 OFFICIAL RMT EXCHANGE (USD)</h2>
-                <button class="btn-ghost sm" id="refreshRMTBtn">Refresh</button>
+                <button class="btn-ghost sm" id="refreshRMTBtn">🔄 Refresh</button>
               </div>
-              <div id="rmtWalletBox" class="status-box">Loading RMT wallet...</div>
-              <div class="btn-row" style="margin-bottom:12px;">
-                <button class="btn-cyan sm" id="verifyKYCBtn">Verify KYC (Dev)</button>
-                <button class="btn-gold sm" id="requestPayoutBtn">Withdraw $10.00</button>
+              <div id="rmtWalletBox" class="status-box" style="margin-top:10px;">Loading RMT wallet...</div>
+              <div class="btn-row" style="margin:10px 0 12px;flex-wrap:wrap;">
+                <input id="rmtPayoutUSD" type="number" min="10" step="0.50" value="10.00" placeholder="USD ($10+)" style="max-width:115px;" title="Withdrawal amount in USD (min $10.00)" />
+                <button class="btn-gold sm" id="requestPayoutBtn">Withdraw USD</button>
+                <button class="btn-cyan sm hidden" id="verifyKYCBtn">Verify KYC (Dev)</button>
               </div>
               <div id="rmtMarketList" class="stack"></div>
             </div>
@@ -958,13 +973,15 @@
               <h2 class="panel-title" style="margin:0;">🤝 DIRECT ESCROW TRADE</h2>
               <div class="btn-row">
                 <button class="btn-ghost sm" id="copyAcctIdBtn" title="Copy your Account UUID to share for trades">📋 Copy My UUID</button>
-                <button class="btn-ghost sm" id="refreshTradesBtn">Refresh</button>
+                <button class="btn-ghost sm" id="refreshTradesBtn">🔄 Refresh</button>
               </div>
             </div>
-            <div class="btn-row" style="margin-bottom:12px;">
-              <input id="tradeReceiverId" type="text" placeholder="Receiver Account UUID" style="max-width:260px;" />
-              <input id="tradeOfferCardId" type="number" placeholder="Offered Card ID" style="max-width:160px;" />
-              <input id="tradeRequestCardId" type="number" placeholder="Requested Card ID" style="max-width:160px;" />
+            <div class="btn-row" style="margin:10px 0 12px;flex-wrap:wrap;">
+              <input id="tradeReceiverId" type="text" placeholder="Receiver Account UUID" style="flex:1;min-width:200px;" />
+              <select id="tradeOfferCardSelect" style="flex:1;min-width:170px;" title="Choose your tradeable card to offer">
+                <option value="">Offer card from Vault...</option>
+              </select>
+              <input id="tradeRequestCardId" type="number" placeholder="Requested Card ID" style="max-width:155px;" />
               <button class="btn-cyan" id="sendTradeBtn">Send Offer</button>
             </div>
             <div id="tradesList" class="stack"></div>
@@ -1132,12 +1149,46 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203t"></script>
-  <script src="app.js?v=20261203t"></script>
-  <script src="deckmgr.js?v=20261203t"></script>
-  <script src="pve.js?v=20261203t"></script>
-  <script src="vip.js?v=20261203t"></script>
-  <script src="livepvp.js?v=20261203t"></script>
-  <script src="timers.js?v=20261203t"></script>
+  <!-- THEMED IN-APP CONFIRMATION / INPUT MODAL -->
+  <div id="dwConfirmModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="dwConfirmTitle">
+    <div class="chamfer-panel dw-confirm-box">
+      <div class="row-between" style="margin-bottom:8px;">
+        <h3 id="dwConfirmTitle" class="cinzel" style="margin:0;color:var(--gold-bright);font-size:1.1rem;">Confirm Action</h3>
+        <button class="btn-ghost sm" id="dwConfirmCloseBtn">✕</button>
+      </div>
+      <div id="dwConfirmMsg" class="muted" style="font-size:0.88rem;line-height:1.5;margin-bottom:12px;"></div>
+      <div id="dwConfirmInputWrap" class="hidden" style="margin-bottom:12px;">
+        <label id="dwConfirmInputLabel" class="muted" style="display:block;font-size:0.78rem;margin-bottom:4px;"></label>
+        <input id="dwConfirmInput" type="text" style="width:100%;" />
+      </div>
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button class="btn-ghost sm" id="dwConfirmCancelBtn">Cancel</button>
+        <button class="btn-gold sm" id="dwConfirmOkBtn">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7-DAY DP MARKET PRICE HISTORY MODAL -->
+  <div id="priceHistoryModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="priceHistoryTitle">
+    <div class="chamfer-panel dw-confirm-box" style="width:min(520px,94vw);">
+      <div class="row-between" style="margin-bottom:8px;">
+        <div>
+          <div class="mode-kicker">7-DAY PLAYER DP MARKET</div>
+          <h3 id="priceHistoryTitle" class="cinzel" style="margin:2px 0 0;color:var(--gold-bright);font-size:1.05rem;">📊 Price History</h3>
+        </div>
+        <button class="btn-ghost sm" id="closePriceHistoryBtn">✕</button>
+      </div>
+      <div id="priceHistoryStats" class="status-box" style="margin-bottom:10px;">Loading price history...</div>
+      <div id="priceHistoryList" class="stack" style="max-height:280px;overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <script src="fx.js?v=20261204u"></script>
+  <script src="app.js?v=20261204u"></script>
+  <script src="deckmgr.js?v=20261204u"></script>
+  <script src="pve.js?v=20261204u"></script>
+  <script src="vip.js?v=20261204u"></script>
+  <script src="livepvp.js?v=20261204u"></script>
+  <script src="timers.js?v=20261204u"></script>
 </body>
 </html>

@@ -46,14 +46,23 @@ func (s *Service) ListGuilds(ctx context.Context, limit int) ([]Guild, error) {
 	return out, nil
 }
 
-func (s *Service) CreateGuild(ctx context.Context, leaderID string, req CreateGuildRequest) (*Guild, error) {
+// ValidateCreateGuildRequest trims/normalizes and validates guild name & tag.
+func ValidateCreateGuildRequest(req CreateGuildRequest) (string, string, error) {
 	name := strings.TrimSpace(req.Name)
 	tag := strings.ToUpper(strings.TrimSpace(req.Tag))
 	if len(name) < 3 || len(name) > 64 {
-		return nil, fmt.Errorf("guild name must be 3-64 characters")
+		return "", "", fmt.Errorf("guild name must be 3-64 characters")
 	}
 	if len(tag) < 2 || len(tag) > 8 {
-		return nil, fmt.Errorf("guild tag must be 2-8 characters")
+		return "", "", fmt.Errorf("guild tag must be 2-8 characters")
+	}
+	return name, tag, nil
+}
+
+func (s *Service) CreateGuild(ctx context.Context, leaderID string, req CreateGuildRequest) (*Guild, error) {
+	name, tag, err := ValidateCreateGuildRequest(req)
+	if err != nil {
+		return nil, err
 	}
 
 	tx, err := s.db.Begin(ctx)

@@ -10,7 +10,21 @@ func (h *Handler) GetMe(c *fiber.Ctx) error {
 	if err != nil { return fiber.NewError(fiber.StatusNotFound, "not found") }
 	return c.JSON(acc)
 }
-func (h *Handler) UpdateMe(c *fiber.Ctx) error { return c.JSON(fiber.Map{"message":"update me — todo"}) }
+type updateMeRequest struct {
+	Username string `json:"username"`
+}
+
+func (h *Handler) UpdateMe(c *fiber.Ctx) error {
+	var req updateMeRequest
+	if err := c.BodyParser(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid request body")
+	}
+	acc, err := h.svc.UpdateUsername(c.Context(), c.Locals("account_id").(string), req.Username)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(acc)
+}
 func (h *Handler) GetProgression(c *fiber.Ctx) error {
 	var lvl int; var xp int64; var rank string
 	h.svc.db.QueryRow(c.Context(),
