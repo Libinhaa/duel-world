@@ -164,6 +164,8 @@ function switchTab(tabName) {
   if (tabName === 'tower') safeRun(() => window.PvEHub?.loadPveTower());
   if (tabName === 'raid') safeRun(() => window.PvEHub?.loadPveRaid());
   if (tabName === 'puzzles') safeRun(() => window.PvEHub?.loadPvePuzzles());
+  if (tabName === 'idlefarm') { safeRun(loadZones); safeRun(loadFarmStatus); }
+  if (tabName === 'missions') safeRun(loadDailyQuests);
   if (tabName === 'collection') { safeRun(loadEditions); safeRun(loadMyCards); }
   if (tabName === 'decks') safeRun(loadDecks);
   if (tabName === 'cards') safeRun(() => loadCards(0));
@@ -191,7 +193,8 @@ document.querySelectorAll('.side-btn').forEach(btn => {
 })();
 document.getElementById('dockDeckBtn').onclick = () => switchTab('decks');
 document.getElementById('dockCardsBtn').onclick = () => switchTab('collection');
-document.getElementById('dockQuestsBtn').onclick = () => switchTab('farm');
+document.getElementById('dockQuestsBtn').onclick = () => switchTab('missions');
+document.getElementById('dockFarmText')?.addEventListener('click', () => switchTab('idlefarm'));
 document.getElementById('dockCollectBtn').onclick = () => document.getElementById('collectFarmBtn').click();
 
 // ==================== MILLENNIUM HUD + LIVE FARM TICKER ====================
@@ -1042,21 +1045,54 @@ document.getElementById('manualEndTurnBtn').onclick = () => sendManualAction({ a
 async function loadDailyQuests() {
   try {
     const { quests } = await api('/quests/daily');
+    const list = quests || [];
+    const claimed = list.filter(q => q.completed).length;
+    const readyCount = list.filter(q => !q.completed && q.progress >= q.target).length;
+    const pct = list.length ? Math.round((claimed / list.length) * 100) : 0;
+
+    const cEl = document.getElementById('missionsClaimedStat');
+    if (cEl) cEl.textContent = `${claimed} / ${list.length}`;
+    const rEl = document.getElementById('missionsReadyStat');
+    if (rEl) rEl.textContent = String(readyCount);
+    const fEl = document.getElementById('missionsProgressFill');
+    if (fEl) fEl.style.width = `${pct}%`;
+
     const box = document.getElementById('dailyQuestsList');
+    if (!box) return;
     box.innerHTML = '';
-    (quests || []).forEach(q => {
+    if (!list.length) {
+      box.innerHTML = '<div class="muted">No daily missions active right now.</div>';
+      return;
+    }
+    list.forEach(q => {
       const div = document.createElement('div');
-      div.className = 'list-item';
       const ready = !q.completed && q.progress >= q.target;
+      const qPct = Math.min(100, Math.round((q.progress / Math.max(1, q.target)) * 100));
+      div.className = `mission-card ${q.completed ? 'claimed' : ready ? 'ready' : ''}`;
       div.innerHTML = `
-        <div><strong>${q.title}</strong> (${q.progress}/${q.target})<div class="muted">+${q.reward_dp} DP • +${q.reward_sc} SC</div></div>
-        ${q.completed ? '<span style="color:var(--green);font-weight:700;">✅ Claimed</span>' :
-          ready ? '<button class="btn-gold sm claim-q">Claim</button>' : '<span class="muted">Active</span>'}
+        <div class="row-between" style="gap:8px;">
+          <strong class="cinzel" style="font-size:0.94rem;color:${q.completed ? 'var(--green)' : '#fff'};">${escapeHtml(q.title)}</strong>
+          <span class="pve-pill ${q.completed ? 'ok' : ready ? 'hot' : ''}">${q.completed ? '✅ CLAIMED' : ready ? '🎁 READY' : `${q.progress} / ${q.target}`}</span>
+        </div>
+        <div class="mode-progress-track" style="margin:8px 0;"><div class="mode-progress-fill" style="width:${qPct}%;"></div></div>
+        <div class="row-between" style="gap:8px;margin-top:6px;">
+          <div class="btn-row">
+            <span class="pve-pill">💰 +${q.reward_dp} DP</span>
+            <span class="pve-pill" style="color:var(--cyan);">💎 +${q.reward_sc} SC</span>
+          </div>
+          ${q.completed ? '<span style="color:var(--green);font-weight:700;font-size:0.78rem;">Completed</span>' :
+            ready ? '<button class="btn-gold sm claim-q">🎁 Claim Reward</button>' : '<span class="muted" style="font-size:0.76rem;">In Progress</span>'}
+        </div>
       `;
       const btn = div.querySelector('.claim-q');
       if (btn) btn.onclick = async () => {
-        try { await api(`/quests/${q.id}/claim`, 'POST', {}); toast(`Quest claimed! +${q.reward_dp} DP, +${q.reward_sc} SC`); refreshHUD(); loadDailyQuests(); }
-        catch (e) { toast(e.message); }
+        try {
+          await api(`/quests/${q.id}/claim`, 'POST', {});
+          playSFX('victory');
+          toast(`Mission claimed! +${q.reward_dp} DP, +${q.reward_sc} SC`);
+          refreshHUD();
+          loadDailyQuests();
+        } catch (e) { playSFX('error'); toast(e.message); }
       };
       box.appendChild(div);
     });

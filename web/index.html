@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203r" />
+  <link rel="stylesheet" href="styles.css?v=20261203s" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -226,7 +226,7 @@
           <span class="nav-indicator"></span>
         </button>
 
-        <button class="side-btn" data-tab="pvp" data-label="Ranked PvP" title="Ranked PvP & KoG Ladder">
+        <button class="side-btn" data-tab="pvp" data-label="Ranked PvP" title="Ranked PvP &amp; Casual Match">
           <span class="si icon-pvp">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <g class="crown-body">
@@ -236,7 +236,36 @@
               </g>
             </svg>
           </span>
-          <span class="sl">Ranked PvP</span>
+          <span class="sl">Ranked &amp; Casual PvP</span>
+          <span class="nav-indicator"></span>
+        </button>
+
+        <button class="side-btn" data-tab="idlefarm" data-label="Idle Farm Zones" title="Story-Arc Idle Farm Zones">
+          <span class="si icon-idlefarm">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <g class="hourglass-body">
+                <path d="M6.5 3.5h11"/>
+                <path d="M6.5 20.5h11"/>
+                <path d="M7.5 3.5v3.5c0 2.2 2.2 4 4.5 5 2.3-1 4.5-2.8 4.5-5V3.5"/>
+                <path d="M7.5 20.5V17c0-2.2 2.2-4 4.5-5 2.3 1 4.5 2.8 4.5 5v3.5"/>
+              </g>
+              <circle class="hourglass-sand" cx="12" cy="16.5" r="1.4" fill="currentColor" stroke="none"/>
+            </svg>
+          </span>
+          <span class="sl">Idle Farm</span>
+          <span class="nav-indicator"></span>
+        </button>
+
+        <button class="side-btn" data-tab="missions" data-label="Daily Missions" title="Daily Missions &amp; Rewards">
+          <span class="si icon-missions">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="5" y="4" width="14" height="17" rx="2"/>
+              <path d="M9 4V2.5h6V4"/>
+              <polyline class="mission-check" points="8.5 11.5 10.5 13.5 15.5 8.5"/>
+              <line x1="8.5" y1="16.5" x2="15.5" y2="16.5"/>
+            </svg>
+          </span>
+          <span class="sl">Daily Missions</span>
           <span class="nav-indicator"></span>
         </button>
 
@@ -460,7 +489,7 @@
             </div>
 
             <div class="stage-controls">
-              <div id="farmStatusBox" class="farm-inline-status">No active farm session — select a Story-Arc Zone below.</div>
+              <div id="arenaStageHint" class="farm-inline-status">⚔️ Duel Arena — Pick your Rival &amp; Difficulty, then click <strong>START DUEL</strong>!</div>
               <div class="btn-row">
                 <select id="rivalSelect" style="max-width:190px;padding:7px 10px;" title="Select Zone Guardian Rival"></select>
                 <select id="duelDifficultySelect" style="max-width:130px;padding:7px 8px;" title="PvE Difficulty Tier">
@@ -473,26 +502,60 @@
                   <option value="160" selected>2x</option>
                   <option value="70">4x</option>
                 </select>
-                <button class="btn-cyan" id="collectFarmBtn">🌾 Collect</button>
                 <button class="btn-gold" id="startDuelBtn">⚔️ START DUEL</button>
                 <button class="btn-auto-toggle" id="autoDuelSwitchBtn" title="Toggle Auto-Duel ON or OFF (PvE only — pauses active match when switched)">🤖 AUTO-DUEL: OFF</button>
               </div>
             </div>
             <div id="duelLog" class="duel-log">Ready in the Duel Arena. Click START DUEL to challenge the active zone guardian — toggle AUTO-DUEL ON or OFF anytime!</div>
           </div>
+        </section>
 
-          <div class="grid-2" style="margin-top:18px;">
-            <div class="chamfer-panel">
-              <h2 class="panel-title">🗺️ STORY-ARC FARM ZONES</h2>
-              <div id="zonesList" class="stack"></div>
-            </div>
-            <div class="chamfer-panel">
-              <div class="row-between">
-                <h2 class="panel-title" style="margin:0;">📋 DAILY MISSIONS</h2>
-                <button class="btn-ghost sm" id="refreshQuestsBtn">Refresh</button>
+        <!-- TAB 1F: EXCLUSIVE STORY-ARC IDLE FARM WINDOW -->
+        <section id="tab-idlefarm" class="tab-panel">
+          <div class="chamfer-panel mode-hero-panel idlefarm-hero">
+            <div class="mode-hero-top">
+              <div>
+                <div class="mode-kicker">PASSIVE OFFLINE PROGRESSION • STORY-ARC ZONES</div>
+                <h2 class="panel-title" style="margin:4px 0 6px;font-size:1.35rem;">🌾 STORY-ARC IDLE FARM</h2>
+                <div id="farmStatusBox" class="muted" style="font-size:0.86rem;">No active farm session — deploy to a Story-Arc Zone below to earn Duel Points &amp; Card Dust while offline.</div>
               </div>
-              <div id="dailyQuestsList" class="stack"></div>
+              <div class="btn-row">
+                <button class="btn-gold" id="collectFarmBtn">🌾 COLLECT IDLE REWARDS</button>
+              </div>
             </div>
+          </div>
+
+          <div class="chamfer-panel" style="margin-top:16px;">
+            <div class="row-between" style="margin-bottom:12px;">
+              <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:1rem;">🗺️ DEPLOY TO A STORY-ARC FARM ZONE</h3>
+              <span class="pve-pill">VIP Boosts Speed &amp; Offline Cap</span>
+            </div>
+            <div id="zonesList" class="idle-zones-grid"></div>
+          </div>
+        </section>
+
+        <!-- TAB 1G: EXCLUSIVE DAILY MISSIONS WINDOW -->
+        <section id="tab-missions" class="tab-panel">
+          <div class="chamfer-panel mode-hero-panel missions-hero">
+            <div class="mode-hero-top">
+              <div>
+                <div class="mode-kicker">DAILY OBJECTIVES • DUEL POINTS &amp; SOUL CRYSTALS</div>
+                <h2 class="panel-title" style="margin:4px 0 6px;font-size:1.35rem;">📋 DAILY MISSIONS</h2>
+                <p class="muted" style="margin:0;font-size:0.84rem;">Complete daily dueling, pack opening, and farming milestones to claim Duel Points and Soul Crystals.</p>
+              </div>
+              <div class="mode-hero-stats">
+                <div class="mode-stat-chip green"><span class="ms-lbl">CLAIMED</span><strong id="missionsClaimedStat">0 / 0</strong></div>
+                <div class="mode-stat-chip gold"><span class="ms-lbl">READY TO CLAIM</span><strong id="missionsReadyStat">0</strong></div>
+                <button class="btn-ghost sm" id="refreshQuestsBtn" style="align-self:center;">🔄 Refresh</button>
+              </div>
+            </div>
+            <div class="mode-progress-wrap">
+              <div class="mode-progress-track"><div id="missionsProgressFill" class="mode-progress-fill" style="width:0%;"></div></div>
+            </div>
+          </div>
+
+          <div class="chamfer-panel" style="margin-top:16px;">
+            <div id="dailyQuestsList" class="missions-grid"></div>
           </div>
         </section>
 
@@ -1018,11 +1081,11 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203r"></script>
-  <script src="app.js?v=20261203r"></script>
-  <script src="deckmgr.js?v=20261203r"></script>
-  <script src="pve.js?v=20261203r"></script>
-  <script src="vip.js?v=20261203r"></script>
-  <script src="livepvp.js?v=20261203r"></script>
+  <script src="fx.js?v=20261203s"></script>
+  <script src="app.js?v=20261203s"></script>
+  <script src="deckmgr.js?v=20261203s"></script>
+  <script src="pve.js?v=20261203s"></script>
+  <script src="vip.js?v=20261203s"></script>
+  <script src="livepvp.js?v=20261203s"></script>
 </body>
 </html>

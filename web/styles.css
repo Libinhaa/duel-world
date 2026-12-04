@@ -1702,3 +1702,41 @@ body.dm-lock { overflow: hidden; }
 }
 .pvp-queue-countdown strong { color: var(--gold-bright); font-size: 1.15rem; }
 .hand-card.disabled-hand { opacity: 0.55; pointer-events: none; }
+
+/* ==================== EXCLUSIVE IDLE FARM & DAILY MISSIONS WINDOWS ==================== */
+.side-btn:hover .icon-idlefarm .hourglass-body, .side-btn.active .icon-idlefarm .hourglass-body { transform: rotate(180deg); }
+.side-btn:hover .icon-idlefarm .hourglass-sand, .side-btn.active .icon-idlefarm .hourglass-sand { transform: scale(1.35); }
+.side-btn:hover .icon-missions .mission-check, .side-btn.active .icon-missions .mission-check { transform: scale(1.18) translateY(-1px); }
+
+.idlefarm-hero { background: linear-gradient(135deg, rgba(245, 185, 53, 0.14), rgba(16, 185, 129, 0.12) 45%, rgba(15, 23, 42, 0.94)); }
+.missions-hero { background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(168, 85, 247, 0.12) 45%, rgba(15, 23, 42, 0.94)); }
+
+.idle-zones-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+}
+.missions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 12px;
+}
+.mission-card {
+  background: rgba(15, 23, 42, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 10px;
+  padding: 13px 15px;
+  display: flex;
+  flex-direction: column;
+}
+.mission-card.ready {
+  border-color: rgba(245, 185, 53, 0.75);
+  background: linear-gradient(145deg, rgba(245, 185, 53, 0.12), rgba(15, 23, 42, 0.92));
+  box-shadow: 0 0 16px rgba(245, 185, 53, 0.18);
+}
+.mission-card.claimed {
+  border-color: rgba(52, 211, 153, 0.42);
+  opacity: 0.85;
+}
+#dockFarmText { cursor: pointer; }
+#dockFarmText:hover { color: var(--gold-bright); }
