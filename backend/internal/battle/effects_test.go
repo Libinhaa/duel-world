@@ -160,3 +160,50 @@ func TestSeason1MRD_SRL_PSV_LON_IOCEffects(t *testing.T) {
 		t.Fatalf("expected text-parsed heal to 9200 LP, got %d", st.PlayerLP)
 	}
 }
+
+func TestStarterDeckAuthenticSpellEffects(t *testing.T) {
+	st := &ManualDuelState{
+		Turn:       2,
+		PlayerLP:   8000,
+		OpponentLP: 8000,
+		OpponentField: []ManualCard{
+			{Name: "Blue-Eyes White Dragon", CardType: "Normal Monster", ATK: 3000, DEF: 2500, Position: "ATK"},
+		},
+	}
+
+	// 1. De-Spell must NEVER destroy an opponent's Monster!
+	st.ResolveSpellEffect(ManualCard{Name: "De-Spell", CardType: "Spell Card", Desc: "Target 1 face-up Spell on the field; destroy that target."})
+	if len(st.OpponentField) != 1 {
+		t.Fatalf("De-Spell must NOT destroy monsters, opponent field len = %d", len(st.OpponentField))
+	}
+
+	// 2. Block Attack switches ATK -> DEF
+	st.ResolveSpellEffect(ManualCard{Name: "Block Attack", CardType: "Spell Card"})
+	if st.OpponentField[0].Position != "DEF" {
+		t.Fatalf("Block Attack should switch Blue-Eyes to DEF, got %s", st.OpponentField[0].Position)
+	}
+
+	// 3. Stop Defense switches DEF -> ATK
+	st.ResolveSpellEffect(ManualCard{Name: "Stop Defense", CardType: "Spell Card"})
+	if st.OpponentField[0].Position != "ATK" {
+		t.Fatalf("Stop Defense should switch Blue-Eyes to ATK, got %s", st.OpponentField[0].Position)
+	}
+
+	// 4. Shield & Sword swaps ATK and DEF
+	st.ResolveSpellEffect(ManualCard{Name: "Shield & Sword", CardType: "Spell Card"})
+	if st.OpponentField[0].ATK != 2500 || st.OpponentField[0].DEF != 3000 {
+		t.Fatalf("Shield & Sword should swap 3000/2500 -> 2500/3000, got %d/%d", st.OpponentField[0].ATK, st.OpponentField[0].DEF)
+	}
+
+	// 5. Scapegoat summons 4 Sheep Tokens (0/0 DEF)
+	st.ResolveSpellEffect(ManualCard{Name: "Scapegoat", CardType: "Quick-Play Spell Card"})
+	if len(st.PlayerField) != 4 || st.PlayerField[0].Name != "Sheep Token" || st.PlayerField[0].Position != "DEF" {
+		t.Fatalf("Scapegoat should summon 4 DEF Sheep Tokens, got %d", len(st.PlayerField))
+	}
+
+	// 6. Toon World pays 1000 LP and goes to Continuous S/T Zone (not Field Spell Zone)
+	st.ResolveSpellEffect(ManualCard{Name: "Toon World", CardType: "Continuous Spell Card"})
+	if st.PlayerLP != 7000 || st.PlayerFieldSpell != nil || len(st.PlayerContinuous) != 1 {
+		t.Fatalf("Toon World should cost 1000 LP and be Continuous Spell (LP=%d, cont=%d)", st.PlayerLP, len(st.PlayerContinuous))
+	}
+}

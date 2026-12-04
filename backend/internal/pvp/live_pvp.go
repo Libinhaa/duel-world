@@ -309,19 +309,97 @@ func (h *LiveHub) ApplyAction(ctx context.Context, m *LiveMatch, seat int, act L
 			me.Hand = append(me.Hand[:act.HandIndex], me.Hand[act.HandIndex+1:]...)
 			me.GY = append(me.GY, c)
 			nl := strings.ToLower(c.Name)
+			descL := strings.ToLower(c.Desc)
 			switch {
 			case strings.Contains(nl, "pot of greed"):
 				m.drawFor(seat, 2)
 				m.LastEvents = append(m.LastEvents, fmt.Sprintf("✨ %s activated Pot of Greed — drew 2 cards!", me.Username))
+			case strings.Contains(nl, "graceful charity"):
+				m.drawFor(seat, 3)
+				for d := 0; d < 2 && len(me.Hand) > 0; d++ {
+					me.GY = append(me.GY, me.Hand[len(me.Hand)-1])
+					me.Hand = me.Hand[:len(me.Hand)-1]
+				}
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("✨ %s activated Graceful Charity — drew 3, discarded 2!", me.Username))
+			case strings.Contains(nl, "card destruction"):
+				cnt := len(me.Hand)
+				me.GY = append(me.GY, me.Hand...)
+				me.Hand = nil
+				m.drawFor(seat, cnt)
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("🌀 %s activated Card Destruction — discarded & drew %d card(s)!", me.Username, cnt))
 			case strings.Contains(nl, "dark hole"):
 				me.GY = append(me.GY, me.Field...)
 				opp.GY = append(opp.GY, opp.Field...)
 				me.Field, opp.Field = nil, nil
 				m.LastEvents = append(m.LastEvents, fmt.Sprintf("💥 %s activated Dark Hole — destroyed ALL monsters!", me.Username))
-			case strings.Contains(nl, "raigeki") || strings.Contains(nl, "fissure"):
+			case strings.Contains(nl, "raigeki"):
 				opp.GY = append(opp.GY, opp.Field...)
 				opp.Field = nil
-				m.LastEvents = append(m.LastEvents, fmt.Sprintf("💥 %s activated %s — cleared opponent's monsters!", me.Username, c.Name))
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("⚡ %s activated Raigeki — destroyed all opposing monsters!", me.Username))
+			case strings.Contains(nl, "fissure") || strings.Contains(nl, "smashing ground"):
+				if len(opp.Field) > 0 {
+					low := 0
+					for i := 1; i < len(opp.Field); i++ {
+						if opp.Field[i].ATK < opp.Field[low].ATK {
+							low = i
+						}
+					}
+					v := opp.Field[low]
+					opp.GY = append(opp.GY, v)
+					opp.Field = append(opp.Field[:low], opp.Field[low+1:]...)
+					m.LastEvents = append(m.LastEvents, fmt.Sprintf("💥 %s activated %s — destroyed %s!", me.Username, c.Name, v.Name))
+				} else {
+					m.LastEvents = append(m.LastEvents, fmt.Sprintf("✨ %s activated %s (no opposing monsters).", me.Username, c.Name))
+				}
+			case strings.Contains(nl, "change of heart") || strings.Contains(nl, "snatch steal"):
+				if len(opp.Field) > 0 && len(me.Field) < pvpMaxMonsters {
+					stMon := opp.Field[len(opp.Field)-1]
+					opp.Field = opp.Field[:len(opp.Field)-1]
+					stMon.Position, stMon.FaceDown, stMon.HasAttacked = "ATK", false, false
+					me.Field = append(me.Field, stMon)
+					m.LastEvents = append(m.LastEvents, fmt.Sprintf("💜 %s activated %s — took control of %s!", me.Username, c.Name, stMon.Name))
+				} else {
+					m.LastEvents = append(m.LastEvents, fmt.Sprintf("✨ %s activated %s (no valid target).", me.Username, c.Name))
+				}
+			case strings.Contains(nl, "scapegoat"):
+				sp := 0
+				for sp < 4 && len(me.Field) < pvpMaxMonsters {
+					me.Field = append(me.Field, LiveCard{Name: "Sheep Token", CardType: "Token Monster", ATK: 0, DEF: 0, Level: 1, Position: "DEF"})
+					sp++
+				}
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("🐑 %s activated Scapegoat — summoned %d Sheep Token(s)!", me.Username, sp))
+			case strings.Contains(nl, "shield & sword"):
+				for i := range me.Field {
+					me.Field[i].ATK, me.Field[i].DEF = me.Field[i].DEF, me.Field[i].ATK
+				}
+				for i := range opp.Field {
+					opp.Field[i].ATK, opp.Field[i].DEF = opp.Field[i].DEF, opp.Field[i].ATK
+				}
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("⇄ %s activated Shield & Sword — swapped all monsters' ATK & DEF!", me.Username))
+			case strings.Contains(nl, "block attack") && len(opp.Field) > 0:
+				opp.Field[0].Position = "DEF"
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("🛡️ %s activated Block Attack — switched %s to DEF!", me.Username, opp.Field[0].Name))
+			case strings.Contains(nl, "stop defense") && len(opp.Field) > 0:
+				opp.Field[0].Position, opp.Field[0].FaceDown = "ATK", false
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("⚔️ %s activated Stop Defense — switched %s to ATK!", me.Username, opp.Field[0].Name))
+			case strings.Contains(nl, "dian keto"):
+				me.LP += 1000
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("💚 %s activated Dian Keto — +1000 LP!", me.Username))
+			case strings.Contains(nl, "ookazi"):
+				opp.LP = maxLiveInt(0, opp.LP-800)
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("🔥 %s activated Ookazi — 800 effect damage!", me.Username))
+			case strings.Contains(nl, "hinotama"):
+				opp.LP = maxLiveInt(0, opp.LP-500)
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("🔥 %s activated Hinotama — 500 effect damage!", me.Username))
+			case strings.Contains(nl, "de-spell") || strings.Contains(nl, "remove trap") || strings.Contains(nl, "mystical space typhoon") || strings.Contains(nl, "heavy storm") || strings.Contains(nl, "harpie's feather duster"):
+				if len(opp.Traps) > 0 {
+					tr := opp.Traps[0]
+					opp.Traps = opp.Traps[1:]
+					opp.GY = append(opp.GY, tr)
+					m.LastEvents = append(m.LastEvents, fmt.Sprintf("🌪️ %s activated %s — destroyed opponent's backrow card!", me.Username, c.Name))
+				} else {
+					m.LastEvents = append(m.LastEvents, fmt.Sprintf("✨ %s activated %s (no backrow targets).", me.Username, c.Name))
+				}
 			case strings.Contains(nl, "monster reborn") && len(me.Field) < pvpMaxMonsters && (len(me.GY) > 1 || len(opp.GY) > 0):
 				var revived *LiveCard
 				for i := len(me.GY) - 1; i >= 0; i-- {
@@ -337,15 +415,21 @@ func (h *LiveHub) ApplyAction(ctx context.Context, m *LiveMatch, seat int, act L
 					me.Field = append(me.Field, *revived)
 					m.LastEvents = append(m.LastEvents, fmt.Sprintf("✨ %s activated Monster Reborn — revived %s (%d ATK)!", me.Username, revived.Name, revived.ATK))
 				} else {
-					opp.LP = maxLiveInt(0, opp.LP-500)
-					m.LastEvents = append(m.LastEvents, fmt.Sprintf("✨ %s activated %s (500 effect damage)!", me.Username, c.Name))
+					m.LastEvents = append(m.LastEvents, fmt.Sprintf("✨ %s activated Monster Reborn (no monster in GY).", me.Username))
 				}
-			case strings.Contains(c.CardType, "Field") || strings.Contains(c.CardType, "Equip") || strings.Contains(c.CardType, "Continuous"):
-				me.SpellBuffATK += 400
-				m.LastEvents = append(m.LastEvents, fmt.Sprintf("✨ %s activated %s — all monsters gain +400 ATK!", me.Username, c.Name))
-			default:
+			case strings.Contains(c.CardType, "Field") || strings.Contains(c.CardType, "Equip"):
+				if len(me.Field) > 0 {
+					me.Field[len(me.Field)-1].ATK += 300
+					m.LastEvents = append(m.LastEvents, fmt.Sprintf("⚔️ %s activated %s (+300 ATK)!", me.Username, c.Name))
+				} else {
+					me.SpellBuffATK += 200
+					m.LastEvents = append(m.LastEvents, fmt.Sprintf("🌍 %s activated %s (+200 field ATK)!", me.Username, c.Name))
+				}
+			case strings.Contains(descL, "inflict") && strings.Contains(descL, "damage"):
 				opp.LP = maxLiveInt(0, opp.LP-500)
-				m.LastEvents = append(m.LastEvents, fmt.Sprintf("✨ %s activated %s dealing 500 effect damage!", me.Username, c.Name))
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("🔥 %s activated %s (500 effect damage)!", me.Username, c.Name))
+			default:
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("✨ %s activated %s (no valid target / condition unmet).", me.Username, c.Name))
 			}
 
 		case strings.Contains(c.CardType, "Trap"):
@@ -426,27 +510,57 @@ func (h *LiveHub) ApplyAction(ctx context.Context, m *LiveMatch, seat int, act L
 		att.HasAttacked = true
 		pATK := m.effATK(seat, *att)
 
-		// Check opponent Set Trap trigger (Mirror Force, Sakuretsu Armor, Magic Cylinder, Waboku)
+		// Check opponent Set Trap trigger (authentic per-trap effects!)
+		trapNegatedAttack := false
 		if len(opp.Traps) > 0 {
 			tr := opp.Traps[0]
-			opp.Traps = opp.Traps[1:]
-			opp.GY = append(opp.GY, tr)
 			nl := strings.ToLower(tr.Name)
 			switch {
 			case strings.Contains(nl, "magic cylinder"):
+				opp.Traps = opp.Traps[1:]
+				opp.GY = append(opp.GY, tr)
 				me.LP = maxLiveInt(0, me.LP-pATK)
+				trapNegatedAttack = true
 				m.LastEvents = append(m.LastEvents, fmt.Sprintf("⚡ %s activated Magic Cylinder — negated %s and reflected %d damage!", opp.Username, att.Name, pATK))
 			case strings.Contains(nl, "mirror force"):
+				opp.Traps = opp.Traps[1:]
+				opp.GY = append(opp.GY, tr)
 				me.GY = append(me.GY, me.Field...)
 				me.Field = nil
+				trapNegatedAttack = true
 				m.LastEvents = append(m.LastEvents, fmt.Sprintf("⚡ %s activated Mirror Force — wiped all Attack Position monsters!", opp.Username))
 			case strings.Contains(nl, "waboku") || strings.Contains(nl, "negate attack"):
+				opp.Traps = opp.Traps[1:]
+				opp.GY = append(opp.GY, tr)
+				trapNegatedAttack = true
 				m.LastEvents = append(m.LastEvents, fmt.Sprintf("⚡ %s activated %s — attack negated!", opp.Username, tr.Name))
-			default:
+			case strings.Contains(nl, "sakuretsu") || strings.Contains(nl, "widespread ruin") || strings.Contains(nl, "trap hole"):
+				opp.Traps = opp.Traps[1:]
+				opp.GY = append(opp.GY, tr)
 				me.GY = append(me.GY, me.Field[act.AttackerSlot])
 				me.Field = append(me.Field[:act.AttackerSlot], me.Field[act.AttackerSlot+1:]...)
+				trapNegatedAttack = true
 				m.LastEvents = append(m.LastEvents, fmt.Sprintf("⚡ %s activated %s — destroyed %s!", opp.Username, tr.Name, att.Name))
+			case strings.Contains(nl, "reinforcements") && len(opp.Field) > 0:
+				opp.Traps = opp.Traps[1:]
+				opp.GY = append(opp.GY, tr)
+				opp.Field[0].ATK += 500
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("⚡ %s activated Reinforcements — %s gained +500 ATK!", opp.Username, opp.Field[0].Name))
+			case strings.Contains(nl, "castle walls") && len(opp.Field) > 0:
+				opp.Traps = opp.Traps[1:]
+				opp.GY = append(opp.GY, tr)
+				opp.Field[0].DEF += 500
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("⚡ %s activated Castle Walls — %s gained +500 DEF!", opp.Username, opp.Field[0].Name))
+			case strings.Contains(nl, "just desserts"):
+				opp.Traps = opp.Traps[1:]
+				opp.GY = append(opp.GY, tr)
+				burn := len(me.Field) * 500
+				me.LP = maxLiveInt(0, me.LP-burn)
+				m.LastEvents = append(m.LastEvents, fmt.Sprintf("🔥 %s activated Just Desserts — inflicted %d burn damage!", opp.Username, burn))
 			}
+		}
+		if trapNegatedAttack {
+			// Attack was stopped by Trap
 		} else if len(opp.Field) == 0 {
 			opp.LP = maxLiveInt(0, opp.LP-pATK)
 			m.LastEvents = append(m.LastEvents, fmt.Sprintf("💥 %s's %s attacked directly for %d damage!", me.Username, att.Name, pATK))

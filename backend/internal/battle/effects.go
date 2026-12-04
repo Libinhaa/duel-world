@@ -693,10 +693,336 @@ func (st *ManualDuelState) ResolveSpellEffect(card ManualCard) {
 			Details: fmt.Sprintf("⚔️ Equipped [%s]! Your monsters' power surged!", card.Name),
 		})
 		return
+
+	// ==================== ORIGINAL RETAIL STARTER DECK SPELLS (SDY, SDK, SDJ, SDP) ====================
+	case "Card Destruction": // SDY-042: Discard entire hand and draw the same number of cards
+		discardCount := len(st.Hand)
+		if discardCount > 0 {
+			st.PlayerGY = append(st.PlayerGY, st.Hand...)
+			st.Hand = nil
+			st.PlayerGYCount = len(st.PlayerGY)
+			if !st.draw(discardCount) {
+				st.PlayerLP = 0
+			}
+		}
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🌀 Activated Card Destruction! Discarded %d card(s) and drew %d fresh card(s)!", discardCount, discardCount),
+		})
+		return
+
+	case "Dian Keto the Cure Master", "Red Medicine", "Goblin's Secret Remedy", "Blue Medicine", "Mooyan Curry":
+		heal := 1000
+		switch card.Name {
+		case "Red Medicine":
+			heal = 500
+		case "Goblin's Secret Remedy":
+			heal = 600
+		case "Blue Medicine":
+			heal = 400
+		case "Mooyan Curry":
+			heal = 200
+		}
+		st.PlayerLP += heal
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("💚 Activated %s! Restored +%d Life Points!", card.Name, heal),
+		})
+		return
+
+	case "Soul Exchange": // SDY-041: Tribute 1 opponent monster (forfeit Battle Phase this turn)
+		st.sendPlayerSpellToGY(card)
+		st.CanAttackTurn = false
+		if len(st.OpponentField) > 0 {
+			hi := 0
+			for i := 1; i < len(st.OpponentField); i++ {
+				if st.OpponentField[i].ATK > st.OpponentField[hi].ATK {
+					hi = i
+				}
+			}
+			v := st.OpponentField[hi]
+			st.OpponentField = append(st.OpponentField[:hi], st.OpponentField[hi+1:]...)
+			st.OpponentGY = append(st.OpponentGY, v)
+			st.OpponentGYCount = len(st.OpponentGY)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("🔮 Activated Soul Exchange! Tributed opponent's [%s] (Battle Phase skipped this turn).", v.Name),
+			})
+		} else {
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: "🔮 Activated Soul Exchange (no opponent monster to tribute).",
+			})
+		}
+		return
+
+	case "The Flute of Summoning Dragon": // SDK-042: Requires Lord of D.; Special Summon up to 2 Dragons from hand
+		st.sendPlayerSpellToGY(card)
+		hasLord := false
+		for _, m := range st.PlayerField {
+			if !m.FaceDown && strings.EqualFold(m.Name, "Lord of D.") {
+				hasLord = true
+				break
+			}
+		}
+		if !hasLord {
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: "🐉 Activated The Flute of Summoning Dragon — requires face-up [Lord of D.] on the field!",
+			})
+			return
+		}
+		summoned := []string{}
+		for len(summoned) < 2 && len(st.PlayerField) < maxMonsterZones {
+			dIdx := -1
+			for i, hc := range st.Hand {
+				if strings.EqualFold(hc.Race, "Dragon") && !strings.Contains(hc.CardType, "Spell") && !strings.Contains(hc.CardType, "Trap") {
+					dIdx = i
+					break
+				}
+			}
+			if dIdx < 0 {
+				break
+			}
+			dr := st.Hand[dIdx]
+			st.Hand = append(st.Hand[:dIdx], st.Hand[dIdx+1:]...)
+			dr.Position, dr.FaceDown, dr.SummonedOnTurn = "ATK", false, st.Turn
+			st.PlayerField = append(st.PlayerField, dr)
+			summoned = append(summoned, dr.Name)
+		}
+		msg := "🐉 Activated The Flute of Summoning Dragon — no Dragon monsters in hand."
+		if len(summoned) > 0 {
+			msg = fmt.Sprintf("🐉 Activated The Flute of Summoning Dragon! Special Summoned %s from your hand!", strings.Join(summoned, " & "))
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP, Details: msg,
+		})
+		return
+
+	case "Scapegoat": // SDJ-041: Special Summon up to 4 Sheep Tokens (0/0 DEF)
+		st.sendPlayerSpellToGY(card)
+		spawned := 0
+		for spawned < 4 && len(st.PlayerField) < maxMonsterZones {
+			st.PlayerField = append(st.PlayerField, ManualCard{
+				Name: "Sheep Token", CardType: "Token Monster", ATK: 0, DEF: 0, Level: 1,
+				Attribute: "EARTH", Race: "Beast", Position: "DEF", FaceDown: false, SummonedOnTurn: st.Turn,
+			})
+			spawned++
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🐑 Activated Scapegoat! Special Summoned %d Sheep Token(s) (0 ATK / 0 DEF) in Defense Position!", spawned),
+		})
+		return
+
+	case "Shield & Sword": // SDJ-043: Swap ATK and DEF of all face-up monsters on the field
+		st.sendPlayerSpellToGY(card)
+		for i := range st.PlayerField {
+			if !st.PlayerField[i].FaceDown {
+				st.PlayerField[i].ATK, st.PlayerField[i].DEF = st.PlayerField[i].DEF, st.PlayerField[i].ATK
+			}
+		}
+		for i := range st.OpponentField {
+			if !st.OpponentField[i].FaceDown {
+				st.OpponentField[i].ATK, st.OpponentField[i].DEF = st.OpponentField[i].DEF, st.OpponentField[i].ATK
+			}
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "⇄ Activated Shield & Sword! Swapped the ATK and DEF of all face-up monsters on the field!",
+		})
+		return
+
+	case "Block Attack": // SDJ-046: Switch 1 opponent Attack Position monster to Defense Position
+		st.sendPlayerSpellToGY(card)
+		switched := ""
+		for i := range st.OpponentField {
+			if st.OpponentField[i].Position == "ATK" {
+				st.OpponentField[i].Position = "DEF"
+				switched = st.OpponentField[i].Name
+				break
+			}
+		}
+		msg := "🛡️ Activated Block Attack (no Attack Position opponent monsters)."
+		if switched != "" {
+			msg = fmt.Sprintf("🛡️ Activated Block Attack! Switched opponent's [%s] to Defense Position!", switched)
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP, Details: msg,
+		})
+		return
+
+	case "Stop Defense": // SDP-039: Switch 1 opponent Defense Position monster to face-up Attack Position
+		st.sendPlayerSpellToGY(card)
+		switched := ""
+		for i := range st.OpponentField {
+			if st.OpponentField[i].Position == "DEF" {
+				st.OpponentField[i].Position = "ATK"
+				st.OpponentField[i].FaceDown = false
+				switched = st.OpponentField[i].Name
+				break
+			}
+		}
+		msg := "⚔️ Activated Stop Defense (no Defense Position opponent monsters)."
+		if switched != "" {
+			msg = fmt.Sprintf("⚔️ Activated Stop Defense! Forced opponent's [%s] into face-up Attack Position!", switched)
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP, Details: msg,
+		})
+		return
+
+	case "Toon World": // SDP-024: Continuous Spell — Pay 1000 LP
+		if st.PlayerLP <= 1000 {
+			st.sendPlayerSpellToGY(card)
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: "📖 Cannot activate Toon World — need more than 1000 LP!",
+			})
+			return
+		}
+		st.PlayerLP -= 1000
+		if len(st.PlayerContinuous)+len(st.PlayerTraps) < maxSpellTrapZones {
+			st.PlayerContinuous = append(st.PlayerContinuous, card)
+		} else {
+			st.sendPlayerSpellToGY(card)
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "📖 Activated Continuous Spell [Toon World] (paid 1000 LP)! Toon monsters can now unleash their power!",
+		})
+		return
+
+	case "Black Illusion Ritual": // SDP-038: Ritual Summon Relinquished from hand
+		st.sendPlayerSpellToGY(card)
+		relIdx := -1
+		for i, hc := range st.Hand {
+			if strings.EqualFold(hc.Name, "Relinquished") {
+				relIdx = i
+				break
+			}
+		}
+		if relIdx >= 0 && len(st.PlayerField) < maxMonsterZones {
+			rel := st.Hand[relIdx]
+			st.Hand = append(st.Hand[:relIdx], st.Hand[relIdx+1:]...)
+			// Tribute 1 monster from hand or field if available
+			tributed := false
+			for i, hc := range st.Hand {
+				if !strings.Contains(hc.CardType, "Spell") && !strings.Contains(hc.CardType, "Trap") {
+					st.PlayerGY = append(st.PlayerGY, hc)
+					st.Hand = append(st.Hand[:i], st.Hand[i+1:]...)
+					tributed = true
+					break
+				}
+			}
+			if !tributed && len(st.PlayerField) > 0 {
+				st.PlayerGY = append(st.PlayerGY, st.PlayerField[0])
+				st.PlayerField = st.PlayerField[1:]
+				tributed = true
+			}
+			if tributed {
+				st.PlayerGYCount = len(st.PlayerGY)
+				// Relinquished immediately absorbs opponent's strongest monster's ATK/DEF!
+				if len(st.OpponentField) > 0 {
+					hi := 0
+					for i := 1; i < len(st.OpponentField); i++ {
+						if st.OpponentField[i].ATK > st.OpponentField[hi].ATK {
+							hi = i
+						}
+					}
+					v := st.OpponentField[hi]
+					st.OpponentField = append(st.OpponentField[:hi], st.OpponentField[hi+1:]...)
+					st.OpponentGY = append(st.OpponentGY, v)
+					st.OpponentGYCount = len(st.OpponentGY)
+					rel.ATK, rel.DEF = v.ATK, v.DEF
+				}
+				rel.Position, rel.FaceDown, rel.SummonedOnTurn = "ATK", false, st.Turn
+				st.PlayerField = append(st.PlayerField, rel)
+				st.pushEvent(DuelEvent{
+					Turn: st.Turn, Actor: "player", Action: "tribute_summon", Card: rel.Name, CardImage: rel.ImageURL, CardATK: rel.ATK,
+					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+					Details: fmt.Sprintf("🔮 RITUAL SUMMON! Activated Black Illusion Ritual to summon [Relinquished] (%d ATK / %d DEF)!", rel.ATK, rel.DEF),
+				})
+				return
+			}
+			// Put Relinquished back if no tribute existed
+			st.Hand = append(st.Hand, rel)
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "🔮 Activated Black Illusion Ritual — requires [Relinquished] in hand and 1 Tribute monster.",
+		})
+		return
+
+	case "Book of Secret Arts", "Dark Energy", "Invigoration", "Sword of Dark Destruction", "Legendary Sword", "Beast Fangs", "Violet Crystal", "Laser Cannon Armor":
+		boost := 300
+		if card.Name == "Invigoration" || card.Name == "Sword of Dark Destruction" {
+			boost = 400
+		}
+		if len(st.PlayerField) > 0 {
+			st.PlayerField[len(st.PlayerField)-1].ATK += boost
+		}
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("⚔️ Equipped [%s] (+%d ATK)!", card.Name, boost),
+		})
+		return
+
+	case "Rush Recklessly": // SDP-037: +700 ATK until end of turn
+		st.sendPlayerSpellToGY(card)
+		if len(st.PlayerField) > 0 {
+			st.PlayerField[len(st.PlayerField)-1].TempATKBonus += 700
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+				Details: fmt.Sprintf("⚡ Activated Rush Recklessly! [%s] gains +700 ATK until End Phase!", st.PlayerField[len(st.PlayerField)-1].Name),
+			})
+			return
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: "⚡ Activated Rush Recklessly (no monster on your field to buff).",
+		})
+		return
+
+	case "De-Spell", "Remove Trap", "Mystical Space Typhoon", "Heavy Storm", "Harpie's Feather Duster", "Eternal Rest", "Ancient Telescope", "Polymerization":
+		st.sendPlayerSpellToGY(card)
+		msg := fmt.Sprintf("✨ Activated %s! (No opposing Spell/Trap target active on field.)", card.Name)
+		if card.Name == "Ancient Telescope" {
+			msg = "🔭 Activated Ancient Telescope! Scouted the top 5 cards of your opponent's Deck."
+		} else if card.Name == "Polymerization" {
+			msg = "🌀 Activated Polymerization! (Fusion Summon requires matching Fusion Materials & Extra Deck Fusion Monster.)"
+		} else if card.Name == "Eternal Rest" {
+			msg = "✨ Activated Eternal Rest! (No equipped monsters on the field to destroy.)"
+		}
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP, Details: msg,
+		})
+		return
 	}
 
-	// 3. Official Card-Text Interpreter for ALL remaining LOB–IOC Spells!
+	// 3. Official Card-Text Interpreter for ALL remaining LOB–IOC Spells (strictly faithful, no fake effects!)
 	desc := card.Desc
+	descL := strings.ToLower(desc)
 	if m := reGainLP.FindStringSubmatch(desc); len(m) == 2 {
 		if heal, err := strconv.Atoi(m[1]); err == nil && heal > 0 {
 			st.PlayerLP += heal
@@ -735,23 +1061,27 @@ func (st *ManualDuelState) ResolveSpellEffect(card ManualCard) {
 			return
 		}
 	}
-	if strings.Contains(card.CardType, "Equip") || strings.Contains(card.CardType, "Continuous") || reBoostATK.MatchString(desc) {
+	if strings.Contains(card.CardType, "Equip") || reBoostATK.MatchString(desc) {
 		boost := 300
 		if m := reBoostATK.FindStringSubmatch(desc); len(m) == 2 {
 			if v, err := strconv.Atoi(m[1]); err == nil && v > 0 && v <= 1500 {
 				boost = v
 			}
 		}
-		st.SpellBuffATK += boost
+		if len(st.PlayerField) > 0 {
+			st.PlayerField[len(st.PlayerField)-1].ATK += boost
+		}
 		st.sendPlayerSpellToGY(card)
 		st.pushEvent(DuelEvent{
 			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-			Details: fmt.Sprintf("⚔️ Activated %s! Your monsters gain +%d ATK!", card.Name, boost),
+			Details: fmt.Sprintf("⚔️ Activated %s! Boosted your monster by +%d ATK!", card.Name, boost),
 		})
 		return
 	}
-	if strings.Contains(strings.ToLower(desc), "destroy") && len(st.OpponentField) > 0 {
+	// Only destroy an opponent MONSTER if card text explicitly says "destroy ... monster" (NEVER Spell/Trap removal!)
+	if strings.Contains(descL, "destroy") && strings.Contains(descL, "monster") &&
+		!strings.Contains(descL, "spell") && !strings.Contains(descL, "trap") && len(st.OpponentField) > 0 {
 		victim := st.OpponentField[0]
 		st.OpponentField = st.OpponentField[1:]
 		st.OpponentGY = append(st.OpponentGY, victim)
@@ -764,14 +1094,24 @@ func (st *ManualDuelState) ResolveSpellEffect(card ManualCard) {
 		})
 		return
 	}
+	// Position change spells (e.g., Book of Moon / Enemy Controller / Windstorm)
+	if strings.Contains(descL, "defense position") && len(st.OpponentField) > 0 {
+		st.OpponentField[0].Position = "DEF"
+		st.sendPlayerSpellToGY(card)
+		st.pushEvent(DuelEvent{
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
+			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+			Details: fmt.Sprintf("🛡️ Activated %s! Switched [%s] to Defense Position!", card.Name, st.OpponentField[0].Name),
+		})
+		return
+	}
 
-	// Default tactical spell resolution (e.g., utility/ritual/fusion spells)
-	st.SpellBuffATK += 200
+	// Honest fallback: never invent fake ATK buffs or fake burn damage when activation conditions aren't met!
 	st.sendPlayerSpellToGY(card)
 	st.pushEvent(DuelEvent{
 		Turn: st.Turn, Actor: "player", Action: "spell", Card: card.Name, CardImage: card.ImageURL,
 		PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-		Details: fmt.Sprintf("✨ Activated %s! Empowered your field (+200 ATK).", card.Name),
+		Details: fmt.Sprintf("✨ Activated %s (no valid target or condition unmet).", card.Name),
 	})
 }
 
@@ -784,7 +1124,7 @@ func isKnownFieldSpell(name string) bool {
 	switch name {
 	case "Yami", "Umi", "Forest", "Wasteland", "Mountain", "Sogen", "A Legendary Ocean",
 		"Gaia Power", "Umiiruka", "Molten Destruction", "Rising Air Current", "Luminous Spark",
-		"Mystic Plasma Zone", "Toon World", "Fusion Gate", "Necrovalley", "Chorus of Sanctuary":
+		"Mystic Plasma Zone", "Fusion Gate", "Necrovalley", "Chorus of Sanctuary":
 		return true
 	}
 	return false
