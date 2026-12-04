@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203l" />
+  <link rel="stylesheet" href="styles.css?v=20261203m" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -692,7 +692,7 @@
                 <div id="deckCollectionSummary" class="muted" style="font-size:0.78rem;margin-top:3px;">Loading collection...</div>
               </div>
               <div class="btn-row">
-                <button class="btn-gold sm" id="claimStarterDeckBtn">🎁 Claim 40-Card Starter Deck</button>
+                <button class="btn-gold sm" id="claimStarterDeckBtn">🎁 Choose Original Starter Deck</button>
                 <button class="btn-cyan" id="openManagerBtn">🗂️ Open Collection &amp; Deck Manager</button>
               </div>
             </div>
@@ -938,6 +938,21 @@
     </div>
   </div>
 
+  <!-- ORIGINAL RETAIL STARTER DECK SELECTOR MODAL (SDY, SDK, SDJ, SDP) -->
+  <div id="starterDeckModal" class="modal-backdrop hidden">
+    <div class="chamfer-panel starter-modal-box">
+      <div class="row-between" style="margin-bottom:8px;">
+        <div>
+          <div class="mode-kicker">ORIGINAL RETAIL TCG STARTER DECKS • 40 OFFICIAL CARDS</div>
+          <h2 class="panel-title" style="margin:3px 0 0;font-size:1.3rem;">🎁 CHOOSE YOUR STARTER DECK</h2>
+        </div>
+        <button class="btn-ghost sm" id="closeStarterModalBtn">✕</button>
+      </div>
+      <p class="muted" id="starterModalSub" style="margin:0 0 14px;font-size:0.84rem;">Select one of the 4 iconic 2002–2003 Yu-Gi-Oh! retail Starter Decks. All 40 cards are added to your Vault and equipped to Deck Slot 1!</p>
+      <div id="starterDecksGrid" class="starter-decks-grid"></div>
+    </div>
+  </div>
+
   <!-- FLOATING HOVER-ZOOM CARD INSPECTOR (Viewport-level so never clipped by panels) -->
   <div id="duelCardPreview" class="duel-card-preview hidden" aria-hidden="true">
     <img id="previewCardImg" src="" alt="" />
@@ -949,10 +964,10 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203l"></script>
-  <script src="app.js?v=20261203l"></script>
-  <script src="deckmgr.js?v=20261203l"></script>
-  <script src="pve.js?v=20261203l"></script>
-  <script src="vip.js?v=20261203l"></script>
+  <script src="fx.js?v=20261203m"></script>
+  <script src="app.js?v=20261203m"></script>
+  <script src="deckmgr.js?v=20261203m"></script>
+  <script src="pve.js?v=20261203m"></script>
+  <script src="vip.js?v=20261203m"></script>
 </body>
 </html>

@@ -273,6 +273,9 @@ async function enterApp() {
     await loadDailyQuests();
     window.PvEHub?.loadPveCampaign();
     window.VIPHub?.loadVIP();
+    if (!h.active_deck_name && typeof window.openStarterDeckPicker === 'function') {
+      window.openStarterDeckPicker(true);
+    }
   } catch (e) {
     resetClientState();
   }

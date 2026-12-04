@@ -152,6 +152,7 @@ func main() {
 	p.Get("/editions",                     cardH.ListEditions)
 	p.Get("/cards/archetypes",             cardH.ListArchetypes)
 	p.Post("/cards/open-pack",             cardH.OpenPack)
+	p.Get("/cards/starter-decks",          cardH.ListStarterDecks)
 	p.Post("/cards/starter-deck",          cardH.ClaimStarterDeck)
 	p.Post("/cards/disenchant",            cardH.DisenchantCard)
 	p.Post("/cards/craft",                 cardH.CraftCard)

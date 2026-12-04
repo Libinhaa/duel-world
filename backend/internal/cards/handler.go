@@ -121,8 +121,20 @@ func (h *Handler) CraftCard(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"card": card})
 }
 
+func (h *Handler) ListStarterDecks(c *fiber.Ctx) error {
+	decks, canClaim, err := h.svc.ListStarterDecks(c.Context(), c.Locals("account_id").(string))
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	return c.JSON(fiber.Map{"starter_decks": decks, "can_claim": canClaim})
+}
+
 func (h *Handler) ClaimStarterDeck(c *fiber.Ctx) error {
-	deck, err := h.svc.ClaimStarterDeck(c.Context(), c.Locals("account_id").(string))
+	var req struct {
+		Code string `json:"code"`
+	}
+	_ = c.BodyParser(&req)
+	deck, err := h.svc.ClaimStarterDeckByCode(c.Context(), c.Locals("account_id").(string), req.Code)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}

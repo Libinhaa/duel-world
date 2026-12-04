@@ -636,7 +636,77 @@ document.addEventListener('keydown', (e) => {
 });
 document.getElementById('openManagerBtn')?.addEventListener('click', () => dmOpen());
 document.getElementById('openManagerFromVaultBtn')?.addEventListener('click', () => dmOpen());
-document.getElementById('claimStarterDeckBtn')?.addEventListener('click', async () => {
-  try { const { deck } = await api('/cards/starter-deck', 'POST', {}); toast(`Claimed "${deck.name}" (40 cards)!`); refreshHUD(); loadDecks(); }
-  catch (e) { toast(e.message); }
+async function openStarterDeckPicker(autoOnboarding = false) {
+  const modal = document.getElementById('starterDeckModal');
+  const grid = document.getElementById('starterDecksGrid');
+  const sub = document.getElementById('starterModalSub');
+  if (!modal || !grid) return;
+
+  try {
+    const { starter_decks, can_claim } = await api('/cards/starter-decks');
+    if (autoOnboarding && !can_claim) return;
+
+    if (sub) {
+      sub.textContent = can_claim
+        ? 'Select one of the 4 iconic 2002–2003 Yu-Gi-Oh! retail Starter Decks. All 40 cards are added to your Vault and equipped to Deck Slot 1!'
+        : 'You have already claimed your free Starter Deck. Here are the 4 classic retail Starter Deck sets for reference:';
+    }
+
+    grid.innerHTML = '';
+    (starter_decks || []).forEach(sd => {
+      const card = document.createElement('div');
+      card.className = `starter-deck-card theme-${sd.theme || 'gold'}`;
+      const hlHtml = (sd.highlights || []).map(h => `<span class="sd-chip">${escapeHtml(h)}</span>`).join('');
+      card.innerHTML = `
+        <div class="sd-top">
+          <img class="sd-ace-img" src="${escapeHtml(sd.ace_image_url || 'assets/card-back.jpg?v=ygo')}" alt="${escapeHtml(sd.ace_card)}" />
+          <div class="sd-meta">
+            <div class="row-between" style="gap:6px;">
+              <span class="pve-pill hot">${escapeHtml(sd.code)} • ${sd.release_year}</span>
+              <span class="pve-pill">${escapeHtml(sd.strategy)}</span>
+            </div>
+            <h3 class="cinzel sd-title">${escapeHtml(sd.name)}</h3>
+            <div class="muted" style="font-size:0.75rem;">Duelist: <strong style="color:#fff;">${escapeHtml(sd.duelist)}</strong></div>
+            <div class="muted" style="font-size:0.74rem;margin-top:2px;">Ace: <strong style="color:var(--gold-bright);">${escapeHtml(sd.ace_card)}</strong></div>
+          </div>
+        </div>
+        <p class="sd-desc">${escapeHtml(sd.description)}</p>
+        <div class="sd-highlights">${hlHtml}</div>
+        <button class="btn-gold full sd-claim-btn" ${can_claim ? '' : 'disabled'}>
+          ${can_claim ? `⚔️ CLAIM ${escapeHtml(sd.code)} (40 CARDS)` : '✓ STARTER ALREADY CLAIMED'}
+        </button>
+      `;
+      const btn = card.querySelector('.sd-claim-btn');
+      if (btn && can_claim) {
+        btn.onclick = async () => {
+          btn.disabled = true;
+          btn.textContent = 'Claiming 40 Cards...';
+          try {
+            const { deck } = await api('/cards/starter-deck', 'POST', { code: sd.code });
+            playSFX('victory');
+            modal.classList.add('hidden');
+            toast(`🎁 Claimed "${deck.name}" (40 authentic cards equipped to Slot 1)!`);
+            refreshHUD();
+            loadDecks();
+          } catch (e) {
+            playSFX('error');
+            toast(e.message);
+            btn.disabled = false;
+            btn.textContent = `⚔️ CLAIM ${sd.code} (40 CARDS)`;
+          }
+        };
+      }
+      grid.appendChild(card);
+    });
+
+    modal.classList.remove('hidden');
+  } catch (e) {
+    if (!autoOnboarding) toast(e.message);
+  }
+}
+
+window.openStarterDeckPicker = openStarterDeckPicker;
+document.getElementById('closeStarterModalBtn')?.addEventListener('click', () => {
+  document.getElementById('starterDeckModal')?.classList.add('hidden');
 });
+document.getElementById('claimStarterDeckBtn')?.addEventListener('click', () => openStarterDeckPicker(false));
