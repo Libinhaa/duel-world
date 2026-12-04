@@ -138,10 +138,60 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 	drawCards(5)
 
 	var pField, nField, setTraps []duelCard
+	var activeFieldSpell *duelCard
+	pGY, nGY := 0, 0
 	turn := 0
 	maxTurns := 18
 	spellBuffATK := 0
 	exodiaWin := false
+
+	snapBoard := func(pSlot, oSlot int, resolvingST *duelCard) *BoardSnapshot {
+		pf := make([]BoardCardSnap, 0, len(pField))
+		for _, m := range pField {
+			atk := effectivePower(m, strategy, true) + spellBuffATK
+			if activeSynergy != "" && m.Archetype == activeSynergy {
+				atk += synergyBonusATK
+			}
+			pf = append(pf, BoardCardSnap{Name: m.Name, ImageURL: m.ImageURL, ATK: atk, DEF: m.DEF, CardType: m.CardType})
+		}
+		nf := make([]BoardCardSnap, 0, len(nField))
+		for _, m := range nField {
+			atk := effectivePower(m, "Balanced", false) + (zoneTier-1)*150
+			nf = append(nf, BoardCardSnap{Name: m.Name, ImageURL: m.ImageURL, ATK: atk, DEF: m.DEF, CardType: m.CardType})
+		}
+		st := make([]BoardCardSnap, 0, len(setTraps)+1)
+		for _, tr := range setTraps {
+			st = append(st, BoardCardSnap{Name: tr.Name, ImageURL: tr.ImageURL, CardType: tr.CardType, FaceDown: true})
+		}
+		if resolvingST != nil && len(st) < maxSpellTrapZones {
+			st = append(st, BoardCardSnap{Name: resolvingST.Name, ImageURL: resolvingST.ImageURL, CardType: resolvingST.CardType, FaceDown: false})
+		}
+		var fs *BoardCardSnap
+		if activeFieldSpell != nil {
+			fs = &BoardCardSnap{Name: activeFieldSpell.Name, ImageURL: activeFieldSpell.ImageURL, CardType: activeFieldSpell.CardType}
+		}
+		if pSlot < 0 {
+			pSlot = maxInt(0, len(pf)-1)
+		}
+		if oSlot < 0 {
+			oSlot = maxInt(0, len(nf)-1)
+		}
+		return &BoardSnapshot{
+			PlayerField:      pf,
+			OpponentField:    nf,
+			PlayerST:         st,
+			PlayerFieldSpell: fs,
+			PlayerGY:         pGY,
+			OpponentGY:       nGY,
+			DeckLeft:         len(pDeck),
+			PlayerSlotIdx:    pSlot,
+			OppSlotIdx:       oSlot,
+		}
+	}
+
+	if len(events) > 0 {
+		events[0].Board = snapBoard(0, 0, nil)
+	}
 
 	for playerLP > 0 && npcLP > 0 && turn < maxTurns {
 		turn++
@@ -157,6 +207,7 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 					Turn: turn, Actor: "system", Action: "system",
 					PlayerLP: 0, OpponentLP: npcLP,
 					Details: "💀 DECK OUT! No cards left to draw.",
+					Board:   snapBoard(-1, -1, nil),
 				})
 				break
 			}
@@ -176,6 +227,7 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 				Card: "Exodia the Forbidden One", Damage: 8000,
 				PlayerLP: playerLP, OpponentLP: 0,
 				Details: "✨ EXODIA, OBLITERATE!! All 5 distinct pieces assembled in hand — INSTANT VICTORY!",
+				Board:   snapBoard(-1, -1, nil),
 			})
 			break
 		}
@@ -184,15 +236,33 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		for idx, hc := range pHand {
 			if strings.Contains(hc.CardType, "Spell") {
 				pHand = append(pHand[:idx], pHand[idx+1:]...)
-				if strings.Contains(hc.CardType, "Equip") || strings.Contains(hc.CardType, "Field") || strings.Contains(hc.CardType, "Continuous") {
+				spellCopy := hc
+				if strings.Contains(hc.CardType, "Field") {
+					if activeFieldSpell != nil {
+						pGY++
+					}
+					activeFieldSpell = &spellCopy
 					spellBuffATK += 400
 					events = append(events, DuelEvent{
 						Turn: turn, Actor: "player", Action: "spell",
 						Card: hc.Name, CardImage: hc.ImageURL,
 						PlayerLP: playerLP, OpponentLP: npcLP,
+						Details: fmt.Sprintf("✨ Activated Field Spell %s! All your monsters gain +400 ATK!", hc.Name),
+						Board:   snapBoard(-1, -1, nil),
+					})
+				} else if strings.Contains(hc.CardType, "Equip") || strings.Contains(hc.CardType, "Continuous") {
+					spellBuffATK += 400
+					pGY++
+					events = append(events, DuelEvent{
+						Turn: turn, Actor: "player", Action: "spell",
+						Card: hc.Name, CardImage: hc.ImageURL,
+						PlayerLP: playerLP, OpponentLP: npcLP,
 						Details: fmt.Sprintf("✨ Activated %s! All your monsters gain +400 ATK!", hc.Name),
+						Board:   snapBoard(-1, -1, &spellCopy),
 					})
 				} else if strings.Contains(hc.Name, "Dark Hole") {
+					pGY += len(pField) + 1
+					nGY += len(nField)
 					pField = nil
 					nField = nil
 					events = append(events, DuelEvent{
@@ -200,23 +270,29 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 						Card: hc.Name, CardImage: hc.ImageURL,
 						PlayerLP: playerLP, OpponentLP: npcLP,
 						Details: "💥 Activated Dark Hole! Destroyed ALL monsters on both sides!",
+						Board:   snapBoard(-1, -1, &spellCopy),
 					})
 				} else if strings.Contains(hc.Name, "Raigeki") || strings.Contains(hc.Name, "Fissure") {
+					nGY += len(nField)
+					pGY++
 					nField = nil
 					events = append(events, DuelEvent{
 						Turn: turn, Actor: "player", Action: "spell",
 						Card: hc.Name, CardImage: hc.ImageURL,
 						PlayerLP: playerLP, OpponentLP: npcLP,
 						Details: fmt.Sprintf("💥 Activated %s! Destroyed opponent's monsters!", hc.Name),
+						Board:   snapBoard(-1, -1, &spellCopy),
 					})
 				} else {
 					burn := 500
+					pGY++
 					npcLP = maxInt(0, npcLP-burn)
 					events = append(events, DuelEvent{
 						Turn: turn, Actor: "player", Action: "spell",
 						Card: hc.Name, CardImage: hc.ImageURL, Damage: burn,
 						PlayerLP: playerLP, OpponentLP: npcLP,
 						Details: fmt.Sprintf("✨ Activated %s dealing %d effect damage!", hc.Name, burn),
+						Board:   snapBoard(-1, -1, &spellCopy),
 					})
 				}
 				break
@@ -227,6 +303,7 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 					Turn: turn, Actor: "player", Action: "trap_set", Card: hc.Name,
 					PlayerLP: playerLP, OpponentLP: npcLP,
 					Details: fmt.Sprintf("🟣 Set Trap Card [%s] face-down.", hc.Name),
+					Board:   snapBoard(-1, -1, nil),
 				})
 				break
 			}
@@ -257,12 +334,14 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 			summoned := pHand[bestIdx]
 			pHand = append(pHand[:bestIdx], pHand[bestIdx+1:]...)
 			if reqTribs > 0 {
+				pGY += reqTribs
 				pField = append(pField[reqTribs:], summoned)
 				events = append(events, DuelEvent{
 					Turn: turn, Actor: "player", Action: "tribute_summon",
 					Card: summoned.Name, CardImage: summoned.ImageURL, CardATK: summoned.ATK,
 					PlayerLP: playerLP, OpponentLP: npcLP,
 					Details: fmt.Sprintf("★ TRIBUTE SUMMON (%d Tribute)! Summoned %s (%d ATK)!", reqTribs, summoned.Name, summoned.ATK),
+					Board:   snapBoard(len(pField)-1, -1, nil),
 				})
 			} else {
 				pField = append(pField, summoned)
@@ -271,19 +350,36 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 					Card: summoned.Name, CardImage: summoned.ImageURL, CardATK: summoned.ATK,
 					PlayerLP: playerLP, OpponentLP: npcLP,
 					Details: fmt.Sprintf("⚔️ Normal Summoned %s (%d ATK)!", summoned.Name, summoned.ATK),
+					Board:   snapBoard(len(pField)-1, -1, nil),
 				})
 			}
 		}
 
-		// Opponent summons a monster if their board has room (respecting 5 zones)
+		// Opponent summons a monster if their board has room (respecting 5 zones) and emits a visible summon event
 		if len(nField) < maxMonsterZones && len(npcDeck) > 0 {
 			cand := npcDeck[rand.Intn(len(npcDeck))]
 			rt := RequiredTributes(cand.Level)
 			if len(nField) >= rt {
+				nPow := effectivePower(cand, "Balanced", false) + (zoneTier-1)*150
 				if rt > 0 {
+					nGY += rt
 					nField = append(nField[rt:], cand)
+					events = append(events, DuelEvent{
+						Turn: turn, Actor: "opponent", Action: "tribute_summon",
+						OppCard: cand.Name, OppCardImage: cand.ImageURL, OppCardATK: nPow,
+						PlayerLP: playerLP, OpponentLP: npcLP,
+						Details: fmt.Sprintf("★ %s Tribute Summoned %s (%d ATK)!", npcName, cand.Name, nPow),
+						Board:   snapBoard(-1, len(nField)-1, nil),
+					})
 				} else {
 					nField = append(nField, cand)
+					events = append(events, DuelEvent{
+						Turn: turn, Actor: "opponent", Action: "summon",
+						OppCard: cand.Name, OppCardImage: cand.ImageURL, OppCardATK: nPow,
+						PlayerLP: playerLP, OpponentLP: npcLP,
+						Details: fmt.Sprintf("⚔️ %s Summoned %s (%d ATK)!", npcName, cand.Name, nPow),
+						Board:   snapBoard(-1, len(nField)-1, nil),
+					})
 				}
 			}
 		}
@@ -294,7 +390,8 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		}
 
 		// Battle Phase: Resolve with exact official Yu-Gi-Oh! battle rules
-		pMon := pField[len(pField)-1]
+		pSlotIdx := len(pField) - 1
+		pMon := pField[pSlotIdx]
 		pPower := effectivePower(pMon, strategy, true) + spellBuffATK
 		if activeSynergy != "" && pMon.Archetype == activeSynergy {
 			pPower += synergyBonusATK
@@ -310,24 +407,30 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 				Card: pMon.Name, CardImage: pMon.ImageURL, CardATK: pPower,
 				Damage: pPower, PlayerLP: playerLP, OpponentLP: npcLP,
 				Details: fmt.Sprintf("💥 DIRECT ATTACK! %s struck directly for %d exact damage!", pMon.Name, pPower),
+				Board:   snapBoard(pSlotIdx, 0, nil),
 			})
 			continue
 		}
 
-		nMon := nField[len(nField)-1]
+		oSlotIdx := len(nField) - 1
+		nMon := nField[oSlotIdx]
 		nPower := effectivePower(nMon, "Balanced", false) + (zoneTier-1)*150
 		out := ResolveOfficialBattle(pPower, nPower, nMon.DEF, "ATK")
 
 		if out.AttackerDestroyed && !out.DefenderDestroyed && len(setTraps) > 0 {
 			tr := setTraps[0]
 			setTraps = setTraps[1:]
+			pGY++
+			nGY++
 			nField = nField[:len(nField)-1]
+			trCopy := tr
 			events = append(events, DuelEvent{
 				Turn: turn, Actor: "player", Action: "trap_chain", ChainLink: 2,
 				Card: tr.Name, CardImage: tr.ImageURL,
 				OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
 				PlayerLP: playerLP, OpponentLP: npcLP,
 				Details: fmt.Sprintf("⚡ CHAIN LINK 2! Set Trap [%s] negated the counter-attack and destroyed %s!", tr.Name, nMon.Name),
+				Board:   snapBoard(pSlotIdx, oSlotIdx, &trCopy),
 			})
 			continue
 		}
@@ -335,9 +438,11 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		npcLP = maxInt(0, npcLP-out.DefenderDamage)
 		playerLP = maxInt(0, playerLP-out.AttackerDamage)
 		if out.DefenderDestroyed {
+			nGY++
 			nField = nField[:len(nField)-1]
 		}
 		if out.AttackerDestroyed {
+			pGY++
 			pField = pField[:len(pField)-1]
 		}
 		if out.AttackerDestroyed && out.DefenderDestroyed {
@@ -347,6 +452,7 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 				OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
 				PlayerLP: playerLP, OpponentLP: npcLP,
 				Details: fmt.Sprintf("💥 DOUBLE KO! %s (%d ATK) and %s (%d ATK) destroyed each other (0 damage)!", pMon.Name, pPower, nMon.Name, nPower),
+				Board:   snapBoard(pSlotIdx, oSlotIdx, nil),
 			})
 		} else if out.DefenderDestroyed {
 			events = append(events, DuelEvent{
@@ -355,6 +461,7 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 				OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
 				Damage: out.DefenderDamage, PlayerLP: playerLP, OpponentLP: npcLP,
 				Details: fmt.Sprintf("%s (%d ATK) destroyed %s (%d ATK) for %d exact damage!", pMon.Name, pPower, nMon.Name, nPower, out.DefenderDamage),
+				Board:   snapBoard(pSlotIdx, oSlotIdx, nil),
 			})
 		} else if out.AttackerDestroyed {
 			events = append(events, DuelEvent{
@@ -363,6 +470,7 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 				OppCard: nMon.Name, OppCardImage: nMon.ImageURL, OppCardATK: nPower,
 				Damage: out.AttackerDamage, PlayerLP: playerLP, OpponentLP: npcLP,
 				Details: fmt.Sprintf("%s (%d ATK) overpowered %s (%d ATK) for %d exact damage!", nMon.Name, nPower, pMon.Name, pPower, out.AttackerDamage),
+				Board:   snapBoard(pSlotIdx, oSlotIdx, nil),
 			})
 		}
 	}

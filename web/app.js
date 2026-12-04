@@ -598,6 +598,52 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
   }
 }
 
+// Renders the true, authoritative Yu-Gi-Oh! playmat state for an Auto-Duel event snapshot
+function renderAutoBoardSnapshot(b) {
+  if (!b) return;
+  clearBoardZones();
+
+  // 1. Player Monster Zones (exact active monsters; destroyed/tributed monsters are gone!)
+  (b.player_field || []).slice(0, 5).forEach((m, idx) => {
+    renderSummonedOnSlot(YOU_MON_SLOTS[idx], m, false);
+  });
+
+  // 2. Opponent Monster Zones
+  (b.opponent_field || []).slice(0, 5).forEach((m, idx) => {
+    renderSummonedOnSlot(OPP_MON_SLOTS[idx], m, true);
+  });
+
+  // 3. Player Spell & Trap Zones (face-down card back for set Traps, face-up card art for activating Spells/Traps)
+  (b.player_st || []).slice(0, 5).forEach((st, idx) => {
+    const el = document.getElementById(YOU_ST_SLOTS[idx]);
+    if (!el) return;
+    const img = st.face_down ? 'assets/card-back.jpg?v=ygo' : (st.image_url_small || 'assets/card-back.jpg?v=ygo');
+    const cls = st.face_down ? 'set-trap-wrap' : 'set-trap-wrap field-spell-card';
+    el.innerHTML = `<div class="${cls}" title="${escapeHtml(st.name)}${st.face_down ? ' (Face-Down Set)' : ' (Activated)'}"><img src="${escapeHtml(img)}" class="set-trap-card" alt="" /><button class="zoom-btn-card" title="Zoom Card">🔍</button></div>`;
+    const wrap = el.querySelector('.set-trap-wrap');
+    if (st.name) bindCardZoom(wrap, st, wrap.querySelector('.zoom-btn-card'));
+  });
+
+  // 4. Player Field Spell Zone
+  if (b.player_field_spell) {
+    const fsEl = document.getElementById('youFieldSpell');
+    const fs = b.player_field_spell;
+    if (fsEl) {
+      fsEl.innerHTML = `<div class="set-trap-wrap field-spell-card" title="Active Field Spell: ${escapeHtml(fs.name)}"><img src="${escapeHtml(fs.image_url_small || 'assets/card-back.jpg?v=ygo')}" class="set-trap-card" alt="" /><button class="zoom-btn-card" title="Zoom Field Spell">🔍</button></div>`;
+      const wrap = fsEl.querySelector('.set-trap-wrap');
+      bindCardZoom(wrap, fs, wrap.querySelector('.zoom-btn-card'));
+    }
+  }
+
+  // 5. Live GY & Main Deck Counters
+  const yGY = document.getElementById('youGYBadge');
+  const oGY = document.getElementById('oppGYBadge');
+  const yDeck = document.getElementById('youDeckBadge');
+  if (yGY) yGY.textContent = b.player_gy ?? 0;
+  if (oGY) oGY.textContent = b.opponent_gy ?? 0;
+  if (yDeck) yDeck.textContent = `DECK ${b.deck_left ?? 0}`;
+}
+
 let duelRunning = false;
 let blitzRunning = false;
 let manualActionPending = false;
@@ -622,13 +668,20 @@ async function executePvEDuel(fastMode = false) {
     logEl.textContent = `⚔️ DUEL START vs ${duel.opponent_name}!${duel.archetype_bonus ? ` [SYNERGY: ${duel.archetype_bonus}]` : ''}\n`;
 
     const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10);
-    const stepDelay = fastMode ? Math.min(80, speedVal) : speedVal;
+    const stepDelay = fastMode ? Math.min(90, speedVal) : Math.max(220, speedVal);
 
     for (let i = 0; i < (duel.events || []).length; i++) {
       const ev = duel.events[i];
       await new Promise(r => setTimeout(r, stepDelay));
       updateLPBars(ev.player_lp, ev.opponent_lp);
-      playDuelEventFX(ev, YOU_MON_SLOTS[i % 5], OPP_MON_SLOTS[i % 5], true);
+      if (ev.board) {
+        renderAutoBoardSnapshot(ev.board);
+        const pSlot = YOU_MON_SLOTS[Math.max(0, Math.min(4, ev.board.player_slot_idx || 0))];
+        const oSlot = OPP_MON_SLOTS[Math.max(0, Math.min(4, ev.board.opp_slot_idx || 0))];
+        playDuelEventFX(ev, pSlot, oSlot, false);
+      } else {
+        playDuelEventFX(ev, YOU_MON_SLOTS[0], OPP_MON_SLOTS[0], true);
+      }
       logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
       logEl.scrollTop = logEl.scrollHeight;
     }

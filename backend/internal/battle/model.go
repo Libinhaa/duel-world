@@ -9,21 +9,43 @@ type StartDuelRequest struct {
 	Difficulty string `json:"difficulty,omitempty"` // "normal" | "hard" | "shadow"
 }
 
+type BoardCardSnap struct {
+	Name     string `json:"name"`
+	ImageURL string `json:"image_url_small,omitempty"`
+	ATK      int    `json:"atk,omitempty"`
+	DEF      int    `json:"def,omitempty"`
+	CardType string `json:"type,omitempty"`
+	FaceDown bool   `json:"face_down,omitempty"`
+}
+
+type BoardSnapshot struct {
+	PlayerField      []BoardCardSnap `json:"player_field"`
+	OpponentField    []BoardCardSnap `json:"opponent_field"`
+	PlayerST         []BoardCardSnap `json:"player_st"`
+	PlayerFieldSpell *BoardCardSnap  `json:"player_field_spell,omitempty"`
+	PlayerGY         int             `json:"player_gy"`
+	OpponentGY       int             `json:"opponent_gy"`
+	DeckLeft         int             `json:"deck_left"`
+	PlayerSlotIdx    int             `json:"player_slot_idx"`
+	OppSlotIdx       int             `json:"opp_slot_idx"`
+}
+
 type DuelEvent struct {
-	Turn           int    `json:"turn"`
-	Actor          string `json:"actor"` // "player" | "opponent" | "system"
-	Action         string `json:"action"` // "synergy" | "summon" | "attack" | "spell" | "trap_chain" | "direct_attack"
-	Card           string `json:"card,omitempty"`
-	CardImage      string `json:"card_image,omitempty"`
-	CardATK        int    `json:"card_atk,omitempty"`
-	OppCard        string `json:"opp_card,omitempty"`
-	OppCardImage   string `json:"opp_card_image,omitempty"`
-	OppCardATK     int    `json:"opp_card_atk,omitempty"`
-	ChainLink      int    `json:"chain_link,omitempty"`
-	Damage         int    `json:"damage,omitempty"`
-	PlayerLP       int    `json:"player_lp"`
-	OpponentLP     int    `json:"opponent_lp"`
-	Details        string `json:"details"`
+	Turn         int            `json:"turn"`
+	Actor        string         `json:"actor"`  // "player" | "opponent" | "system"
+	Action       string         `json:"action"` // "synergy" | "summon" | "tribute_summon" | "attack" | "spell" | "trap_set" | "trap_chain" | "direct_attack"
+	Card         string         `json:"card,omitempty"`
+	CardImage    string         `json:"card_image,omitempty"`
+	CardATK      int            `json:"card_atk,omitempty"`
+	OppCard      string         `json:"opp_card,omitempty"`
+	OppCardImage string         `json:"opp_card_image,omitempty"`
+	OppCardATK   int            `json:"opp_card_atk,omitempty"`
+	ChainLink    int            `json:"chain_link,omitempty"`
+	Damage       int            `json:"damage,omitempty"`
+	PlayerLP     int            `json:"player_lp"`
+	OpponentLP   int            `json:"opponent_lp"`
+	Details      string         `json:"details"`
+	Board        *BoardSnapshot `json:"board,omitempty"`
 }
 
 type DroppedCard struct {
