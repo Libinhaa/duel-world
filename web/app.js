@@ -62,6 +62,7 @@ function resetClientState() {
   window.DeckMgr?.reset();
   window.VIPHub?.stopLoop();
   window.LivePvP?.cancel();
+  window.ContentTimers?.stop();
   hideDuelCardPreview();
   document.getElementById('manualHandTray')?.classList.add('hidden');
   document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
@@ -279,6 +280,7 @@ async function enterApp() {
     await loadDailyQuests();
     window.PvEHub?.loadPveCampaign();
     window.VIPHub?.loadVIP();
+    window.ContentTimers?.start();
     if (!h.active_deck_name && typeof window.openStarterDeckPicker === 'function') {
       window.openStarterDeckPicker(true);
     }
@@ -1628,6 +1630,7 @@ document.getElementById('subShadowPassBtn').onclick = async () => {
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     document.getElementById('cardModal')?.classList.add('hidden');
+    document.getElementById('settingsModal')?.classList.add('hidden');
     document.getElementById('activityDrawer')?.classList.add('hidden');
     hideDuelCardPreview();
   }

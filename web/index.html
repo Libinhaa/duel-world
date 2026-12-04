@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261203s" />
+  <link rel="stylesheet" href="styles.css?v=20261203t" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -136,6 +136,7 @@
         <button class="vip-hud-badge" id="hudVipBtn" title="VIP Auto-Farm Status — Click to open VIP Center">👑 VIP 0</button>
         <div class="pass-badge" id="hudPassTier">FREE</div>
         <button class="icon-btn" id="hudSfxBtn" title="Toggle Sound FX">🔊</button>
+        <button class="icon-btn" id="hudSettingsBtn" title="Settings &amp; Content Timers">⚙️</button>
         <button class="icon-btn" id="hudBellBtn" title="Activity Feed">🔔<span class="bell-dot hidden" id="hudBellDot"></span></button>
         <button class="icon-btn" id="hudRefreshBtn" title="Sync HUD">🔄</button>
         <button class="icon-btn danger" id="logoutBtn" title="Logout">⏻</button>
@@ -182,6 +183,7 @@
             </svg>
           </span>
           <span class="sl">Campaign</span>
+          <span class="nav-timer" id="navTimer-campaign"></span>
           <span class="nav-indicator"></span>
         </button>
 
@@ -199,6 +201,7 @@
             </svg>
           </span>
           <span class="sl">Millennium Tower</span>
+          <span class="nav-timer" id="navTimer-tower"></span>
           <span class="nav-indicator"></span>
         </button>
 
@@ -213,6 +216,7 @@
             </svg>
           </span>
           <span class="sl">Shadow Raid</span>
+          <span class="nav-timer" id="navTimer-raid"></span>
           <span class="nav-indicator"></span>
         </button>
 
@@ -253,6 +257,7 @@
             </svg>
           </span>
           <span class="sl">Idle Farm</span>
+          <span class="nav-timer" id="navTimer-idlefarm"></span>
           <span class="nav-indicator"></span>
         </button>
 
@@ -266,6 +271,7 @@
             </svg>
           </span>
           <span class="sl">Daily Missions</span>
+          <span class="nav-timer" id="navTimer-missions"></span>
           <span class="nav-indicator"></span>
         </button>
 
@@ -345,6 +351,7 @@
             </svg>
           </span>
           <span class="sl">Shop &amp; VIP</span>
+          <span class="nav-timer" id="navTimer-store"></span>
           <span class="nav-indicator"></span>
         </button>
       </aside>
@@ -1070,6 +1077,50 @@
     </div>
   </div>
 
+  <!-- FLOATING CONTENT READY NOTIFICATIONS STACK -->
+  <div id="floatingNotifStack" class="floating-notif-stack" aria-live="polite"></div>
+
+  <!-- SETTINGS & CONTENT TIMERS MODAL -->
+  <div id="settingsModal" class="modal-backdrop hidden">
+    <div class="chamfer-panel settings-modal-box">
+      <div class="row-between" style="margin-bottom:10px;">
+        <div>
+          <div class="mode-kicker">PREFERENCES &amp; LIVE CONTENT SCHEDULE</div>
+          <h2 class="panel-title" style="margin:3px 0 0;font-size:1.25rem;">⚙️ GAME SETTINGS &amp; TIMERS</h2>
+        </div>
+        <button class="btn-ghost sm" id="closeSettingsModalBtn">✕</button>
+      </div>
+
+      <div class="settings-section">
+        <div class="row-between" style="margin-bottom:8px;">
+          <strong class="cinzel" style="color:var(--gold-bright);font-size:0.92rem;">🔔 FLOATING CONTENT NOTIFICATIONS</strong>
+          <label class="dw-switch">
+            <input type="checkbox" id="notifMasterToggle" checked />
+            <span class="dw-slider"></span>
+          </label>
+        </div>
+        <div class="muted" style="font-size:0.78rem;margin-bottom:10px;">Show floating ready alerts when game content timers finish or rewards are ready to claim.</div>
+
+        <div class="settings-toggle-grid" id="notifPerContentToggles">
+          <label class="setting-row"><span>🌾 Idle Farm Ready</span><input type="checkbox" data-notif="idlefarm" checked /></label>
+          <label class="setting-row"><span>📋 Daily Missions Ready</span><input type="checkbox" data-notif="missions" checked /></label>
+          <label class="setting-row"><span>👹 Shadow Boss Raid Keys</span><input type="checkbox" data-notif="raid" checked /></label>
+          <label class="setting-row"><span>🗼 Millennium Tower Ready</span><input type="checkbox" data-notif="tower" checked /></label>
+          <label class="setting-row"><span>🎁 Daily SC &amp; VIP Check-In</span><input type="checkbox" data-notif="store" checked /></label>
+          <label class="setting-row"><span>🗺️ Campaign 2x Spotlight</span><input type="checkbox" data-notif="campaign" checked /></label>
+        </div>
+      </div>
+
+      <div class="settings-section" style="margin-top:14px;">
+        <div class="row-between" style="margin-bottom:8px;">
+          <strong class="cinzel" style="color:var(--cyan);font-size:0.92rem;">⏱️ LIVE CONTENT TIMERS</strong>
+          <button class="btn-ghost sm" id="testNotifBtn">🔔 Test Alert</button>
+        </div>
+        <div id="settingsTimersList" class="stack"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- FLOATING HOVER-ZOOM CARD INSPECTOR (Viewport-level so never clipped by panels) -->
   <div id="duelCardPreview" class="duel-card-preview hidden" aria-hidden="true">
     <img id="previewCardImg" src="" alt="" />
@@ -1081,11 +1132,12 @@
     </div>
   </div>
 
-  <script src="fx.js?v=20261203s"></script>
-  <script src="app.js?v=20261203s"></script>
-  <script src="deckmgr.js?v=20261203s"></script>
-  <script src="pve.js?v=20261203s"></script>
-  <script src="vip.js?v=20261203s"></script>
-  <script src="livepvp.js?v=20261203s"></script>
+  <script src="fx.js?v=20261203t"></script>
+  <script src="app.js?v=20261203t"></script>
+  <script src="deckmgr.js?v=20261203t"></script>
+  <script src="pve.js?v=20261203t"></script>
+  <script src="vip.js?v=20261203t"></script>
+  <script src="livepvp.js?v=20261203t"></script>
+  <script src="timers.js?v=20261203t"></script>
 </body>
 </html>
