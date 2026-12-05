@@ -204,3 +204,50 @@ func TestCannonSoldierSafeWhenSlotIndex1(t *testing.T) {
 		t.Fatalf("expected event Card to be Cannon Soldier, got %+v", st.LastEvents)
 	}
 }
+
+func TestOpponentAI_NeverClonesBeyondFinitePool(t *testing.T) {
+	st := &ManualDuelState{
+		Turn:         1,
+		Difficulty:   "normal",
+		OpponentName: "Solomon Muto (Grandpa)",
+		PlayerLP:     8000,
+		OpponentLP:   8000,
+		PlayerField: []ManualCard{
+			{Name: "Blue-Eyes White Dragon", CardType: "Normal Monster", Level: 8, ATK: 3000, DEF: 2500, Position: "ATK"},
+		},
+		npcPool: []ManualCard{
+			{Name: "Mystical Elf", CardType: "Normal Monster", Level: 4, ATK: 800, DEF: 2000},
+			{Name: "Mystical Elf", CardType: "Normal Monster", Level: 4, ATK: 800, DEF: 2000},
+			{Name: "Giant Soldier of Stone", CardType: "Normal Monster", Level: 3, ATK: 1300, DEF: 2000},
+		},
+	}
+
+	// Simulate 6 opponent turns, destroying opponent's field each turn to verify finite pool consumption
+	for turn := 0; turn < 6; turn++ {
+		RunOpponentTurnAI(st)
+		st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
+		st.OpponentField = nil
+		st.OpponentGYCount = len(st.OpponentGY)
+	}
+
+	mysticalElves := 0
+	for _, c := range st.OpponentGY {
+		if c.Name == "Mystical Elf" {
+			mysticalElves++
+		}
+	}
+	for _, c := range st.OpponentField {
+		if c.Name == "Mystical Elf" {
+			mysticalElves++
+		}
+	}
+	if mysticalElves > 2 {
+		t.Fatalf("NPC cloned Mystical Elf beyond its 2 legal copies in deck: summoned %d copies", mysticalElves)
+	}
+	if len(st.npcPool) != 0 {
+		t.Fatalf("expected finite 3-monster pool to be exhausted after 6 turns, %d remaining", len(st.npcPool))
+	}
+	if len(st.OpponentGY) != 3 {
+		t.Fatalf("expected exactly 3 total monsters summoned from 3-card pool, got %d", len(st.OpponentGY))
+	}
+}

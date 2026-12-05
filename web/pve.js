@@ -344,29 +344,43 @@
     } catch (e) { box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`; }
   }
 
-  // ---------- 5. ANIME DUELISTS ROSTER (v1.0 EDITION UNLOCK GATING) ----------
+  // ---------- 5. ANIME DUELISTS ROSTER (v1.0 EDITION + LEVEL PROGRESSION GATING) ----------
   let animeDuelistsCache = [];
+  let duelistPlayerLevel = 1;
   let duelistEraFilter = 'all';
   let modalDuelist = null;
+
+  function duelistStars(tier) {
+    const n = Math.max(1, Math.min(5, Number(tier) || 1));
+    return '★'.repeat(n) + '☆'.repeat(5 - n);
+  }
 
   function openDuelistDeckModal(d) {
     modalDuelist = d;
     const modal = $('duelistDeckModal');
     if (!modal) return;
-    $('duelistDeckMeta').textContent = `${d.era.toUpperCase()} • ${d.arc.toUpperCase()}`;
+    $('duelistDeckMeta').textContent = `${d.era.toUpperCase()} • ${d.arc.toUpperCase()} • LV.${d.unlock_level || 1}+`;
     $('duelistDeckTitle').textContent = `🎭 ${d.name} — ${d.archetype}`;
     const reqBadges = (d.required_editions || []).map(code => {
       const missing = (d.missing_editions || []).includes(code);
       return `<span class="pve-pill ${missing ? '' : 'ok'}">${missing ? '🔒 ' : '✅ '}${escapeHtml(code)}</span>`;
     }).join(' ');
+    const canDuel = d.can_duel !== undefined ? !!d.can_duel : (!!d.unlocked && (duelistPlayerLevel >= (d.unlock_level || 1)));
+    const lvlOk = d.level_unlocked !== undefined ? !!d.level_unlocked : (duelistPlayerLevel >= (d.unlock_level || 1));
+    let lockBanner = '';
+    if (!d.unlocked) {
+      lockBanner = `<div style="color:#fca5a5;font-size:0.76rem;margin-top:6px;">🔒 Locked in Version 1.0 — requires expansion(s): ${escapeHtml((d.missing_editions || []).join(', '))}</div>`;
+    } else if (!lvlOk) {
+      lockBanner = `<div style="color:#fbbf24;font-size:0.76rem;margin-top:6px;">🔒 Requires Duelist Level ${d.unlock_level} (Your Level: ${duelistPlayerLevel})</div>`;
+    }
     $('duelistDeckSummary').innerHTML = `
       <div style="display:flex;gap:12px;align-items:center;">
         <img class="duelist-ace-img" src="${escapeHtml(d.ace_image_url || 'assets/card-back.jpg?v=ygo')}" alt="${escapeHtml(d.ace_card)}" />
         <div style="min-width:0;flex:1;">
           <strong style="color:var(--gold-bright);">${escapeHtml(d.title)}</strong>
-          <div class="muted" style="font-size:0.78rem;margin:3px 0 6px;">Ace Card: <strong style="color:#fff;">${escapeHtml(d.ace_card)}</strong> • Tier ${d.tier}</div>
+          <div class="muted" style="font-size:0.78rem;margin:3px 0 6px;">Ace Card: <strong style="color:#fff;">${escapeHtml(d.ace_card)}</strong> • ${duelistStars(d.tier)} Tier ${d.tier} • Lv.${d.unlock_level || 1}+</div>
           <div class="btn-row" style="flex-wrap:wrap;gap:4px;">${reqBadges}</div>
-          ${d.unlocked ? '' : `<div style="color:#fca5a5;font-size:0.76rem;margin-top:6px;">🔒 Locked in Version 1.0 — requires expansion(s): ${escapeHtml((d.missing_editions || []).join(', '))}</div>`}
+          ${lockBanner}
         </div>
       </div>
     `;
@@ -378,13 +392,19 @@
 
     const fightBtn = $('duelistModalFightBtn');
     if (fightBtn) {
-      fightBtn.classList.toggle('hidden', !d.unlocked);
+      fightBtn.classList.toggle('hidden', !canDuel);
     }
     modal.classList.remove('hidden');
   }
 
   function launchAnimeDuelist(d) {
     if (!d || !d.unlocked) return;
+    const lvlOk = d.level_unlocked !== undefined ? !!d.level_unlocked : (duelistPlayerLevel >= (d.unlock_level || 1));
+    if (!lvlOk) {
+      playSFX('error');
+      toast(`🔒 Requires Duelist Level ${d.unlock_level} to challenge ${d.name} (current: Lv.${duelistPlayerLevel})`);
+      return;
+    }
     playSFX('click');
     $('duelistDeckModal')?.classList.add('hidden');
     if (typeof window.selectAnimeDuelistForArena === 'function') window.selectAnimeDuelistForArena(d);
@@ -403,7 +423,7 @@
       if (duelistEraFilter === 'locked' && d.unlocked) return false;
       if (!['all', 'unlocked', 'locked'].includes(duelistEraFilter) && d.era !== duelistEraFilter) return false;
       if (q) {
-        const hay = `${d.name} ${d.title} ${d.era} ${d.arc} ${d.archetype} ${d.ace_card} ${(d.required_editions || []).join(' ')}`.toLowerCase();
+        const hay = `${d.name} ${d.title} ${d.era} ${d.arc} ${d.archetype} ${d.ace_card} lv.${d.unlock_level || 1} tier ${d.tier} ${(d.required_editions || []).join(' ')}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -415,25 +435,37 @@
       return;
     }
 
-    filtered.forEach(d => {
+    filtered.forEach((d, idx) => {
+      const lvlOk = d.level_unlocked !== undefined ? !!d.level_unlocked : (duelistPlayerLevel >= (d.unlock_level || 1));
+      const canDuel = d.can_duel !== undefined ? !!d.can_duel : (!!d.unlocked && lvlOk);
       const div = document.createElement('div');
-      div.className = `pve-card duelist-card ${d.unlocked ? 'unlocked-duelist' : 'locked-duelist'}`;
+      div.className = `pve-card duelist-card ${canDuel ? 'unlocked-duelist' : 'locked-duelist'}`;
       const edBadges = (d.required_editions || []).map(code => {
         const miss = (d.missing_editions || []).includes(code);
         return `<span class="pve-pill ${miss ? '' : 'ok'}">${miss ? '🔒 ' : ''}${escapeHtml(code)}</span>`;
       }).join('');
       const previewCards = [...new Set(d.deck || [])].slice(0, 4).map(c => `<span class="sd-chip">${escapeHtml(c)}</span>`).join('');
+      const statusPill = !d.unlocked
+        ? '<span class="pve-pill">🔒 LOCKED</span>'
+        : (lvlOk
+          ? `<span class="pve-pill ok">✅ Lv.${d.unlock_level || 1}+</span>`
+          : `<span class="pve-pill hot">🔒 Lv.${d.unlock_level || 1}+</span>`);
+      const actionHtml = canDuel
+        ? '<button class="btn-gold sm duel-anime-btn">⚔️ Duel in Arena</button>'
+        : (d.unlocked
+          ? `<span style="font-size:0.74rem;color:#fbbf24;font-weight:600;">🔒 Req. Lv. ${d.unlock_level}</span>`
+          : `<span class="muted" style="font-size:0.72rem;">🔒 Requires ${escapeHtml((d.missing_editions || []).join(', '))}</span>`);
 
       div.innerHTML = `
         <div class="duelist-top">
           <img class="duelist-ace-img" src="${escapeHtml(d.ace_image_url || 'assets/card-back.jpg?v=ygo')}" alt="${escapeHtml(d.ace_card)}" loading="lazy" />
           <div style="min-width:0;flex:1;">
             <div class="row-between" style="gap:6px;">
-              <strong class="cinzel" style="font-size:0.95rem;color:${d.unlocked ? 'var(--gold-bright)' : '#94a3b8'};">${escapeHtml(d.name)}</strong>
-              <span class="pve-pill ${d.unlocked ? 'ok' : ''}">${d.unlocked ? '✅ v1.0' : '🔒 LOCKED'}</span>
+              <strong class="cinzel" style="font-size:0.95rem;color:${canDuel ? 'var(--gold-bright)' : (d.unlocked ? '#e2e8f0' : '#94a3b8')};">#${idx + 1} ${escapeHtml(d.name)}</strong>
+              ${statusPill}
             </div>
             <div class="muted" style="font-size:0.74rem;margin-top:2px;">${escapeHtml(d.era)} • ${escapeHtml(d.arc)}</div>
-            <div style="font-size:0.76rem;color:var(--cyan);margin-top:3px;">${escapeHtml(d.archetype)} • Tier ${d.tier}</div>
+            <div style="font-size:0.76rem;color:var(--cyan);margin-top:3px;">${duelistStars(d.tier)} Tier ${d.tier} • ${escapeHtml(d.archetype)}</div>
             <div class="muted" style="font-size:0.72rem;margin-top:2px;">Ace: <strong style="color:#e2e8f0;">${escapeHtml(d.ace_card)}</strong></div>
           </div>
         </div>
@@ -441,9 +473,7 @@
         <div class="btn-row" style="flex-wrap:wrap;gap:4px;margin-bottom:8px;">${edBadges}</div>
         <div class="row-between" style="gap:6px;margin-top:auto;">
           <button class="btn-ghost sm view-deck-btn">📜 View Deck (${(d.deck || []).length})</button>
-          ${d.unlocked
-            ? '<button class="btn-gold sm duel-anime-btn">⚔️ Duel in Arena</button>'
-            : `<span class="muted" style="font-size:0.72rem;">🔒 Requires ${escapeHtml((d.missing_editions || []).join(', '))}</span>`}
+          ${actionHtml}
         </div>
       `;
       div.querySelector('.view-deck-btn').onclick = () => openDuelistDeckModal(d);
@@ -457,6 +487,7 @@
     try {
       const res = await api('/pve/duelists');
       animeDuelistsCache = res.duelists || [];
+      duelistPlayerLevel = Number(res.player_level || 1);
       const unlocked = res.unlocked_count || 0;
       const total = res.total_count || animeDuelistsCache.length;
       const pct = total ? Math.round((unlocked / total) * 100) : 0;

@@ -2062,7 +2062,10 @@ func (st *ManualDuelState) ActivateSetTrapManually(slotIdx int) error {
 			return fmt.Errorf("no opponent monster to return to hand")
 		}
 		st.consumeTrapToGY(slotIdx)
+		bounced := target
+		bounced.HasAttacked = false
 		st.OpponentField = st.OpponentField[1:]
+		st.npcPool = append(st.npcPool, bounced)
 		st.pushEvent(DuelEvent{
 			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,

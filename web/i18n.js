@@ -796,6 +796,15 @@
     [/^👑 LIVE RANKED PvP$/, '👑 PvP RANQUEADO AO VIVO', '👑 PvP CLASIFICATORIO EN VIVO'],
     [/^🎲 LIVE CASUAL PvP$/, '🎲 PvP CASUAL AO VIVO', '🎲 PvP CASUAL EN VIVO'],
     [/^Turn (\d+)$/, 'Turno $1', 'Turno $1'],
+    [/^🔒 Req\. Lv\. (\d+)$/, '🔒 Req. Nv. $1', '🔒 Req. Nv. $1'],
+    [/^✅ Lv\.(\d+)\+$/, '✅ Nv.$1+', '✅ Nv.$1+'],
+    [/^🔒 Lv\.(\d+)\+$/, '🔒 Nv.$1+', '🔒 Nv.$1+'],
+    [/^🔒 Requires Duelist Level (\d+) \(Your Level: (\d+)\)$/, '🔒 Requer Nível de Duelista $1 (Seu Nível: $2)', '🔒 Requiere Nivel de Duelista $1 (Tu Nivel: $2)'],
+    [/^🔒 Requires Duelist Level (\d+) to challenge (.+) \(current: Lv\.(\d+)\)$/, '🔒 Requer Nível de Duelista $1 para desafiar $2 (atual: Nv.$3)', '🔒 Requiere Nivel de Duelista $1 para desafiar a $2 (actual: Nv.$3)'],
+    [/^🔒 Requires (.+)$/, '🔒 Requer $1', '🔒 Requiere $1'],
+    [/^🔒 Locked in Version 1\.0 — requires expansion\(s\): (.+)$/, '🔒 Bloqueado na Versão 1.0 — requer expansão(ões): $1', '🔒 Bloqueado en la Versión 1.0 — requiere expansión(es): $1'],
+    [/^📜 View Deck \((\d+)\)$/, '📜 Ver Deck ($1)', '📜 Ver Mazo ($1)'],
+    [/^Anime Duelists \(v1\.0 — Ascending Difficulty\)$/, 'Duelistas do Anime (v1.0 — Dificuldade Crescente)', 'Duelistas del Anime (v1.0 — Dificultad Creciente)'],
     [/^delete deck "(.+)"\? This cannot be undone\.$/i, 'Excluir o deck "$1"? Isso não pode ser desfeito.', '¿Eliminar el mazo "$1"? Esto no se puede deshacer.'],
   ];
 

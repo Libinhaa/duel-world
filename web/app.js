@@ -290,9 +290,16 @@ function tickFarmDock() {
 }
 setInterval(tickFarmDock, 1000);
 
+let lastHudDuelistLevel = 0;
+
 async function refreshHUD() {
   try {
     const h = await api('/me/hud');
+    const prevLvl = lastHudDuelistLevel;
+    lastHudDuelistLevel = Number(h.duelist_level || 1);
+    if (prevLvl && lastHudDuelistLevel !== prevLvl) {
+      window.PvEHub?.loadAnimeDuelists?.();
+    }
     document.getElementById('hudLevelBadge').textContent = h.duelist_level;
     document.getElementById('hudUser').textContent = h.username;
     document.getElementById('youArenaName').textContent = h.username.toUpperCase();
@@ -393,16 +400,21 @@ function populateRivalsForZone(zoneId) {
       `</optgroup>`;
   }
   if (animeDuelists.length > 0) {
-    html += `<optgroup label="Anime Duelists (v1.0)">` +
-      animeDuelists.map(d => `<option value="duelist:${escapeHtml(d.id)}">🎭 ${escapeHtml(d.name)} (${escapeHtml(d.ace_card)})</option>`).join('') +
+    html += `<optgroup label="Anime Duelists (v1.0 — Ascending Difficulty)">` +
+      animeDuelists.map(d => {
+        const canDuel = d.can_duel !== undefined ? !!d.can_duel : !!d.unlocked;
+        const lvl = d.unlock_level || 1;
+        const prefix = canDuel ? '🎭' : '🔒';
+        return `<option value="duelist:${escapeHtml(d.id)}"${canDuel ? '' : ' disabled'}>${prefix} Lv.${lvl} ${escapeHtml(d.name)} (${escapeHtml(d.ace_card)})</option>`;
+      }).join('') +
       `</optgroup>`;
   }
   sel.innerHTML = html;
 
-  if (activeDuelistId && animeDuelists.some(d => d.id === activeDuelistId)) {
+  const activeChoice = animeDuelists.find(d => d.id === activeDuelistId && (d.can_duel !== undefined ? d.can_duel : d.unlocked));
+  if (activeDuelistId && activeChoice) {
     sel.value = `duelist:${activeDuelistId}`;
-    const chosen = animeDuelists.find(d => d.id === activeDuelistId);
-    if (chosen) document.getElementById('oppNameVal').textContent = chosen.name.toUpperCase();
+    document.getElementById('oppNameVal').textContent = activeChoice.name.toUpperCase();
   } else if (subs.length > 0) {
     activeDuelistId = '';
     activeSubZoneId = subs[0].id;
@@ -412,7 +424,8 @@ function populateRivalsForZone(zoneId) {
 }
 
 function selectAnimeDuelistForArena(d) {
-  if (!d || !d.unlocked) return;
+  const canDuel = d && (d.can_duel !== undefined ? d.can_duel : d.unlocked);
+  if (!canDuel) return;
   activeDuelistId = d.id;
   populateRivalsForZone(activeZoneId);
   const sel = document.getElementById('rivalSelect');

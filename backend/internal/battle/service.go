@@ -55,6 +55,10 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		if !ok {
 			return nil, fmt.Errorf("anime duelist %q not found", req.DuelistID)
 		}
+		playerLvl := s.playerDuelistLevel(ctx, accountID)
+		if d.UnlockLevel > 1 && playerLvl < d.UnlockLevel {
+			return nil, fmt.Errorf("duelist level %d required to challenge %s (current: %d)", d.UnlockLevel, d.Name, playerLvl)
+		}
 		deck, err := s.LoadAnimeDuelistDeck(ctx, d)
 		if err != nil {
 			return nil, err
@@ -370,11 +374,22 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 			}
 		}
 
-		// Opponent summons a monster if their board has room (respecting 5 zones) and emits a visible summon event
+		// Opponent summons a monster from their finite deck if their board has room (respecting 5 zones)
 		if len(nField) < maxMonsterZones && len(npcDeck) > 0 {
-			cand := npcDeck[rand.Intn(len(npcDeck))]
-			rt := RequiredTributes(cand.Level)
-			if len(nField) >= rt {
+			pickIdx := -1
+			// Prefer a summonable card from a random starting offset so NPC never clones cards beyond its deck
+			start := rand.Intn(len(npcDeck))
+			for step := 0; step < len(npcDeck); step++ {
+				idx := (start + step) % len(npcDeck)
+				if len(nField) >= RequiredTributes(npcDeck[idx].Level) {
+					pickIdx = idx
+					break
+				}
+			}
+			if pickIdx >= 0 {
+				cand := npcDeck[pickIdx]
+				npcDeck = append(npcDeck[:pickIdx], npcDeck[pickIdx+1:]...)
+				rt := RequiredTributes(cand.Level)
 				nPow := effectivePower(cand, "Balanced", false) + (zoneTier-1)*150
 				if rt > 0 {
 					nGY += rt

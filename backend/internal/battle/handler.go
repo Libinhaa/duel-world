@@ -34,7 +34,8 @@ func (h *Handler) ListLogs(c *fiber.Ctx) error {
 }
 
 func (h *Handler) ListAnimeDuelists(c *fiber.Ctx) error {
-	duelists, unlockedCount, unlockedEditions, err := h.svc.ListAnimeDuelists(c.Context())
+	accountID, _ := c.Locals("account_id").(string)
+	duelists, unlockedCount, unlockedEditions, playerLvl, err := h.svc.ListAnimeDuelists(c.Context(), accountID)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
@@ -43,5 +44,6 @@ func (h *Handler) ListAnimeDuelists(c *fiber.Ctx) error {
 		"unlocked_count":    unlockedCount,
 		"total_count":       len(duelists),
 		"unlocked_editions": unlockedEditions,
+		"player_level":      playerLvl,
 	})
 }

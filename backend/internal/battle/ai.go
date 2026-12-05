@@ -435,14 +435,21 @@ func RunOpponentTurnAI(st *ManualDuelState) {
 		}
 	}
 
-	// 1. Tactical Summon / Tribute Summon from npcPool (no more random blind picks!)
+	// 1. Tactical Summon / Tribute Summon from opponent's finite deck pool (consuming each card on summon
+	//    so an NPC can NEVER clone more copies of any monster than exist in their legal deck!)
 	if len(st.npcPool) > 0 {
+		// Opponent draws up to a realistic visible hand window from their shuffled finite pool
+		handWindow := 5 + st.Turn/2
+		if handWindow > len(st.npcPool) {
+			handWindow = len(st.npcPool)
+		}
 		bestIdx := -1
 		bestScore := -999999
 		bestPos := "ATK"
 		bestReqT := 0
 
-		for idx, cand := range st.npcPool {
+		for idx := 0; idx < handWindow; idx++ {
+			cand := st.npcPool[idx]
 			rt := RequiredTributes(cand.Level)
 			canSummon := len(st.OpponentField) >= rt && (rt > 0 || len(st.OpponentField) < maxMonsterZones)
 			if !canSummon {
@@ -489,6 +496,8 @@ func RunOpponentTurnAI(st *ManualDuelState) {
 
 		if bestIdx >= 0 {
 			oppMon := st.npcPool[bestIdx]
+			// Remove the summoned copy from opponent's finite deck pool!
+			st.npcPool = append(st.npcPool[:bestIdx], st.npcPool[bestIdx+1:]...)
 			for t := 0; t < bestReqT; t++ {
 				// Tribute weakest opponent monster first
 				wIdx := 0
@@ -658,6 +667,8 @@ func RunOpponentTurnAI(st *ManualDuelState) {
 		if strings.EqualFold(pDef.Name, "Wall of Illusion") && !out.AttackerDestroyed && oIdx < len(st.OpponentField) {
 			bounced := st.OpponentField[oIdx]
 			st.OpponentField = append(st.OpponentField[:oIdx], st.OpponentField[oIdx+1:]...)
+			bounced.HasAttacked = false
+			st.npcPool = append(st.npcPool, bounced)
 			st.pushEvent(DuelEvent{
 				Turn: st.Turn, Actor: "player", Action: "spell", Card: pDef.Name, CardImage: pDef.ImageURL,
 				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,

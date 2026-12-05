@@ -212,6 +212,10 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 		if !ok {
 			return nil, fmt.Errorf("anime duelist %q not found", req.DuelistID)
 		}
+		playerLvl := s.playerDuelistLevel(ctx, accountID)
+		if d.UnlockLevel > 1 && playerLvl < d.UnlockLevel {
+			return nil, fmt.Errorf("duelist level %d required to challenge %s (current: %d)", d.UnlockLevel, d.Name, playerLvl)
+		}
 		deck, err := s.LoadAnimeDuelistDeck(ctx, d)
 		if err != nil {
 			return nil, err
@@ -263,6 +267,7 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 		mc.ATK += (zoneTier-1)*150 + dc.NPCATKBonus
 		npcPool = append(npcPool, mc)
 	}
+	rand.Shuffle(len(npcPool), func(i, j int) { npcPool[i], npcPool[j] = npcPool[j], npcPool[i] })
 
 	st := &ManualDuelState{
 		DuelID:        uuid.New().String(),
