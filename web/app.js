@@ -129,6 +129,9 @@ function resetClientState() {
   hideDuelCardPreview();
   document.getElementById('manualHandTray')?.classList.add('hidden');
   document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+  const endBtn = document.getElementById('manualEndTurnBtn');
+  if (endBtn) endBtn.disabled = false;
+  if (typeof clearPendingDuelFX === 'function') clearPendingDuelFX();
   document.getElementById('cardModal')?.classList.add('hidden');
   document.getElementById('priceHistoryModal')?.classList.add('hidden');
   if (dwConfirmResolver) closeDwConfirm(false);
@@ -362,8 +365,8 @@ async function enterApp() {
 function renderSummonedOnSlot(slotId, cardObj, isOpp) {
   const el = document.getElementById(slotId);
   if (!el) return;
-  const img = cardObj?.image_url_small || 'assets/card-back.jpg?v=ygo';
-  const atk = cardObj?.atk != null ? `ATK ${cardObj.atk}` : (cardObj?.name || 'MONSTER').slice(0, 9);
+  const img = escapeHtml(cardObj?.image_url_small || 'assets/card-back.jpg?v=ygo');
+  const atk = escapeHtml(cardObj?.atk != null ? `ATK ${cardObj.atk}` : (cardObj?.name || 'MONSTER').slice(0, 9));
   el.innerHTML = `<div class="summoned-card ${isOpp ? 'opp-card' : ''}"><img src="${img}" alt="" /><div class="summoned-atk">${atk}</div><button class="zoom-btn-card" title="Zoom Card">🔍</button></div>`;
   const cardEl = el.querySelector('.summoned-card');
   if (cardObj && cardObj.name) bindCardZoom(cardEl, cardObj, cardEl.querySelector('.zoom-btn-card'));
@@ -463,6 +466,20 @@ function updateLPBars(pLP, oLP, oppName) {
 }
 
 let clashHideTimer = null;
+let manualFxTimers = [];
+
+function clearPendingDuelFX() {
+  manualFxTimers.forEach(id => clearTimeout(id));
+  manualFxTimers = [];
+  clearTimeout(clashHideTimer);
+  clearTimeout(waveHideTimer);
+  document.getElementById('battleClashBanner')?.classList.add('hidden');
+  document.getElementById('floatingDmg')?.classList.add('hidden');
+  document.getElementById('attackBeam')?.classList.add('hidden');
+  document.getElementById('fieldFxOverlay')?.classList.add('hidden');
+  document.getElementById('duelStage')?.classList.remove('shake');
+}
+
 function triggerDuelFX(text, dmg, heavy) {
   const banner = document.getElementById('battleClashBanner');
   const dmgEl = document.getElementById('floatingDmg');
@@ -473,6 +490,8 @@ function triggerDuelFX(text, dmg, heavy) {
     dmgEl.textContent = `-${dmg}`;
     dmgEl.classList.remove('hidden');
     void dmgEl.offsetWidth;
+  } else {
+    dmgEl.classList.add('hidden');
   }
   if (heavy) {
     stage.classList.remove('shake');
@@ -484,6 +503,7 @@ function triggerDuelFX(text, dmg, heavy) {
     banner.classList.add('hidden');
     dmgEl.classList.add('hidden');
     document.getElementById('attackBeam')?.classList.add('hidden');
+    stage.classList.remove('shake');
   }, 1450);
 }
 
@@ -521,6 +541,8 @@ function clearBoardZones() {
   });
   const fs = document.getElementById('youFieldSpell');
   if (fs) fs.innerHTML = '<span class="z-lbl">FIELD</span>';
+  const oppFs = document.getElementById('oppFieldSpell');
+  if (oppFs) oppFs.innerHTML = '<span class="z-lbl">FIELD</span>';
 }
 
 // Safe SFX wrapper — audio can NEVER throw or block gameplay
@@ -811,6 +833,8 @@ function renderManualBoard(st, playFX = true) {
   if (selectedTargetSlot >= (st.opponent_field || []).length) selectedTargetSlot = 0;
   updateLPBars(st.player_lp, st.opponent_lp, st.opponent_name);
   document.getElementById('manualHandTray').classList.remove('hidden');
+  const endTurnBtn = document.getElementById('manualEndTurnBtn');
+  if (endTurnBtn) endTurnBtn.disabled = !!st.finished;
   document.getElementById('manualDeckLeft').textContent = `Deck: ${st.deck_remaining}`;
   document.getElementById('youDeckBadge').textContent = `DECK ${st.deck_remaining}`;
   document.getElementById('youGYBadge').textContent = st.player_gy_count || 0;
@@ -846,15 +870,19 @@ function renderManualBoard(st, playFX = true) {
     const liveATK = m.effective_atk || (m.atk + (st.spell_buff_atk || 0));
     const statVal = isDef ? `DEF ${m.def}` : `ATK ${liveATK}`;
     const canAtt = st.can_attack_turn && !isDef && !m.has_attacked && !st.finished;
+    const canPos = st.phase !== 'BATTLE' && m.summoned_on_turn !== st.turn && m.changed_pos_turn !== st.turn && !m.has_attacked && !st.finished;
     const canEff = m.has_ignition && st.phase !== 'BATTLE' && !st.finished;
-    const imgSrc = m.face_down ? 'assets/card-back.jpg?v=ygo' : (m.image_url_small || 'assets/card-back.jpg?v=ygo');
-    slotEl.innerHTML = `<div class="summoned-card ${isDef ? 'def-mode' : ''} ${canAtt ? 'can-attack' : ''}" title="${escapeHtml(m.name)} (${m.position}) — Click to Attack, ⚡ for Effect, 🔍 to Zoom, or ⇄ to switch position"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div><button class="zoom-btn-card" title="Zoom Card">🔍</button><button class="pos-btn" title="Switch ATK/DEF">⇄</button>${canEff ? '<button class="eff-btn" title="Activate Monster Effect">⚡</button>' : ''}</div>`;
+    const imgSrc = escapeHtml(m.face_down ? 'assets/card-back.jpg?v=ygo' : (m.image_url_small || 'assets/card-back.jpg?v=ygo'));
+    slotEl.innerHTML = `<div class="summoned-card ${isDef ? 'def-mode' : ''} ${canAtt ? 'can-attack' : ''}" title="${escapeHtml(m.name)} (${escapeHtml(m.position)}) — Click to Attack, ⚡ for Effect, 🔍 to Zoom, or ⇄ to switch position"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div><button class="zoom-btn-card" title="Zoom Card">🔍</button>${canPos ? '<button class="pos-btn" title="Switch ATK/DEF">⇄</button>' : ''}${canEff ? '<button class="eff-btn" title="Activate Monster Effect">⚡</button>' : ''}</div>`;
     const cardDiv = slotEl.querySelector('.summoned-card');
     bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
-    cardDiv.querySelector('.pos-btn').onclick = (e) => {
-      e.stopPropagation();
-      sendManualAction({ action: 'change_position', slot_index: idx });
-    };
+    const posBtn = cardDiv.querySelector('.pos-btn');
+    if (posBtn) {
+      posBtn.onclick = (e) => {
+        e.stopPropagation();
+        sendManualAction({ action: 'change_position', slot_index: idx });
+      };
+    }
     const effBtn = cardDiv.querySelector('.eff-btn');
     if (effBtn) {
       effBtn.onclick = (e) => {
@@ -888,16 +916,19 @@ function renderManualBoard(st, playFX = true) {
     }
   });
 
-  // Render Opponent's 5 Monster Zones (clickable to Target Lock, hover/🔍 to Zoom)
+  // Render Opponent's 5 Monster Zones (hiding face-down cards per official TCG rules!)
   (st.opponent_field || []).forEach((m, idx) => {
     const slotEl = document.getElementById(OPP_MON_SLOTS[idx]);
     if (!slotEl) return;
     const isDef = m.position === 'DEF';
+    const isFD = !!m.face_down;
     const liveOppATK = m.effective_atk || m.atk;
-    const statVal = isDef ? `DEF ${m.def}` : `ATK ${liveOppATK}`;
-    slotEl.innerHTML = `<div class="summoned-card opp-card ${isDef ? 'def-mode' : ''} ${idx === selectedTargetSlot ? 'targeted' : ''}" title="Click to Target ${m.name} • 🔍 to Zoom"><img src="${m.image_url_small || 'assets/card-back.jpg?v=ygo'}" alt="" /><div class="summoned-atk">${statVal}</div><button class="zoom-btn-card" title="Zoom Card">🔍</button></div>`;
+    const statVal = isFD ? 'SET' : (isDef ? `DEF ${m.def}` : `ATK ${liveOppATK}`);
+    const imgSrc = escapeHtml(isFD ? 'assets/card-back.jpg?v=ygo' : (m.image_url_small || 'assets/card-back.jpg?v=ygo'));
+    const tip = isFD ? 'Click to target' : `Click to Target ${escapeHtml(m.name)} • 🔍 to Zoom`;
+    slotEl.innerHTML = `<div class="summoned-card opp-card ${isDef ? 'def-mode' : ''} ${idx === selectedTargetSlot ? 'targeted' : ''}" title="${tip}"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div>${isFD ? '' : '<button class="zoom-btn-card" title="Zoom Card">🔍</button>'}</div>`;
     const cardDiv = slotEl.querySelector('.summoned-card');
-    bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
+    if (!isFD) bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
     cardDiv.onclick = () => {
       selectedTargetSlot = idx;
       playSFX('targetLock');
@@ -912,41 +943,51 @@ function renderManualBoard(st, playFX = true) {
     const isSpell = /Spell/i.test(c.type || '');
     const isTrap = /Trap/i.test(c.type || '');
     const trib = c.level >= 7 ? 2 : (c.level >= 5 ? 1 : 0);
+    const monBlockedInBattle = !isSpell && !isTrap && st.phase === 'BATTLE';
     const el = document.createElement('div');
-    el.className = `hand-card ${isSpell ? 'spell-card' : (isTrap ? 'trap-card' : '')}`;
+    el.className = `hand-card ${isSpell ? 'spell-card' : (isTrap ? 'trap-card' : '')} ${(st.finished || monBlockedInBattle) ? 'disabled-hand' : ''}`;
     el.innerHTML = `
       <button class="zoom-btn-card" title="Zoom Card">🔍</button>
-      <img src="${c.image_url_small || 'assets/card-back.jpg?v=ygo'}" alt="${c.name}" />
-      <div class="hc-name">${c.name}</div>
-      <div class="hc-stat">${!isSpell && !isTrap ? `Lv.${c.level} • ${c.atk}/${c.def}` : c.type}</div>
+      <img src="${escapeHtml(c.image_url_small || 'assets/card-back.jpg?v=ygo')}" alt="${escapeHtml(c.name)}" />
+      <div class="hc-name">${escapeHtml(c.name)}</div>
+      <div class="hc-stat">${!isSpell && !isTrap ? `Lv.${c.level} • ${c.atk}/${c.def}` : escapeHtml(c.type || '')}</div>
       ${isSpell ? '<div class="hc-tag">✨ ACTIVATE</div>' :
         isTrap ? '<div class="hc-tag">🟣 SET TRAP</div>' :
-        `<div class="hc-actions"><button class="hc-btn-atk">${trib ? `★${trib}T ATK` : '⚔️ ATK'}</button><button class="hc-btn-def">🛡️ SET</button></div>`}
+        `<div class="hc-actions"><button class="hc-btn-atk" ${monBlockedInBattle ? 'disabled' : ''}>${trib ? `★${trib}T ATK` : '⚔️ ATK'}</button><button class="hc-btn-def" ${monBlockedInBattle ? 'disabled' : ''}>🛡️ SET</button></div>`}
     `;
     bindCardZoom(el, c, el.querySelector('.zoom-btn-card'));
-    if (isSpell || isTrap) {
-      el.onclick = () => sendManualAction({ action: 'play_card', hand_index: idx });
-    } else {
-      el.querySelector('.hc-btn-atk').onclick = (e) => { e.stopPropagation(); sendManualAction({ action: 'play_card', hand_index: idx, position: 'ATK' }); };
-      el.querySelector('.hc-btn-def').onclick = (e) => { e.stopPropagation(); sendManualAction({ action: 'play_card', hand_index: idx, position: 'DEF' }); };
+    if (!st.finished) {
+      if (isSpell || isTrap) {
+        el.onclick = () => sendManualAction({ action: 'play_card', hand_index: idx });
+      } else if (!monBlockedInBattle) {
+        el.querySelector('.hc-btn-atk').onclick = (e) => { e.stopPropagation(); sendManualAction({ action: 'play_card', hand_index: idx, position: 'ATK' }); };
+        el.querySelector('.hc-btn-def').onclick = (e) => { e.stopPropagation(); sendManualAction({ action: 'play_card', hand_index: idx, position: 'DEF' }); };
+      }
     }
     handEl.appendChild(el);
   });
 
-  // Play ONLY FX/SFX/logs when new events arrive (staggered so beams/SFX don't collide!)
+  // Play ONLY FX/SFX/logs when new events arrive (staggered & tracked so timers never leak across duels!)
   if (playFX) {
+    manualFxTimers.forEach(id => clearTimeout(id));
+    manualFxTimers = [];
     const logEl = document.getElementById('duelLog');
     (st.last_events || []).forEach((ev, i) => {
-      setTimeout(() => {
-        playDuelEventFX(ev, YOU_MON_SLOTS[0], OPP_MON_SLOTS[selectedTargetSlot] || OPP_MON_SLOTS[0], false);
-      }, i * 240);
+      if (!st.finished) {
+        const tid = setTimeout(() => {
+          playDuelEventFX(ev, YOU_MON_SLOTS[0], OPP_MON_SLOTS[selectedTargetSlot] || OPP_MON_SLOTS[0], false);
+        }, i * 240);
+        manualFxTimers.push(tid);
+      }
       logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
     });
     logEl.scrollTop = logEl.scrollHeight;
   }
 
   if (st.finished) {
+    clearPendingDuelFX();
     setManualAutoMode(false, true);
+    setMatchPaused(false);
     document.getElementById('manualHandTray').classList.add('hidden');
     const outEl = document.getElementById('duelOutcomeOverlay');
     outEl.className = `duel-outcome ${st.player_won ? '' : 'defeat'}`;
@@ -1084,12 +1125,23 @@ document.getElementById('resumeMatchBtn')?.addEventListener('click', () => {
   toast(manualAutoOn ? '▶ Duel resumed (Auto-Duel ON)!' : '▶ Duel resumed (Manual control)!');
 });
 
-document.getElementById('startDuelBtn')?.addEventListener('click', async () => {
+let startingManualDuel = false;
+document.getElementById('startDuelBtn')?.addEventListener('click', async (e) => {
+  if (startingManualDuel) return;
+  if (window.LivePvP?.isActive()) {
+    toast('Finish or forfeit your active Live PvP match first!');
+    return;
+  }
   if (manualState && !manualState.finished) {
     toast('You already have an active PvE duel! Finish or forfeit it first.');
     return;
   }
+  startingManualDuel = true;
+  const startBtn = e.currentTarget;
+  if (startBtn) startBtn.disabled = true;
   try {
+    clearPendingDuelFX();
+    if (manualAutoTimer) { clearTimeout(manualAutoTimer); manualAutoTimer = null; }
     matchPaused = false;
     playSFX('turnChange');
     setTimeout(() => playSFX('cardDraw'), 110);
@@ -1103,7 +1155,11 @@ document.getElementById('startDuelBtn')?.addEventListener('click', async () => {
     if (manualAutoOn) {
       manualAutoTimer = setTimeout(runManualAutoStep, 480);
     }
-  } catch (e) { playSFX('error'); toast(e.message); }
+  } catch (err) { playSFX('error'); toast(err.message); }
+  finally {
+    startingManualDuel = false;
+    if (startBtn) startBtn.disabled = false;
+  }
 });
 document.getElementById('manualForfeitBtn')?.addEventListener('click', () => {
   const q = 'Forfeit this Manual PvE duel?';

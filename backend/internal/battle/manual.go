@@ -301,8 +301,9 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 		return nil, fmt.Errorf("manual duel session not found or expired")
 	}
 	if st.Finished {
+		snap := st.clone()
 		manualMu.Unlock()
-		return st, nil
+		return snap, nil
 	}
 	st.updated = time.Now()
 	st.LastEvents = nil
@@ -412,6 +413,9 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 					Details: fmt.Sprintf("★ TRIBUTE SUMMON (%d Tribute)! Tributed %s → %s (%s: %d ATK / %d DEF)",
 						reqTributes, strings.Join(tributedNames, " & "), card.Name, pos, card.ATK+st.SpellBuffATK, card.DEF),
 				})
+				if pos == "ATK" {
+					st.TriggerOnSummonEffect(card)
+				}
 			} else if pos == "DEF" {
 				st.pushEvent(DuelEvent{
 					Turn: st.Turn, Actor: "player", Action: "summon",
@@ -465,7 +469,7 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			st.TriggerFlipEffect(*m)
 		}
 
-	case "activate_effect":
+	case "activate_effect", "activate_monster":
 		if err := st.ActivateMonsterIgnitionEffect(req.SlotIndex); err != nil {
 			manualMu.Unlock()
 			return nil, err

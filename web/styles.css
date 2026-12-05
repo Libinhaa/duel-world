@@ -896,7 +896,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 .mat-zone .summoned-card.def-mode { width: calc(58px * var(--board-zoom, 1)); height: calc(44px * var(--board-zoom, 1)); transform: none; }
 .mat-zone .summoned-card.def-mode img { transform: rotate(90deg) scale(1.25); }
 .mat-zone.st .set-trap-card {
-  width: 34px; height: 48px; border-radius: 3px; border: 1px solid var(--purple);
+  width: 100%; height: 100%; border-radius: 3px; border: 1px solid var(--purple);
   box-shadow: 0 0 12px rgba(168,85,247,0.55); object-fit: cover;
 }
 .active-spell-card, .field-spell-card .set-trap-card {

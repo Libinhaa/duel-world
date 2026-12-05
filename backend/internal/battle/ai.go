@@ -139,23 +139,66 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 			}
 		}
 
-		// 1B. Monster Ignition Effects (if a monster on field has a ready ignition effect and opponent has targets or LP)
+		// 1B. Monster Ignition Effects (if a monster on field has a ready ignition effect and valid prerequisites)
 		for i, pm := range st.PlayerField {
-			if pm.HasIgnition && !pm.FaceDown {
+			if hasIgnitionEffect(pm) && pm.UsedEffectTurn != st.Turn && !pm.FaceDown {
 				nl := strings.ToLower(pm.Name)
-				// Avoid tributing our own monster for Cannon Soldier unless it secures lethal!
+				// Avoid tributing our own monster for Cannon Soldier / Catapult Turtle unless we have 2+ monsters and it secures lethal!
 				if strings.Contains(nl, "cannon soldier") || strings.Contains(nl, "catapult turtle") {
-					if st.OpponentLP <= 1000 {
+					if len(st.PlayerField) >= 2 && st.OpponentLP <= 1000 {
 						return AIDecision{
-							Action: ManualActionRequest{Action: "activate_monster", SlotIndex: i},
+							Action: ManualActionRequest{Action: "activate_effect", SlotIndex: i},
 							Reason: fmt.Sprintf("🎯 AI Lethal Burn: Activating %s for game!", pm.Name),
 						}
 					}
 					continue
 				}
-				if len(st.OpponentField) > 0 || strings.Contains(nl, "breaker") || strings.Contains(nl, "black luster") {
+				if strings.Contains(nl, "chaos emperor dragon") {
+					if st.PlayerLP > 1000 && (len(st.PlayerField)+len(st.OpponentField)+len(st.Hand)+len(st.PlayerTraps))*300 >= st.OpponentLP {
+						return AIDecision{
+							Action: ManualActionRequest{Action: "activate_effect", SlotIndex: i},
+							Reason: fmt.Sprintf("💥 AI Lethal Wipe: Activating %s!", pm.Name),
+						}
+					}
+					continue
+				}
+				if strings.Contains(nl, "daedalus") {
+					if st.PlayerFieldSpell != nil && (st.PlayerFieldSpell.Name == "Umi" || st.PlayerFieldSpell.Name == "A Legendary Ocean") && len(st.OpponentField) > 0 {
+						return AIDecision{
+							Action: ManualActionRequest{Action: "activate_effect", SlotIndex: i},
+							Reason: "🌊 AI Field Wipe: Activating Levia-Dragon - Daedalus!",
+						}
+					}
+					continue
+				}
+				if strings.Contains(nl, "bazoo") {
+					hasGYMon := false
+					for _, g := range st.PlayerGY {
+						if !strings.Contains(g.CardType, "Spell") && !strings.Contains(g.CardType, "Trap") {
+							hasGYMon = true
+							break
+						}
+					}
+					if hasGYMon {
+						return AIDecision{
+							Action: ManualActionRequest{Action: "activate_effect", SlotIndex: i},
+							Reason: "⚡ AI Buff: Activating Bazoo the Soul-Eater!",
+						}
+					}
+					continue
+				}
+				if strings.Contains(nl, "black luster") || strings.Contains(nl, "chaos sorcerer") {
+					if len(st.OpponentField) > 0 {
+						return AIDecision{
+							Action: ManualActionRequest{Action: "activate_effect", SlotIndex: i},
+							Reason: fmt.Sprintf("⚡ AI Effect: Activating %s to banish opponent's threat", pm.Name),
+						}
+					}
+					continue
+				}
+				if strings.Contains(nl, "stealth bird") || len(st.OpponentField) > 0 {
 					return AIDecision{
-						Action: ManualActionRequest{Action: "activate_monster", SlotIndex: i},
+						Action: ManualActionRequest{Action: "activate_effect", SlotIndex: i},
 						Reason: fmt.Sprintf("⚡ AI Effect: Activating %s ignition effect", pm.Name),
 					}
 				}
@@ -169,14 +212,25 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 			bestPos := "ATK"
 			bestReason := ""
 
-			// Compute total ATK of the weakest N monsters we'd tribute
+			// Compute total ATK of the weakest N monsters we'd actually tribute
 			weakestSum := func(n int) int {
 				if n <= 0 || len(st.PlayerField) < n {
 					return 0
 				}
+				atks := make([]int, len(st.PlayerField))
+				for k, m := range st.PlayerField {
+					atks[k] = st.computeMonsterEffectiveATK(m, true)
+				}
+				for a := 0; a < len(atks); a++ {
+					for b := a + 1; b < len(atks); b++ {
+						if atks[b] < atks[a] {
+							atks[a], atks[b] = atks[b], atks[a]
+						}
+					}
+				}
 				sum := 0
 				for k := 0; k < n; k++ {
-					sum += st.computeMonsterEffectiveATK(st.PlayerField[k], true)
+					sum += atks[k]
 				}
 				return sum
 			}
@@ -184,7 +238,8 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 			for idx, c := range st.Hand {
 				if strings.Contains(c.CardType, "Spell") || strings.Contains(c.CardType, "Trap") ||
 					strings.Contains(c.CardType, "Fusion") || strings.Contains(c.CardType, "Synchro") ||
-					strings.Contains(c.CardType, "XYZ") || strings.Contains(c.CardType, "Link") {
+					strings.Contains(c.CardType, "XYZ") || strings.Contains(c.CardType, "Link") ||
+					strings.Contains(c.CardType, "Ritual") {
 					continue
 				}
 				rt := RequiredTributes(c.Level)
@@ -230,8 +285,8 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 			}
 		}
 
-		// 1D. Set Traps into open S/T zones
-		if len(st.PlayerTraps) < maxSpellTrapZones {
+		// 1D. Set Traps into open S/T zones (counting both Traps and active Continuous/Equip Spells!)
+		if len(st.PlayerTraps)+len(st.PlayerContinuous) < maxSpellTrapZones {
 			for idx, c := range st.Hand {
 				if strings.Contains(c.CardType, "Trap") {
 					return AIDecision{
@@ -242,10 +297,10 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 			}
 		}
 
-		// 1E. Tactical Position Switching (flip DEF monsters to ATK when opponent is open or weaker!)
+		// 1E. Tactical Position Switching (only legal monsters NOT summoned or switched this turn!)
 		if st.CanAttackTurn {
 			for i, pm := range st.PlayerField {
-				if pm.Position == "DEF" && !pm.HasAttacked {
+				if pm.Position == "DEF" && !pm.HasAttacked && pm.SummonedOnTurn != st.Turn && pm.ChangedPosTurn != st.Turn {
 					eff := st.computeMonsterEffectiveATK(pm, true)
 					if (len(st.OpponentField) == 0 && eff >= 800) || (len(st.OpponentField) > 0 && eff > maxOppATK) {
 						return AIDecision{
@@ -393,10 +448,23 @@ func RunOpponentTurnAI(st *ManualDuelState) {
 			if !canSummon {
 				continue
 			}
-			// Compute weakest N opponent monsters we'd tribute
+			// Compute weakest N opponent monsters we'd actually tribute
 			tribLoss := 0
-			for t := 0; t < rt; t++ {
-				tribLoss += st.OpponentField[t].ATK
+			if rt > 0 {
+				oppATKs := make([]int, len(st.OpponentField))
+				for k, om := range st.OpponentField {
+					oppATKs[k] = om.ATK
+				}
+				for a := 0; a < len(oppATKs); a++ {
+					for b := a + 1; b < len(oppATKs); b++ {
+						if oppATKs[b] < oppATKs[a] {
+							oppATKs[a], oppATKs[b] = oppATKs[b], oppATKs[a]
+						}
+					}
+				}
+				for t := 0; t < rt; t++ {
+					tribLoss += oppATKs[t]
+				}
 			}
 			netATK := cand.ATK - tribLoss
 			if rt > 0 && netATK <= 100 {

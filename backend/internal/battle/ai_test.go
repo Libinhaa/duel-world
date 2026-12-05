@@ -105,3 +105,102 @@ func TestOpponentAI_MultiMonsterLethalAndNoSuicide(t *testing.T) {
 		t.Fatalf("expected opponent AI to clear 1400 ATK and follow up for lethal (0 LP), got %d LP left", st.PlayerLP)
 	}
 }
+
+func TestPlayerAI_IgnitionUsesValidActionAndRespectsPrereqs(t *testing.T) {
+	st := &ManualDuelState{
+		Turn:          3,
+		Phase:         "MAIN1",
+		CanAttackTurn: true,
+		PlayerLP:      8000,
+		OpponentLP:    8000,
+		PlayerField: []ManualCard{
+			{Name: "Black Luster Soldier - Envoy of the Beginning", CardType: "Effect Monster", ATK: 3000, DEF: 2500, Position: "ATK"},
+		},
+		OpponentField: []ManualCard{
+			{Name: "Blue-Eyes White Dragon", CardType: "Normal Monster", ATK: 3000, DEF: 2500, Position: "ATK"},
+		},
+	}
+	dec := ChoosePlayerAIMove(st)
+	if dec.Action.Action != "activate_effect" || dec.Action.SlotIndex != 0 {
+		t.Fatalf("expected activate_effect on slot 0, got %+v (%s)", dec.Action, dec.Reason)
+	}
+}
+
+func TestPlayerAI_SkipsRitualAndIllegalSameTurnPositionAndFullST(t *testing.T) {
+	st := &ManualDuelState{
+		Turn:          3,
+		Phase:         "MAIN1",
+		CanAttackTurn: true,
+		PlayerLP:      8000,
+		OpponentLP:    8000,
+		Hand: []ManualCard{
+			{Name: "Relinquished", CardType: "Ritual Effect Monster", Level: 1, ATK: 0, DEF: 0},
+			{Name: "Trap Hole", CardType: "Trap Card"},
+		},
+		PlayerField: []ManualCard{
+			{Name: "Giant Soldier of Stone", CardType: "Normal Monster", ATK: 1300, DEF: 2000, Position: "DEF", SummonedOnTurn: 3},
+		},
+		PlayerTraps:      []ManualCard{{Name: "Mirror Force"}, {Name: "Waboku"}, {Name: "Sakuretsu Armor"}},
+		PlayerContinuous: []ManualCard{{Name: "Axe of Despair"}, {Name: "United We Stand"}},
+		OpponentField:    []ManualCard{},
+	}
+	dec := ChoosePlayerAIMove(st)
+	if dec.Action.Action != "end_turn" {
+		t.Fatalf("expected end_turn (must skip Ritual summon, full 5/5 S/T trap set, and same-turn DEF->ATK switch), got %+v (%s)", dec.Action, dec.Reason)
+	}
+}
+
+func TestIgnitionErrorDoesNotLockOutMonsterForTurn(t *testing.T) {
+	st := &ManualDuelState{
+		Turn:     2,
+		Phase:    "MAIN1",
+		PlayerLP: 8000,
+		PlayerField: []ManualCard{
+			{Name: "Levia-Dragon - Daedalus", CardType: "Effect Monster", ATK: 2600, DEF: 1500, Position: "ATK"},
+			{Name: "Kuriboh", CardType: "Effect Monster", ATK: 300, DEF: 200, Position: "DEF"},
+		},
+		OpponentField: []ManualCard{
+			{Name: "Blue-Eyes White Dragon", CardType: "Normal Monster", ATK: 3000, DEF: 2500, Position: "ATK"},
+		},
+	}
+	// Fails because Umi is not active yet — must NOT set UsedEffectTurn!
+	if err := st.ActivateMonsterIgnitionEffect(0); err == nil {
+		t.Fatal("expected Daedalus without Umi to return an error")
+	}
+	if st.PlayerField[0].UsedEffectTurn == st.Turn {
+		t.Fatal("failed ignition prerequisite must NOT mark UsedEffectTurn for the rest of the turn")
+	}
+	// Now activate Umi and retry — must succeed and send Kuriboh to PlayerGY!
+	st.PlayerFieldSpell = &ManualCard{Name: "Umi", CardType: "Spell Card"}
+	if err := st.ActivateMonsterIgnitionEffect(0); err != nil {
+		t.Fatalf("expected Daedalus to succeed after Umi is active, got %v", err)
+	}
+	if len(st.PlayerField) != 1 || len(st.OpponentField) != 0 {
+		t.Fatalf("expected only Daedalus left on field, got player=%d opp=%d", len(st.PlayerField), len(st.OpponentField))
+	}
+	if st.PlayerGYCount != 2 { // Umi + Kuriboh
+		t.Fatalf("expected Umi + Kuriboh (2 cards) in PlayerGY, got %d", st.PlayerGYCount)
+	}
+}
+
+func TestCannonSoldierSafeWhenSlotIndex1(t *testing.T) {
+	st := &ManualDuelState{
+		Turn:       2,
+		Phase:      "MAIN1",
+		PlayerLP:   8000,
+		OpponentLP: 1000,
+		PlayerField: []ManualCard{
+			{Name: "Kuriboh", CardType: "Effect Monster", ATK: 300, DEF: 200, Position: "DEF"},
+			{Name: "Cannon Soldier", CardType: "Effect Monster", ATK: 1400, DEF: 1300, Position: "ATK"},
+		},
+	}
+	if err := st.ActivateMonsterIgnitionEffect(1); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if st.OpponentLP != 500 || len(st.PlayerField) != 1 || st.PlayerField[0].Name != "Cannon Soldier" {
+		t.Fatalf("unexpected state after Cannon Soldier effect: oppLP=%d field=%+v", st.OpponentLP, st.PlayerField)
+	}
+	if len(st.LastEvents) == 0 || st.LastEvents[0].Card != "Cannon Soldier" {
+		t.Fatalf("expected event Card to be Cannon Soldier, got %+v", st.LastEvents)
+	}
+}

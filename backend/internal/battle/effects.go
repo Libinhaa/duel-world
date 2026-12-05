@@ -332,7 +332,9 @@ func (st *ManualDuelState) ResolveSpellEffect(card ManualCard) {
 		return
 
 	case "Graceful Charity":
-		st.draw(3)
+		if !st.draw(3) {
+			st.PlayerLP = 0
+		}
 		for d := 0; d < 2 && len(st.Hand) > 0; d++ {
 			st.PlayerGY = append(st.PlayerGY, st.Hand[len(st.Hand)-1])
 			st.Hand = st.Hand[:len(st.Hand)-1]
@@ -1922,7 +1924,9 @@ func (st *ManualDuelState) ActivateSetTrapManually(slotIdx int) error {
 		if tr.Name == "Reckless Greed" {
 			cnt = 2
 		}
-		st.draw(cnt)
+		if !st.draw(cnt) {
+			st.PlayerLP = 0
+		}
 		st.pushEvent(DuelEvent{
 			Turn: st.Turn, Actor: "player", Action: "trap_chain", Card: tr.Name, CardImage: tr.ImageURL,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
@@ -2111,13 +2115,14 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 	if m.UsedEffectTurn == st.Turn {
 		return fmt.Errorf("%s already activated its effect this turn", m.Name)
 	}
-	m.UsedEffectTurn = st.Turn
+	mName, mImg, mDesc := m.Name, m.ImageURL, m.Desc
 
-	switch m.Name {
+	switch mName {
 	case "Black Luster Soldier - Envoy of the Beginning", "Chaos Sorcerer": // IOC-025 / IOC-023: Banish 1 opponent monster (cannot attack this turn)
 		if len(st.OpponentField) == 0 {
 			return fmt.Errorf("no opponent monster to banish")
 		}
+		m.UsedEffectTurn = st.Turn
 		hi := 0
 		for i := 1; i < len(st.OpponentField); i++ {
 			if st.OpponentField[i].ATK > st.OpponentField[hi].ATK {
@@ -2129,9 +2134,9 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 		st.OpponentBanished++
 		m.HasAttacked = true
 		st.pushEvent(DuelEvent{
-			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: mName, CardImage: mImg,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-			Details: fmt.Sprintf("⚡ EFFECT [%s]: Banished opponent's [%s] from play!", m.Name, v.Name),
+			Details: fmt.Sprintf("⚡ EFFECT [%s]: Banished opponent's [%s] from play!", mName, v.Name),
 		})
 		return nil
 
@@ -2139,6 +2144,7 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 		if st.PlayerLP <= 1000 {
 			return fmt.Errorf("need more than 1000 LP to activate Chaos Emperor Dragon")
 		}
+		m.UsedEffectTurn = st.Turn
 		st.PlayerLP -= 1000
 		totalSent := len(st.PlayerField) + len(st.OpponentField) + len(st.Hand) + len(st.PlayerTraps)
 		st.PlayerGY = append(st.PlayerGY, st.PlayerField...)
@@ -2154,13 +2160,14 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 		dmg := totalSent * 300
 		st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
 		st.pushEvent(DuelEvent{
-			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: dmg,
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: mName, CardImage: mImg, Damage: dmg,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 			Details: fmt.Sprintf("💥 CHAOS EMPEROR DRAGON! Paid 1000 LP, wiped %d cards from field & hand for %d burn damage!", totalSent, dmg),
 		})
 		return nil
 
 	case "Barrel Dragon": // MRD-126: Flip 3 coins; 2+ heads destroys 1 opponent monster
+		m.UsedEffectTurn = st.Turn
 		heads := 0
 		for k := 0; k < 3; k++ {
 			if rand.Intn(2) == 1 {
@@ -2173,13 +2180,13 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 			st.OpponentGY = append(st.OpponentGY, v)
 			st.OpponentGYCount = len(st.OpponentGY)
 			st.pushEvent(DuelEvent{
-				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: mName, CardImage: mImg,
 				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 				Details: fmt.Sprintf("🔫 [Barrel Dragon] rolled %d/3 Heads! Destroyed [%s]!", heads, v.Name),
 			})
 		} else {
 			st.pushEvent(DuelEvent{
-				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: mName, CardImage: mImg,
 				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 				Details: fmt.Sprintf("🔫 [Barrel Dragon] rolled %d/3 Heads — missed!", heads),
 			})
@@ -2187,12 +2194,13 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 		return nil
 
 	case "Time Wizard": // MRD-065: 50/50 coin flip — Heads wipes opponent field; Tails wipes yours & burns half ATK
+		m.UsedEffectTurn = st.Turn
 		if rand.Intn(2) == 1 {
 			st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
 			st.OpponentField = nil
 			st.OpponentGYCount = len(st.OpponentGY)
 			st.pushEvent(DuelEvent{
-				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: mName, CardImage: mImg,
 				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 				Details: "⏳ TIME ROULETTE GO! HEADS — Destroyed ALL opponent monsters!",
 			})
@@ -2206,7 +2214,7 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 			st.PlayerGYCount = len(st.PlayerGY)
 			st.PlayerLP = maxInt(0, st.PlayerLP-burn)
 			st.pushEvent(DuelEvent{
-				Turn: st.Turn, Actor: "opponent", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: burn,
+				Turn: st.Turn, Actor: "opponent", Action: "spell", Card: mName, CardImage: mImg, Damage: burn,
 				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 				Details: fmt.Sprintf("⏳ TIME ROULETTE! TAILS — Your field was destroyed and you took %d damage!", burn),
 			})
@@ -2215,8 +2223,9 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 
 	case "Cannon Soldier", "Catapult Turtle": // MRD-106 / MRD-075: Tribute another monster for burn damage
 		if len(st.PlayerField) < 2 {
-			return fmt.Errorf("%s needs another monster on your field to Tribute", m.Name)
+			return fmt.Errorf("%s needs another monster on your field to Tribute", mName)
 		}
+		m.UsedEffectTurn = st.Turn
 		tIdx := 0
 		if tIdx == slotIdx {
 			tIdx = 1
@@ -2226,21 +2235,22 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 		st.PlayerGY = append(st.PlayerGY, trib)
 		st.PlayerGYCount = len(st.PlayerGY)
 		dmg := 500
-		if m.Name == "Catapult Turtle" {
+		if mName == "Catapult Turtle" {
 			dmg = trib.ATK / 2
 		}
 		st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
 		st.pushEvent(DuelEvent{
-			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: dmg,
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: mName, CardImage: mImg, Damage: dmg,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-			Details: fmt.Sprintf("🔥 [%s] Tributed [%s] to inflict %d direct burn damage!", m.Name, trib.Name, dmg),
+			Details: fmt.Sprintf("🔥 [%s] Tributed [%s] to inflict %d direct burn damage!", mName, trib.Name, dmg),
 		})
 		return nil
 
 	case "Stealth Bird": // IOC-074: 1000 burn damage
+		m.UsedEffectTurn = st.Turn
 		st.OpponentLP = maxInt(0, st.OpponentLP-1000)
 		st.pushEvent(DuelEvent{
-			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: 1000,
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: mName, CardImage: mImg, Damage: 1000,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 			Details: "🔥 [Stealth Bird] Effect: Inflicted 1000 direct burn damage!",
 		})
@@ -2267,9 +2277,10 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 		if banished == 0 {
 			return fmt.Errorf("no monsters in Graveyard to banish for Bazoo")
 		}
+		m.UsedEffectTurn = st.Turn
 		m.TempATKBonus += banished * 300
 		st.pushEvent(DuelEvent{
-			Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+			Turn: st.Turn, Actor: "player", Action: "spell", Card: mName, CardImage: mImg,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 			Details: fmt.Sprintf("⚡ [Bazoo the Soul-Eater] banished %d monster(s) from GY to gain +%d ATK!", banished, banished*300),
 		})
@@ -2279,11 +2290,17 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 		if st.PlayerFieldSpell == nil || (st.PlayerFieldSpell.Name != "Umi" && st.PlayerFieldSpell.Name != "A Legendary Ocean") {
 			return fmt.Errorf("Levia-Dragon - Daedalus requires Umi or A Legendary Ocean on the field")
 		}
+		m.UsedEffectTurn = st.Turn
+		kept := *m
 		st.PlayerGY = append(st.PlayerGY, *st.PlayerFieldSpell)
 		st.PlayerFieldSpell = nil
+		for i, pm := range st.PlayerField {
+			if i != slotIdx {
+				st.PlayerGY = append(st.PlayerGY, pm)
+			}
+		}
 		st.OpponentGY = append(st.OpponentGY, st.OpponentField...)
 		st.OpponentField = nil
-		kept := *m
 		st.PlayerField = []ManualCard{kept}
 		st.PlayerGYCount = len(st.PlayerGY)
 		st.OpponentGYCount = len(st.OpponentGY)
@@ -2296,27 +2313,29 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 	}
 
 	// Generic Monster Effect Parser (burn/heal/buff from official text)
-	if m2 := reInflictDmg.FindStringSubmatch(m.Desc); len(m2) == 2 {
+	if m2 := reInflictDmg.FindStringSubmatch(mDesc); len(m2) == 2 {
 		if dmg, err := strconv.Atoi(m2[1]); err == nil && dmg > 0 && dmg <= 1500 {
+			m.UsedEffectTurn = st.Turn
 			st.OpponentLP = maxInt(0, st.OpponentLP-dmg)
 			st.pushEvent(DuelEvent{
-				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL, Damage: dmg,
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: mName, CardImage: mImg, Damage: dmg,
 				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-				Details: fmt.Sprintf("🔥 EFFECT [%s]: Inflicted %d effect damage!", m.Name, dmg),
+				Details: fmt.Sprintf("🔥 EFFECT [%s]: Inflicted %d effect damage!", mName, dmg),
 			})
 			return nil
 		}
 	}
-	if m2 := reGainLP.FindStringSubmatch(m.Desc); len(m2) == 2 {
+	if m2 := reGainLP.FindStringSubmatch(mDesc); len(m2) == 2 {
 		if heal, err := strconv.Atoi(m2[1]); err == nil && heal > 0 && heal <= 1500 {
+			m.UsedEffectTurn = st.Turn
 			st.PlayerLP += heal
 			st.pushEvent(DuelEvent{
-				Turn: st.Turn, Actor: "player", Action: "spell", Card: m.Name, CardImage: m.ImageURL,
+				Turn: st.Turn, Actor: "player", Action: "spell", Card: mName, CardImage: mImg,
 				PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
-				Details: fmt.Sprintf("💚 EFFECT [%s]: Restored +%d Life Points!", m.Name, heal),
+				Details: fmt.Sprintf("💚 EFFECT [%s]: Restored +%d Life Points!", mName, heal),
 			})
 			return nil
 		}
 	}
-	return fmt.Errorf("%s has no activatable Main Phase ignition effect", m.Name)
+	return fmt.Errorf("%s has no activatable Main Phase ignition effect", mName)
 }
