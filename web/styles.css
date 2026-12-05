@@ -1982,3 +1982,46 @@ button:disabled {
   border-color: rgba(245, 185, 53, 0.55);
   color: var(--gold-bright);
 }
+
+/* ==================== ANIME DUELISTS ROSTER ==================== */
+.duelist-card.locked-duelist {
+  opacity: 0.72;
+  border-color: rgba(148, 163, 184, 0.22);
+  filter: saturate(0.6);
+}
+.duelist-card.locked-duelist:hover {
+  opacity: 0.9;
+}
+.duelist-top {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.duelist-ace-img {
+  width: 56px;
+  height: 82px;
+  object-fit: cover;
+  border-radius: 5px;
+  border: 1.5px solid rgba(245, 185, 53, 0.55);
+  flex-shrink: 0;
+  background: rgba(15, 23, 42, 0.9);
+}
+.duelist-deck-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 6px;
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.duelist-deck-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.6);
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  font-size: 0.78rem;
+}

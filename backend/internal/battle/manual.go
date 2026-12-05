@@ -202,33 +202,54 @@ func toManualCard(c duelCard) ManualCard {
 }
 
 func (s *Service) StartManualPvE(ctx context.Context, accountID string, req StartDuelRequest) (*ManualDuelState, error) {
-	// 1. Validate zone, unlock_level & load deck BEFORE consuming stamina
 	var npcName, archetypeFocus string
-	var zoneTier, unlockLevel int
-	var isActive bool
-	if err := s.db.QueryRow(ctx, `
-		SELECT COALESCE(fs.npc_name, 'Shadow Duelist'), COALESCE(fs.archetype_focus, ''), fz.tier, fz.unlock_level, fz.is_active
-		FROM farm_zones fz
-		LEFT JOIN farm_subzones fs ON fs.id = $2 AND fs.zone_id = fz.id
-		WHERE fz.id = $1`, req.ZoneID, req.SubZoneID,
-	).Scan(&npcName, &archetypeFocus, &zoneTier, &unlockLevel, &isActive); err != nil || !isActive {
-		return nil, fmt.Errorf("invalid or inactive farm zone")
-	}
-	var playerLvl int
-	if err := s.db.QueryRow(ctx, `SELECT duelist_level FROM account_progression WHERE account_id = $1`, accountID).Scan(&playerLvl); err != nil {
-		playerLvl = 1
-	}
-	if playerLvl < unlockLevel {
-		return nil, fmt.Errorf("duelist level %d required for this zone (current: %d)", unlockLevel, playerLvl)
+	var zoneTier int
+	var rawNPC []duelCard
+	dc := NormalizeDifficulty(req.Difficulty)
+
+	if req.DuelistID != "" {
+		d, ok := GetAnimeDuelistByID(req.DuelistID)
+		if !ok {
+			return nil, fmt.Errorf("anime duelist %q not found", req.DuelistID)
+		}
+		deck, err := s.LoadAnimeDuelistDeck(ctx, d)
+		if err != nil {
+			return nil, err
+		}
+		npcName = d.Name
+		zoneTier = d.Tier
+		if zoneTier <= 0 {
+			zoneTier = 1
+		}
+		req.ZoneID = 1
+		req.SubZoneID = 0
+		rawNPC = deck
+	} else {
+		// 1. Validate zone, unlock_level & load deck
+		var unlockLevel int
+		var isActive bool
+		if err := s.db.QueryRow(ctx, `
+			SELECT COALESCE(fs.npc_name, 'Shadow Duelist'), COALESCE(fs.archetype_focus, ''), fz.tier, fz.unlock_level, fz.is_active
+			FROM farm_zones fz
+			LEFT JOIN farm_subzones fs ON fs.id = $2 AND fs.zone_id = fz.id
+			WHERE fz.id = $1`, req.ZoneID, req.SubZoneID,
+		).Scan(&npcName, &archetypeFocus, &zoneTier, &unlockLevel, &isActive); err != nil || !isActive {
+			return nil, fmt.Errorf("invalid or inactive farm zone")
+		}
+		var playerLvl int
+		if err := s.db.QueryRow(ctx, `SELECT duelist_level FROM account_progression WHERE account_id = $1`, accountID).Scan(&playerLvl); err != nil {
+			playerLvl = 1
+		}
+		if playerLvl < unlockLevel {
+			return nil, fmt.Errorf("duelist level %d required for this zone (current: %d)", unlockLevel, playerLvl)
+		}
+		rawNPC = s.loadNPCDeck(ctx, archetypeFocus, zoneTier)
 	}
 
 	rawDeck, _, err := s.loadPlayerDeck(ctx, accountID, req.DeckID)
 	if err != nil {
 		return nil, err
 	}
-
-	dc := NormalizeDifficulty(req.Difficulty)
-	rawNPC := s.loadNPCDeck(ctx, archetypeFocus, zoneTier)
 
 	pDeck := make([]ManualCard, 0, len(rawDeck))
 	for _, c := range rawDeck {

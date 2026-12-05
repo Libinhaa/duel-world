@@ -5,6 +5,7 @@ import "time"
 type StartDuelRequest struct {
 	ZoneID     int    `json:"zone_id"`
 	SubZoneID  int    `json:"subzone_id"`
+	DuelistID  string `json:"duelist_id,omitempty"` // Canonical anime duelist ID (1.0 unlocked only)
 	DeckID     string `json:"deck_id,omitempty"`
 	Difficulty string `json:"difficulty,omitempty"` // "normal" | "hard" | "shadow"
 }

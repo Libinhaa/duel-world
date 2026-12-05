@@ -46,28 +46,51 @@ func HasAllExodiaPieces(names []string) bool {
 // official TCG rules, archetype synergies, foil bonuses, spell/trap chains,
 // stamina regeneration, and real card drops.
 func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDuelRequest) (*DuelResult, error) {
-	// 1. Validate zone, unlock_level & load NPC difficulty BEFORE consuming stamina
 	var npcName, archetypeFocus string
-	var zoneTier, unlockLevel int
-	var isActive bool
-	err := s.db.QueryRow(ctx, `
-		SELECT COALESCE(fs.npc_name, 'Shadow Duelist'), COALESCE(fs.archetype_focus, ''), fz.tier, fz.unlock_level, fz.is_active
-		FROM farm_zones fz
-		LEFT JOIN farm_subzones fs ON fs.id = $2 AND fs.zone_id = fz.id
-		WHERE fz.id = $1`, req.ZoneID, req.SubZoneID,
-	).Scan(&npcName, &archetypeFocus, &zoneTier, &unlockLevel, &isActive)
-	if err != nil || !isActive {
-		return nil, fmt.Errorf("invalid or inactive farm zone")
-	}
-	var playerLvl int
-	if err := s.db.QueryRow(ctx, `SELECT duelist_level FROM account_progression WHERE account_id = $1`, accountID).Scan(&playerLvl); err != nil {
-		playerLvl = 1
-	}
-	if playerLvl < unlockLevel {
-		return nil, fmt.Errorf("duelist level %d required for this zone (current: %d)", unlockLevel, playerLvl)
+	var zoneTier int
+	var npcDeck []duelCard
+
+	if req.DuelistID != "" {
+		d, ok := GetAnimeDuelistByID(req.DuelistID)
+		if !ok {
+			return nil, fmt.Errorf("anime duelist %q not found", req.DuelistID)
+		}
+		deck, err := s.LoadAnimeDuelistDeck(ctx, d)
+		if err != nil {
+			return nil, err
+		}
+		npcName = d.Name
+		zoneTier = d.Tier
+		if zoneTier <= 0 {
+			zoneTier = 1
+		}
+		req.ZoneID = 1
+		req.SubZoneID = 0
+		npcDeck = deck
+	} else {
+		// 1. Validate zone, unlock_level & load NPC difficulty
+		var unlockLevel int
+		var isActive bool
+		err := s.db.QueryRow(ctx, `
+			SELECT COALESCE(fs.npc_name, 'Shadow Duelist'), COALESCE(fs.archetype_focus, ''), fz.tier, fz.unlock_level, fz.is_active
+			FROM farm_zones fz
+			LEFT JOIN farm_subzones fs ON fs.id = $2 AND fs.zone_id = fz.id
+			WHERE fz.id = $1`, req.ZoneID, req.SubZoneID,
+		).Scan(&npcName, &archetypeFocus, &zoneTier, &unlockLevel, &isActive)
+		if err != nil || !isActive {
+			return nil, fmt.Errorf("invalid or inactive farm zone")
+		}
+		var playerLvl int
+		if err := s.db.QueryRow(ctx, `SELECT duelist_level FROM account_progression WHERE account_id = $1`, accountID).Scan(&playerLvl); err != nil {
+			playerLvl = 1
+		}
+		if playerLvl < unlockLevel {
+			return nil, fmt.Errorf("duelist level %d required for this zone (current: %d)", unlockLevel, playerLvl)
+		}
+		npcDeck = s.loadNPCDeck(ctx, archetypeFocus, zoneTier)
 	}
 
-	// 2. Load player's active deck BEFORE consuming stamina
+	// 2. Load player's active deck
 	deckCards, strategy, err := s.loadPlayerDeck(ctx, accountID, req.DeckID)
 	if err != nil {
 		return nil, err
@@ -104,9 +127,6 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 			activeSynergy = arch
 		}
 	}
-
-	// 3. Build NPC deck from zone archetype
-	npcDeck := s.loadNPCDeck(ctx, archetypeFocus, zoneTier)
 
 	// 4. Simulate authentic board-state Yu-Gi-Oh! auto-duel (Hand, Normal/Tribute Summons, Persistent Field, Direct Attacks, Spells, Trap Chains, Exodia)
 	playerLP, npcLP := startingLP, startingLP

@@ -134,6 +134,7 @@ function resetClientState() {
   if (typeof clearPendingDuelFX === 'function') clearPendingDuelFX();
   document.getElementById('cardModal')?.classList.add('hidden');
   document.getElementById('priceHistoryModal')?.classList.add('hidden');
+  document.getElementById('duelistDeckModal')?.classList.add('hidden');
   if (dwConfirmResolver) closeDwConfirm(false);
   if (typeof watchedListingIds !== 'undefined') watchedListingIds.clear();
   document.getElementById('activityDrawer')?.classList.add('hidden');
@@ -233,6 +234,7 @@ function switchTab(tabName) {
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabName));
   const safeRun = (fn) => Promise.resolve(fn()).catch(e => toast(e.message || 'Load failed'));
   if (tabName === 'campaign') safeRun(() => window.PvEHub?.loadPveCampaign());
+  if (tabName === 'duelists') safeRun(() => window.PvEHub?.loadAnimeDuelists());
   if (tabName === 'tower') safeRun(() => window.PvEHub?.loadPveTower());
   if (tabName === 'raid') safeRun(() => window.PvEHub?.loadPveRaid());
   if (tabName === 'puzzles') safeRun(() => window.PvEHub?.loadPvePuzzles());
@@ -350,6 +352,7 @@ async function enterApp() {
     await loadFarmStatus();
     await loadDailyQuests();
     window.PvEHub?.loadPveCampaign();
+    window.PvEHub?.loadAnimeDuelists?.();
     window.VIPHub?.loadVIP();
     window.ContentTimers?.start();
     if (!h.active_deck_name && typeof window.openStarterDeckPicker === 'function') {
@@ -374,22 +377,64 @@ function renderSummonedOnSlot(slotId, cardObj, isOpp) {
 
 let zonesCache = [];
 let activeSubZoneId = 1;
+let activeDuelistId = '';
 
 function populateRivalsForZone(zoneId) {
   const sel = document.getElementById('rivalSelect');
   if (!sel) return;
   const z = zonesCache.find(x => x.id === zoneId) || zonesCache[0];
   const subs = z?.subzones || [];
-  sel.innerHTML = subs.map(sz => `<option value="${sz.id}">${sz.npc_name} (${sz.archetype_focus})</option>`).join('');
+  const animeDuelists = window.PvEHub?.getUnlockedDuelists?.() || [];
+
+  let html = '';
   if (subs.length > 0) {
+    html += `<optgroup label="Zone Guardians">` +
+      subs.map(sz => `<option value="sz:${sz.id}">${escapeHtml(sz.npc_name)} (${escapeHtml(sz.archetype_focus)})</option>`).join('') +
+      `</optgroup>`;
+  }
+  if (animeDuelists.length > 0) {
+    html += `<optgroup label="Anime Duelists (v1.0)">` +
+      animeDuelists.map(d => `<option value="duelist:${escapeHtml(d.id)}">🎭 ${escapeHtml(d.name)} (${escapeHtml(d.ace_card)})</option>`).join('') +
+      `</optgroup>`;
+  }
+  sel.innerHTML = html;
+
+  if (activeDuelistId && animeDuelists.some(d => d.id === activeDuelistId)) {
+    sel.value = `duelist:${activeDuelistId}`;
+    const chosen = animeDuelists.find(d => d.id === activeDuelistId);
+    if (chosen) document.getElementById('oppNameVal').textContent = chosen.name.toUpperCase();
+  } else if (subs.length > 0) {
+    activeDuelistId = '';
     activeSubZoneId = subs[0].id;
+    sel.value = `sz:${subs[0].id}`;
     document.getElementById('oppNameVal').textContent = subs[0].npc_name.toUpperCase();
   }
 }
+
+function selectAnimeDuelistForArena(d) {
+  if (!d || !d.unlocked) return;
+  activeDuelistId = d.id;
+  populateRivalsForZone(activeZoneId);
+  const sel = document.getElementById('rivalSelect');
+  if (sel) sel.value = `duelist:${d.id}`;
+  document.getElementById('oppNameVal').textContent = d.name.toUpperCase();
+}
+window.selectAnimeDuelistForArena = selectAnimeDuelistForArena;
+window.populateRivalsForZone = populateRivalsForZone;
+
 document.getElementById('rivalSelect').onchange = (e) => {
-  activeSubZoneId = parseInt(e.target.value, 10) || 1;
-  const txt = e.target.options[e.target.selectedIndex]?.text || 'GUARDIAN';
-  document.getElementById('oppNameVal').textContent = txt.split(' (')[0].toUpperCase();
+  const val = String(e.target.value || '');
+  if (val.startsWith('duelist:')) {
+    activeDuelistId = val.slice('duelist:'.length);
+    const d = (window.PvEHub?.getUnlockedDuelists?.() || []).find(x => x.id === activeDuelistId);
+    document.getElementById('oppNameVal').textContent = (d ? d.name : activeDuelistId).toUpperCase();
+  } else {
+    activeDuelistId = '';
+    const numStr = val.startsWith('sz:') ? val.slice(3) : val;
+    activeSubZoneId = parseInt(numStr, 10) || 1;
+    const txt = e.target.options[e.target.selectedIndex]?.text || 'GUARDIAN';
+    document.getElementById('oppNameVal').textContent = txt.split(' (')[0].toUpperCase();
+  }
 };
 
 async function loadZones() {
@@ -1148,7 +1193,10 @@ document.getElementById('startDuelBtn')?.addEventListener('click', async (e) => 
     document.getElementById('duelOutcomeOverlay').classList.add('hidden');
     document.getElementById('duelLog').textContent = '';
     const difficulty = document.getElementById('duelDifficultySelect')?.value || 'normal';
-    const { duel } = await api('/duels/pve/manual/start', 'POST', { zone_id: activeZoneId, subzone_id: activeSubZoneId, difficulty });
+    const startPayload = activeDuelistId
+      ? { duelist_id: activeDuelistId, difficulty }
+      : { zone_id: activeZoneId, subzone_id: activeSubZoneId, difficulty };
+    const { duel } = await api('/duels/pve/manual/start', 'POST', startPayload);
     renderManualBoard(duel);
     updateAutoSwitchUI();
     refreshHUD();
@@ -2136,6 +2184,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (dwConfirmResolver) closeDwConfirm(false);
     document.getElementById('priceHistoryModal')?.classList.add('hidden');
+    document.getElementById('duelistDeckModal')?.classList.add('hidden');
     document.getElementById('cardModal')?.classList.add('hidden');
     document.getElementById('settingsModal')?.classList.add('hidden');
     document.getElementById('activityDrawer')?.classList.add('hidden');

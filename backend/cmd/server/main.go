@@ -186,8 +186,9 @@ func main() {
 	p.Post("/duels/pve/manual/:id/ai-step", battleH.DoAutoDuelStep)
 	p.Get("/duels/logs",              battleH.ListLogs)
 
-	// PvE Progression: Campaign Mastery, Quick-Sweep, Millennium Tower, Duel Puzzles & Shadow Boss Raids
+	// PvE Progression: Campaign Mastery, Anime Duelists Roster, Quick-Sweep, Millennium Tower, Duel Puzzles & Shadow Boss Raids
 	p.Get("/pve/campaign",            battleH.GetCampaign)
+	p.Get("/pve/duelists",            battleH.ListAnimeDuelists)
 	p.Post("/pve/sweep",              battleH.QuickSweep)
 	p.Get("/pve/tower",               battleH.GetTower)
 	p.Post("/pve/tower/fight",        battleH.FightTower)

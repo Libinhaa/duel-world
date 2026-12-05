@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261204w" />
+  <link rel="stylesheet" href="styles.css?v=20261204x" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -200,6 +200,18 @@
           </span>
           <span class="sl">Campaign</span>
           <span class="nav-timer" id="navTimer-campaign"></span>
+          <span class="nav-indicator"></span>
+        </button>
+
+        <button class="side-btn" data-tab="duelists" data-label="Anime Duelists" title="Anime Duelists &amp; Signature Decks">
+          <span class="si icon-campaign">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="8" r="4"/>
+              <path d="M5 20c0-3.8 3.1-6.5 7-6.5s7 2.7 7 6.5"/>
+              <path d="M17.5 4.5l1.5 1.5-1.5 1.5"/>
+            </svg>
+          </span>
+          <span class="sl">Anime Duelists</span>
           <span class="nav-indicator"></span>
         </button>
 
@@ -616,6 +628,42 @@
           </div>
 
           <div id="pveCampaignGrid" class="pve-grid" style="margin-top:16px;"></div>
+        </section>
+
+        <!-- TAB 1B2: EXCLUSIVE ANIME DUELISTS ROSTER (v1.0 EDITION UNLOCK GATING) -->
+        <section id="tab-duelists" class="tab-panel">
+          <div class="chamfer-panel mode-hero-panel campaign-hero">
+            <div class="mode-hero-top">
+              <div>
+                <div class="mode-kicker">ALL YU-GI-OH! ANIME DUELISTS • SIGNATURE DECKS • VERSION 1.0 GATING</div>
+                <h2 class="panel-title" style="margin:4px 0 6px;font-size:1.35rem;">🎭 ANIME DUELISTS ROSTER</h2>
+                <p class="muted" style="margin:0;font-size:0.84rem;">Every iconic duelist from the Yu-Gi-Oh! anime with their authentic signature deck. Only duelists whose cards belong to Version 1.0 editions (LOB, MRD, SRL, PSV, LON, IOC) are unlocked to duel!</p>
+              </div>
+              <div class="mode-hero-stats">
+                <div class="mode-stat-chip green"><span class="ms-lbl">UNLOCKED (v1.0)</span><strong id="duelistsUnlockedStat">0 / 0</strong></div>
+                <div class="mode-stat-chip gold"><span class="ms-lbl">1.0 EDITIONS</span><strong id="duelistsEditionsStat">LOB–IOC</strong></div>
+              </div>
+            </div>
+            <div class="mode-progress-wrap">
+              <div class="mode-progress-track"><div id="duelistsProgressFill" class="mode-progress-fill" style="width:0%;"></div></div>
+            </div>
+            <div class="mode-filter-bar">
+              <div class="btn-row" id="duelistEraFilters">
+                <button class="filter-pill active" data-era="all">All</button>
+                <button class="filter-pill" data-era="unlocked">✅ Unlocked (1.0)</button>
+                <button class="filter-pill" data-era="Duel Monsters">Duel Monsters</button>
+                <button class="filter-pill" data-era="GX Era">GX Era</button>
+                <button class="filter-pill" data-era="5D's Era">5D's Era</button>
+                <button class="filter-pill" data-era="ZEXAL Era">ZEXAL Era</button>
+                <button class="filter-pill" data-era="ARC-V Era">ARC-V Era</button>
+                <button class="filter-pill" data-era="VRAINS Era">VRAINS Era</button>
+                <button class="filter-pill" data-era="locked">🔒 Locked</button>
+              </div>
+              <input id="duelistSearchInput" type="text" placeholder="Filter duelist, archetype, or ace card..." style="max-width:250px;padding:7px 10px;" />
+            </div>
+          </div>
+
+          <div id="animeDuelistsGrid" class="pve-grid" style="margin-top:16px;"></div>
         </section>
 
         <!-- TAB 1C: EXCLUSIVE MILLENNIUM TOWER WINDOW -->
@@ -1211,13 +1259,32 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=20261204w"></script>
-  <script src="fx.js?v=20261204w"></script>
-  <script src="app.js?v=20261204w"></script>
-  <script src="deckmgr.js?v=20261204w"></script>
-  <script src="pve.js?v=20261204w"></script>
-  <script src="vip.js?v=20261204w"></script>
-  <script src="livepvp.js?v=20261204w"></script>
-  <script src="timers.js?v=20261204w"></script>
+  <!-- ANIME DUELIST SIGNATURE DECK MODAL -->
+  <div id="duelistDeckModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="duelistDeckTitle">
+    <div class="chamfer-panel dw-confirm-box" style="width:min(560px,94vw);">
+      <div class="row-between" style="margin-bottom:8px;">
+        <div>
+          <div class="mode-kicker" id="duelistDeckMeta">SIGNATURE ANIME DECK</div>
+          <h3 id="duelistDeckTitle" class="cinzel" style="margin:2px 0 0;color:var(--gold-bright);font-size:1.1rem;">Duelist Deck</h3>
+        </div>
+        <button class="btn-ghost sm" id="closeDuelistDeckBtn">✕</button>
+      </div>
+      <div id="duelistDeckSummary" class="status-box" style="margin-bottom:10px;"></div>
+      <div id="duelistDeckList" class="duelist-deck-list"></div>
+      <div class="btn-row" style="justify-content:flex-end;margin-top:12px;">
+        <button class="btn-gold sm hidden" id="duelistModalFightBtn">⚔️ Duel in Arena</button>
+        <button class="btn-ghost sm" id="duelistModalCloseBtn2">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="i18n.js?v=20261204x"></script>
+  <script src="fx.js?v=20261204x"></script>
+  <script src="app.js?v=20261204x"></script>
+  <script src="deckmgr.js?v=20261204x"></script>
+  <script src="pve.js?v=20261204x"></script>
+  <script src="vip.js?v=20261204x"></script>
+  <script src="livepvp.js?v=20261204x"></script>
+  <script src="timers.js?v=20261204x"></script>
 </body>
 </html>

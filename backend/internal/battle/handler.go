@@ -32,3 +32,16 @@ func (h *Handler) ListLogs(c *fiber.Ctx) error {
 	}
 	return c.JSON(fiber.Map{"duels": logs})
 }
+
+func (h *Handler) ListAnimeDuelists(c *fiber.Ctx) error {
+	duelists, unlockedCount, unlockedEditions, err := h.svc.ListAnimeDuelists(c.Context())
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	return c.JSON(fiber.Map{
+		"duelists":          duelists,
+		"unlocked_count":    unlockedCount,
+		"total_count":       len(duelists),
+		"unlocked_editions": unlockedEditions,
+	})
+}

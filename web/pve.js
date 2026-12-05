@@ -74,10 +74,11 @@
       div.querySelector('.duel-now-btn').onclick = () => {
         playSFX('click');
         if (typeof activeZoneId !== 'undefined') activeZoneId = sz.zone_id;
+        if (typeof activeDuelistId !== 'undefined') activeDuelistId = '';
         if (typeof populateRivalsForZone === 'function') populateRivalsForZone(sz.zone_id);
         const sel = $('rivalSelect');
         if (sel) {
-          sel.value = String(sz.subzone_id);
+          sel.value = `sz:${sz.subzone_id}`;
           sel.dispatchEvent(new Event('change'));
         }
         if (typeof switchTab === 'function') switchTab('farm');
@@ -343,5 +344,159 @@
     } catch (e) { box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`; }
   }
 
-  window.PvEHub = { loadPveCampaign, loadPveTower, loadPveRaid, loadPvePuzzles };
+  // ---------- 5. ANIME DUELISTS ROSTER (v1.0 EDITION UNLOCK GATING) ----------
+  let animeDuelistsCache = [];
+  let duelistEraFilter = 'all';
+  let modalDuelist = null;
+
+  function openDuelistDeckModal(d) {
+    modalDuelist = d;
+    const modal = $('duelistDeckModal');
+    if (!modal) return;
+    $('duelistDeckMeta').textContent = `${d.era.toUpperCase()} • ${d.arc.toUpperCase()}`;
+    $('duelistDeckTitle').textContent = `🎭 ${d.name} — ${d.archetype}`;
+    const reqBadges = (d.required_editions || []).map(code => {
+      const missing = (d.missing_editions || []).includes(code);
+      return `<span class="pve-pill ${missing ? '' : 'ok'}">${missing ? '🔒 ' : '✅ '}${escapeHtml(code)}</span>`;
+    }).join(' ');
+    $('duelistDeckSummary').innerHTML = `
+      <div style="display:flex;gap:12px;align-items:center;">
+        <img class="duelist-ace-img" src="${escapeHtml(d.ace_image_url || 'assets/card-back.jpg?v=ygo')}" alt="${escapeHtml(d.ace_card)}" />
+        <div style="min-width:0;flex:1;">
+          <strong style="color:var(--gold-bright);">${escapeHtml(d.title)}</strong>
+          <div class="muted" style="font-size:0.78rem;margin:3px 0 6px;">Ace Card: <strong style="color:#fff;">${escapeHtml(d.ace_card)}</strong> • Tier ${d.tier}</div>
+          <div class="btn-row" style="flex-wrap:wrap;gap:4px;">${reqBadges}</div>
+          ${d.unlocked ? '' : `<div style="color:#fca5a5;font-size:0.76rem;margin-top:6px;">🔒 Locked in Version 1.0 — requires expansion(s): ${escapeHtml((d.missing_editions || []).join(', '))}</div>`}
+        </div>
+      </div>
+    `;
+    const counts = new Map();
+    (d.deck || []).forEach(name => counts.set(name, (counts.get(name) || 0) + 1));
+    $('duelistDeckList').innerHTML = [...counts.entries()].map(([name, qty]) =>
+      `<div class="duelist-deck-row"><span>${escapeHtml(name)}</span><strong style="color:var(--gold-bright);">x${qty}</strong></div>`
+    ).join('');
+
+    const fightBtn = $('duelistModalFightBtn');
+    if (fightBtn) {
+      fightBtn.classList.toggle('hidden', !d.unlocked);
+    }
+    modal.classList.remove('hidden');
+  }
+
+  function launchAnimeDuelist(d) {
+    if (!d || !d.unlocked) return;
+    playSFX('click');
+    $('duelistDeckModal')?.classList.add('hidden');
+    if (typeof window.selectAnimeDuelistForArena === 'function') window.selectAnimeDuelistForArena(d);
+    if (typeof switchTab === 'function') switchTab('farm');
+    document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    toast(`🎭 Ready to duel ${d.name} (${d.ace_card}) in the Duel Arena!`);
+  }
+
+  function renderAnimeDuelistsGrid() {
+    const box = $('animeDuelistsGrid');
+    if (!box) return;
+    const q = ($('duelistSearchInput')?.value || '').trim().toLowerCase();
+
+    const filtered = animeDuelistsCache.filter(d => {
+      if (duelistEraFilter === 'unlocked' && !d.unlocked) return false;
+      if (duelistEraFilter === 'locked' && d.unlocked) return false;
+      if (!['all', 'unlocked', 'locked'].includes(duelistEraFilter) && d.era !== duelistEraFilter) return false;
+      if (q) {
+        const hay = `${d.name} ${d.title} ${d.era} ${d.arc} ${d.archetype} ${d.ace_card} ${(d.required_editions || []).join(' ')}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    box.innerHTML = '';
+    if (!filtered.length) {
+      box.innerHTML = '<div class="chamfer-panel muted" style="grid-column:1/-1;text-align:center;padding:26px;">No anime duelists match the current filter.</div>';
+      return;
+    }
+
+    filtered.forEach(d => {
+      const div = document.createElement('div');
+      div.className = `pve-card duelist-card ${d.unlocked ? 'unlocked-duelist' : 'locked-duelist'}`;
+      const edBadges = (d.required_editions || []).map(code => {
+        const miss = (d.missing_editions || []).includes(code);
+        return `<span class="pve-pill ${miss ? '' : 'ok'}">${miss ? '🔒 ' : ''}${escapeHtml(code)}</span>`;
+      }).join('');
+      const previewCards = [...new Set(d.deck || [])].slice(0, 4).map(c => `<span class="sd-chip">${escapeHtml(c)}</span>`).join('');
+
+      div.innerHTML = `
+        <div class="duelist-top">
+          <img class="duelist-ace-img" src="${escapeHtml(d.ace_image_url || 'assets/card-back.jpg?v=ygo')}" alt="${escapeHtml(d.ace_card)}" loading="lazy" />
+          <div style="min-width:0;flex:1;">
+            <div class="row-between" style="gap:6px;">
+              <strong class="cinzel" style="font-size:0.95rem;color:${d.unlocked ? 'var(--gold-bright)' : '#94a3b8'};">${escapeHtml(d.name)}</strong>
+              <span class="pve-pill ${d.unlocked ? 'ok' : ''}">${d.unlocked ? '✅ v1.0' : '🔒 LOCKED'}</span>
+            </div>
+            <div class="muted" style="font-size:0.74rem;margin-top:2px;">${escapeHtml(d.era)} • ${escapeHtml(d.arc)}</div>
+            <div style="font-size:0.76rem;color:var(--cyan);margin-top:3px;">${escapeHtml(d.archetype)} • Tier ${d.tier}</div>
+            <div class="muted" style="font-size:0.72rem;margin-top:2px;">Ace: <strong style="color:#e2e8f0;">${escapeHtml(d.ace_card)}</strong></div>
+          </div>
+        </div>
+        <div class="sd-highlights" style="margin:8px 0;">${previewCards}</div>
+        <div class="btn-row" style="flex-wrap:wrap;gap:4px;margin-bottom:8px;">${edBadges}</div>
+        <div class="row-between" style="gap:6px;margin-top:auto;">
+          <button class="btn-ghost sm view-deck-btn">📜 View Deck (${(d.deck || []).length})</button>
+          ${d.unlocked
+            ? '<button class="btn-gold sm duel-anime-btn">⚔️ Duel in Arena</button>'
+            : `<span class="muted" style="font-size:0.72rem;">🔒 Requires ${escapeHtml((d.missing_editions || []).join(', '))}</span>`}
+        </div>
+      `;
+      div.querySelector('.view-deck-btn').onclick = () => openDuelistDeckModal(d);
+      const fightBtn = div.querySelector('.duel-anime-btn');
+      if (fightBtn) fightBtn.onclick = () => launchAnimeDuelist(d);
+      box.appendChild(div);
+    });
+  }
+
+  async function loadAnimeDuelists() {
+    try {
+      const res = await api('/pve/duelists');
+      animeDuelistsCache = res.duelists || [];
+      const unlocked = res.unlocked_count || 0;
+      const total = res.total_count || animeDuelistsCache.length;
+      const pct = total ? Math.round((unlocked / total) * 100) : 0;
+      if ($('duelistsUnlockedStat')) $('duelistsUnlockedStat').textContent = `${unlocked} / ${total}`;
+      if ($('duelistsEditionsStat')) $('duelistsEditionsStat').textContent = (res.unlocked_editions || ['LOB','MRD','SRL','PSV','LON','IOC']).join(' • ');
+      if ($('duelistsProgressFill')) $('duelistsProgressFill').style.width = `${pct}%`;
+      renderAnimeDuelistsGrid();
+      if (typeof window.populateRivalsForZone === 'function' && typeof activeZoneId !== 'undefined') {
+        window.populateRivalsForZone(activeZoneId);
+      }
+    } catch (e) {
+      const box = $('animeDuelistsGrid');
+      if (box) box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+  $('duelistEraFilters')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-era]');
+    if (!btn) return;
+    playSFX('click');
+    duelistEraFilter = btn.dataset.era;
+    document.querySelectorAll('#duelistEraFilters .filter-pill').forEach(b => b.classList.toggle('active', b === btn));
+    renderAnimeDuelistsGrid();
+  });
+  $('duelistSearchInput')?.addEventListener('input', renderAnimeDuelistsGrid);
+  $('closeDuelistDeckBtn')?.addEventListener('click', () => $('duelistDeckModal')?.classList.add('hidden'));
+  $('duelistModalCloseBtn2')?.addEventListener('click', () => $('duelistDeckModal')?.classList.add('hidden'));
+  $('duelistDeckModal')?.addEventListener('click', (e) => {
+    if (e.target.id === 'duelistDeckModal') e.currentTarget.classList.add('hidden');
+  });
+  $('duelistModalFightBtn')?.addEventListener('click', () => {
+    if (modalDuelist) launchAnimeDuelist(modalDuelist);
+  });
+
+  window.PvEHub = {
+    loadPveCampaign,
+    loadPveTower,
+    loadPveRaid,
+    loadPvePuzzles,
+    loadAnimeDuelists,
+    getUnlockedDuelists: () => animeDuelistsCache.filter(d => d.unlocked),
+  };
 })();
