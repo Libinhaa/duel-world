@@ -176,9 +176,9 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 	_, err = tx.Exec(ctx, `
 		UPDATE account_wallets SET
 			duel_points=duel_points+$1,card_dust=card_dust+$2,
-			card_fragments=card_fragments+$3,shadow_essence=shadow_essence+$4,updated_at=NOW()
-		WHERE account_id=$5`,
-		reward.DuelPoints, reward.CardDust, reward.CardFragments, reward.ShadowEssence, accountID)
+			shadow_essence=shadow_essence+$3,updated_at=NOW()
+		WHERE account_id=$4`,
+		reward.DuelPoints, reward.CardDust, reward.ShadowEssence, accountID)
 	if err != nil {
 		return nil, err
 	}
@@ -261,10 +261,11 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 }
 
 func (s *Service) calcRewards(hours, speed float64) *FarmReward {
+	// Millennium Shards consolidated into Card Dust (10 base + 5 merged = 15 Dust/hr)
 	r := &FarmReward{
 		DuelPoints:    int64(hours * speed * 500),
-		CardDust:      int64(hours * speed * 10),
-		CardFragments: int64(hours * speed * 5),
+		CardDust:      int64(hours * speed * 15),
+		CardFragments: 0,
 		ShadowEssence: int64(hours * speed * 1),
 	}
 	drops := hours * speed * 0.5

@@ -321,7 +321,6 @@ async function refreshHUD() {
     document.getElementById('hudDP').textContent = h.duel_points.toLocaleString();
     document.getElementById('hudSC').textContent = h.soul_crystals.toLocaleString();
     document.getElementById('hudDust').textContent = h.card_dust.toLocaleString();
-    document.getElementById('hudFrags').textContent = h.card_fragments.toLocaleString();
     document.getElementById('hudEssence').textContent = h.shadow_essence.toLocaleString();
     document.getElementById('hudUSD').textContent = `$${(h.rmt_usd_cents / 100).toFixed(2)}`;
     document.getElementById('hudPassTier').textContent = `${(h.duel_pass_tier || 'free').toUpperCase()} PASS`;
@@ -1353,6 +1352,30 @@ function updateSelectedEditionUI() {
   document.getElementById('openPackSCBtn').textContent = `💎 ${ed.code} PREMIUM (${ed.pack_cost_sc} SC)`;
 }
 
+function rarityClass(rarity) {
+  const r = String(rarity || 'Common').toLowerCase();
+  if (r.includes('secret')) return 'rarity-secret';
+  if (r.includes('ultra')) return 'rarity-ultra';
+  if (r.includes('super')) return 'rarity-super';
+  if (r.includes('rare')) return 'rarity-rare';
+  return 'rarity-common';
+}
+
+function rarityGlowClass(rarity) {
+  const r = String(rarity || '').toLowerCase();
+  if (r.includes('secret')) return 'rarity-glow-secret';
+  if (r.includes('ultra')) return 'rarity-glow-ultra';
+  return '';
+}
+
+function formatCraftLabel(cc) {
+  if (!cc) return 'Craft';
+  const parts = [`${cc.dust} CP`];
+  if (cc.essence > 0) parts.push(`${cc.essence} ESS`);
+  if (cc.dp > 0) parts.push(`${cc.dp} DP`);
+  return `Craft (${parts.join(' • ')})`;
+}
+
 async function openPack(currency) {
   window.DuelSFX.packTear();
   const foil = document.getElementById('packFoilImg');
@@ -1364,19 +1387,24 @@ async function openPack(currency) {
     const { cards } = await api('/cards/open-pack', 'POST', { currency, edition_code: selectedEdition.code, archetype });
     const grid = document.getElementById('packResultsGrid');
     grid.innerHTML = '';
+    let hitChase = false;
     (cards || []).forEach((c, idx) => {
+      const rar = c.rarity || 'Common';
+      if (/ultra|secret/i.test(rar)) hitChase = true;
       const el = document.createElement('div');
-      el.className = `ygo-card pack-reveal ${c.attribute ? 'attr-' + c.attribute : ''}`;
+      el.className = `ygo-card pack-reveal ${c.attribute ? 'attr-' + c.attribute : ''} ${rarityGlowClass(rar)}`;
       el.style.animationDelay = `${idx * 120}ms`;
       el.innerHTML = `
-        <img src="${c.image_url_small || ''}" alt="${c.name}" />
-        <div class="name">${c.name}</div>
-        <div class="meta">${selectedEdition.code} • ${c.type}</div>
-        <div class="stats">${c.atk != null ? `ATK ${c.atk} / DEF ${c.def ?? '?'}` : c.race || ''}</div>
+        <img src="${escapeHtml(c.image_url_small || '')}" alt="${escapeHtml(c.name)}" />
+        <div class="card-rarity-row"><span class="rarity-badge ${rarityClass(rar)}">${escapeHtml(rar)}</span></div>
+        <div class="name">${escapeHtml(c.name)}</div>
+        <div class="meta">${escapeHtml(selectedEdition.code)} • ${escapeHtml(c.type)}</div>
+        <div class="stats">${c.atk != null ? `ATK ${c.atk} / DEF ${c.def ?? '?'}` : escapeHtml(c.race || '')}</div>
       `;
       el.onclick = () => openCardModal(c);
       grid.appendChild(el);
     });
+    if (hitChase) playSFX('victory');
     toast(`Pulled ${cards.length} cards from [${selectedEdition.code}] ${selectedEdition.set_name}!`);
     refreshHUD(); loadMyCards();
   } catch (e) { toast(e.message); }
@@ -1392,15 +1420,24 @@ async function loadMyCards() {
   if (!data || !data.length) { grid.innerHTML = '<div class="muted">Your vault is empty — tear open a Booster Pack above!</div>'; return; }
   data.forEach(pc => {
     const c = pc.card || {};
+    const rar = c.rarity || 'Common';
+    const dustYield = c.disenchant_dust || 5;
+    const ne = pc.next_evolve || null;
+    const foilLevel = pc.foil_level || 0;
     const el = document.createElement('div');
-    el.className = `ygo-card ${c.attribute ? 'attr-' + c.attribute : ''}`;
+    el.className = `ygo-card ${c.attribute ? 'attr-' + c.attribute : ''} ${rarityGlowClass(rar)}`;
+    const foilHtml = foilLevel > 0 ? `<span class="foil-badge">✦ ${escapeHtml(pc.foil_tier_name || ('Foil ' + foilLevel))} (+${foilLevel * 5}%)</span>` : '';
+    const evolveBtnHtml = ne
+      ? `<button class="btn-cyan sm evolve-btn" title="Burns ${ne.copies_to_burn} duplicate(s) + ${ne.essence_cost} ESS + ${ne.dp_cost} DP">🔮 Evolve (-${ne.copies_to_burn}x)</button>`
+      : `<span class="foil-badge">✦ MAX FOIL</span>`;
     el.innerHTML = `
       <img src="${escapeHtml(c.image_url_small || '')}" alt="${escapeHtml(c.name || '')}" loading="lazy" />
+      <div class="card-rarity-row"><span class="rarity-badge ${rarityClass(rar)}">${escapeHtml(rar)}</span>${foilHtml}</div>
       <div class="name">${escapeHtml(c.name || '')} <span style="color:var(--gold-bright)">x${pc.quantity}</span></div>
       <div class="meta">${escapeHtml(c.type || '')}${c.archetype ? ' • ' + escapeHtml(c.archetype) : ''}</div>
       <div class="btn-row" style="margin-top:auto;flex-wrap:wrap;">
-        <button class="btn-ghost sm disenchant-btn">+25 Dust</button>
-        <button class="btn-cyan sm evolve-btn">🔮 Evolve</button>
+        <button class="btn-ghost sm disenchant-btn">+${dustYield} Dust</button>
+        ${evolveBtnHtml}
         <button class="btn-ghost sm dp-list-btn">List DP</button>
         <button class="btn-gold sm rmt-btn">List USD</button>
       </div>
@@ -1410,23 +1447,39 @@ async function loadMyCards() {
       const btn = e.currentTarget;
       const ok = await dwConfirm({
         title: 'Disenchant Card',
-        message: `Disenchant 1x ${c.name} for +25 Card Dust? This cannot be undone.`,
-        okLabel: 'Disenchant (+25 Dust)',
+        message: `Disenchant 1x ${c.name} (${rar}) for +${dustYield} Card Dust? This cannot be undone.`,
+        okLabel: `Disenchant (+${dustYield} Dust)`,
       });
       if (!ok) return;
       await withBtnLoading(btn, async () => {
-        try { await api('/cards/disenchant', 'POST', { card_id: pc.card_id, quantity: 1 }); toast('+25 Card Dust!'); refreshHUD(); loadMyCards(); }
-        catch (err) { toast(err.message); }
+        try {
+          const res = await api('/cards/disenchant', 'POST', { card_id: pc.card_id, quantity: 1 });
+          toast(`+${res.dust_awarded ?? dustYield} Card Dust!`);
+          refreshHUD(); loadMyCards();
+        } catch (err) { toast(err.message); }
       });
     };
-    el.querySelector('.evolve-btn').onclick = async (e) => {
-      e.stopPropagation();
-      const btn = e.currentTarget;
-      await withBtnLoading(btn, async () => {
-        try { const { evolution } = await api('/cards/evolve', 'POST', { card_id: pc.card_id }); playSFX('summon'); toast(`Evolved ${c.name} → ${evolution.foil_tier_name}!`); refreshHUD(); loadMyCards(); }
-        catch (err) { toast(err.message); }
-      });
-    };
+    const evBtn = el.querySelector('.evolve-btn');
+    if (evBtn && ne) {
+      evBtn.onclick = async (e) => {
+        e.stopPropagation();
+        const btn = e.currentTarget;
+        const ok = await dwConfirm({
+          title: 'Foil Evolution (Burns Duplicates)',
+          message: `Permanently burn ${ne.copies_to_burn} duplicate(s) of ${c.name} + ${ne.essence_cost} Shadow Essence + ${ne.dp_cost} DP to evolve into ${ne.tier_name} (+${ne.next_foil_level * 5}% ATK)?`,
+          okLabel: `Evolve → ${ne.tier_name}`,
+        });
+        if (!ok) return;
+        await withBtnLoading(btn, async () => {
+          try {
+            const { evolution } = await api('/cards/evolve', 'POST', { card_id: pc.card_id });
+            playSFX('summon');
+            toast(`Evolved ${c.name} → ${evolution.foil_tier_name} (burned ${evolution.copies_burned}x duplicate)!`);
+            refreshHUD(); loadMyCards();
+          } catch (err) { toast(err.message); }
+        });
+      };
+    }
     el.querySelector('.dp-list-btn').onclick = async (e) => {
       e.stopPropagation();
       const btn = e.currentTarget;
@@ -1497,26 +1550,30 @@ async function loadCards(newOffset = null) {
   const grid = document.getElementById('cardsGrid');
   grid.innerHTML = '';
   (data || []).forEach(c => {
+    const rar = c.rarity || 'Common';
+    const cc = c.craft_cost || { rarity: rar, dust: 60, essence: 0, dp: 150 };
+    const craftBtnText = formatCraftLabel(cc);
     const el = document.createElement('div');
-    el.className = `ygo-card ${c.attribute ? 'attr-' + c.attribute : ''}`;
+    el.className = `ygo-card ${c.attribute ? 'attr-' + c.attribute : ''} ${rarityGlowClass(rar)}`;
     el.innerHTML = `
       <img src="${escapeHtml(c.image_url_small || '')}" alt="${escapeHtml(c.name)}" loading="lazy" />
+      <div class="card-rarity-row"><span class="rarity-badge ${rarityClass(rar)}">${escapeHtml(rar)}</span></div>
       <div class="name">${escapeHtml(c.name)}</div>
       <div class="meta">${escapeHtml(c.type)}${c.archetype ? ' • ' + escapeHtml(c.archetype) : ''}</div>
       <div class="stats">${c.atk != null ? `ATK ${c.atk} / DEF ${c.def ?? '?'}` : escapeHtml(c.race || '')}</div>
-      <button class="btn-cyan sm craft-btn" style="margin-top:auto;">Craft (100 Dust)</button>
+      <button class="btn-cyan sm craft-btn" style="margin-top:auto;">${escapeHtml(craftBtnText)}</button>
     `;
     el.querySelector('.craft-btn').onclick = async (e) => {
       e.stopPropagation();
       const btn = e.currentTarget;
       const ok = await dwConfirm({
-        title: 'Craft Card',
-        message: `Spend 100 Card Dust to craft 1x ${c.name}?`,
-        okLabel: 'Craft (100 Dust)',
+        title: 'Craft Tradeable Card',
+        message: `Spend ${cc.dust} Card Dust, ${cc.essence} Shadow Essence, and ${cc.dp} DP to craft 1x tradeable ${c.name} (${rar})?`,
+        okLabel: craftBtnText,
       });
       if (!ok) return;
       await withBtnLoading(btn, async () => {
-        try { await api('/cards/craft', 'POST', { card_id: c.id }); toast(`Crafted ${c.name}!`); refreshHUD(); }
+        try { await api('/cards/craft', 'POST', { card_id: c.id }); toast(`Crafted tradeable ${c.name} (${rar})!`); refreshHUD(); }
         catch (err) { toast(err.message); }
       });
     };

@@ -17,9 +17,12 @@ type Card struct {
 	ImageURL    string    `json:"image_url"      db:"image_url"`
 	ImageSmall  string    `json:"image_url_small" db:"image_url_small"`
 	ImageArt    string    `json:"image_url_art"  db:"image_url_art"`
-	IsInPool    bool      `json:"is_in_pool"     db:"is_in_pool"`
-	SeasonAdded *int      `json:"season_added"   db:"season_added"`
-	SyncedAt    time.Time `json:"synced_at"      db:"synced_at"`
+	IsInPool       bool       `json:"is_in_pool"     db:"is_in_pool"`
+	SeasonAdded    *int       `json:"season_added"   db:"season_added"`
+	SyncedAt       time.Time  `json:"synced_at"      db:"synced_at"`
+	Rarity         RarityTier `json:"rarity,omitempty"`
+	DisenchantDust int64      `json:"disenchant_dust,omitempty"`
+	CraftCost      *CraftCost `json:"craft_cost,omitempty"`
 }
 
 // YGOProDeck API types
@@ -69,12 +72,15 @@ type ygoDBVersion struct {
 }
 
 type PlayerCard struct {
-	ID         string    `json:"id"`
-	AccountID  string    `json:"account_id"`
-	CardID     int64     `json:"card_id"`
-	Quantity   int       `json:"quantity"`
-	Card       *Card     `json:"card,omitempty"`
-	ObtainedAt time.Time `json:"obtained_at"`
+	ID           string             `json:"id"`
+	AccountID    string             `json:"account_id"`
+	CardID       int64              `json:"card_id"`
+	Quantity     int                `json:"quantity"`
+	FoilLevel    int                `json:"foil_level"`
+	FoilTierName string             `json:"foil_tier_name,omitempty"`
+	NextEvolve   *FoilEvolutionSpec `json:"next_evolve,omitempty"`
+	Card         *Card              `json:"card,omitempty"`
+	ObtainedAt   time.Time          `json:"obtained_at"`
 }
 
 type Deck struct {

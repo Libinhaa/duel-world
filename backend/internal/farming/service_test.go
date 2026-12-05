@@ -8,11 +8,11 @@ func TestCalcRewards(t *testing.T) {
 	if r.DuelPoints != 3000 {
 		t.Fatalf("expected 3000 DP, got %d", r.DuelPoints)
 	}
-	if r.CardDust != 60 {
-		t.Fatalf("expected 60 dust, got %d", r.CardDust)
+	if r.CardDust != 90 {
+		t.Fatalf("expected 90 dust (consolidated shards), got %d", r.CardDust)
 	}
-	if r.CardFragments != 30 {
-		t.Fatalf("expected 30 fragments, got %d", r.CardFragments)
+	if r.CardFragments != 0 {
+		t.Fatalf("expected 0 legacy fragments after currency consolidation, got %d", r.CardFragments)
 	}
 	if r.ShadowEssence != 6 {
 		t.Fatalf("expected 6 essence, got %d", r.ShadowEssence)

@@ -102,11 +102,11 @@ func (h *Handler) DisenchantCard(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid request body")
 	}
-	dust, err := h.svc.DisenchantCard(c.Context(), c.Locals("account_id").(string), req.CardID, req.Quantity)
+	dust, rarity, err := h.svc.DisenchantCard(c.Context(), c.Locals("account_id").(string), req.CardID, req.Quantity)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	return c.JSON(fiber.Map{"dust_awarded": dust})
+	return c.JSON(fiber.Map{"dust_awarded": dust, "rarity": rarity})
 }
 
 func (h *Handler) CraftCard(c *fiber.Ctx) error {
@@ -114,11 +114,11 @@ func (h *Handler) CraftCard(c *fiber.Ctx) error {
 	if err := c.BodyParser(&req); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid request body")
 	}
-	card, err := h.svc.CraftCard(c.Context(), c.Locals("account_id").(string), req.CardID)
+	card, cost, err := h.svc.CraftCard(c.Context(), c.Locals("account_id").(string), req.CardID)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	return c.JSON(fiber.Map{"card": card})
+	return c.JSON(fiber.Map{"card": card, "craft_cost": cost})
 }
 
 func (h *Handler) ListStarterDecks(c *fiber.Ctx) error {

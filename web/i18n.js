@@ -805,6 +805,15 @@
     [/^🔒 Locked in Version 1\.0 — requires expansion\(s\): (.+)$/, '🔒 Bloqueado na Versão 1.0 — requer expansão(ões): $1', '🔒 Bloqueado en la Versión 1.0 — requiere expansión(es): $1'],
     [/^📜 View Deck \((\d+)\)$/, '📜 Ver Deck ($1)', '📜 Ver Mazo ($1)'],
     [/^Anime Duelists \(v1\.0 — Ascending Difficulty\)$/, 'Duelistas do Anime (v1.0 — Dificuldade Crescente)', 'Duelistas del Anime (v1.0 — Dificultad Creciente)'],
+    [/^Craft Tradeable Card$/, 'Forjar Carta Negociável', 'Crear Carta Intercambiable'],
+    [/^Foil Evolution \(Burns Duplicates\)$/, 'Evolução Foil (Consome Cópias)', 'Evolución Foil (Consume Copias)'],
+    [/^🔮 Evolve \(-(\d+)x\)$/, '🔮 Evoluir (-$1x)', '🔮 Evolucionar (-$1x)'],
+    [/^\+(\d+) Dust$/, '+$1 Pó', '+$1 Polvo'],
+    [/^Disenchant \(\+(\d+) Dust\)$/, 'Desencantar (+$1 Pó)', 'Desencantar (+$1 Polvo)'],
+    [/^Disenchant 1x (.+) \((.+)\) for \+(\d+) Card Dust\? This cannot be undone\.$/, 'Desencantar 1x $1 ($2) por +$3 Pó de Carta? Isso não pode ser desfeito.', '¿Desencantar 1x $1 ($2) por +$3 Polvo de Carta? Esto no se puede deshacer.'],
+    [/^Spend (\d+) Card Dust, (\d+) Shadow Essence, and (\d+) DP to craft 1x tradeable (.+) \((.+)\)\?$/, 'Gastar $1 Pó de Carta, $2 Essência Sombria e $3 DP para forjar 1x $4 negociável ($5)?', '¿Gastar $1 Polvo de Carta, $2 Esencia Sombría y $3 DP para crear 1x $4 intercambiable ($5)?'],
+    [/^Permanently burn (\d+) duplicate\(s\) of (.+) \+ (\d+) Shadow Essence \+ (\d+) DP to evolve into (.+) \(\+(\d+)% ATK\)\?$/, 'Consumir permanentemente $1 cópia(s) de $2 + $3 Essência Sombria + $4 DP para evoluir para $5 (+$6% ATQ)?', '¿Consumir permanentemente $1 copia(s) de $2 + $3 Esencia Sombría + $4 DP para evolucionar a $5 (+$6% ATQ)?'],
+    [/^Craft \((.+)\)$/, 'Forjar ($1)', 'Crear ($1)'],
     [/^delete deck "(.+)"\? This cannot be undone\.$/i, 'Excluir o deck "$1"? Isso não pode ser desfeito.', '¿Eliminar el mazo "$1"? Esto no se puede deshacer.'],
   ];
 

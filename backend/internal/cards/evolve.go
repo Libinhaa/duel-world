@@ -14,11 +14,13 @@ type EvolveRequest struct {
 }
 
 type EvolveResult struct {
-	CardID        int64  `json:"card_id"`
-	NewFoilLevel  int    `json:"new_foil_level"`
-	FoilTierName  string `json:"foil_tier_name"`
-	EssenceSpent  int64  `json:"essence_spent"`
-	DPSpent       int64  `json:"dp_spent"`
+	CardID       int64  `json:"card_id"`
+	NewFoilLevel int    `json:"new_foil_level"`
+	FoilTierName string `json:"foil_tier_name"`
+	CopiesBurned int    `json:"copies_burned"`
+	RemainingQty int    `json:"remaining_qty"`
+	EssenceSpent int64  `json:"essence_spent"`
+	DPSpent      int64  `json:"dp_spent"`
 }
 
 var foilTierNames = []string{
@@ -30,7 +32,8 @@ var foilTierNames = []string{
 	"Ultimate Prismatic",
 }
 
-// EvolveCard spends Shadow Essence + DP to upgrade an owned card's foil_level (0 -> 5).
+// EvolveCard permanently burns duplicate copies of the card + Shadow Essence + DP
+// to ascend an owned card's foil_level (0 -> 5), acting as a durable supply sink.
 func (s *Service) EvolveCard(ctx context.Context, accountID string, cardID int64) (*EvolveResult, error) {
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
@@ -38,36 +41,41 @@ func (s *Service) EvolveCard(ctx context.Context, accountID string, cardID int64
 	}
 	defer tx.Rollback(ctx)
 
-	var currentFoil int
+	var pcID string
+	var ownedQty, currentFoil int
 	err = tx.QueryRow(ctx, `
-		SELECT foil_level FROM player_cards
-		WHERE account_id = $1 AND card_id = $2 FOR UPDATE`,
+		SELECT id::text, quantity, foil_level FROM player_cards
+		WHERE account_id = $1 AND card_id = $2
+		ORDER BY foil_level DESC, quantity DESC LIMIT 1 FOR UPDATE`,
 		accountID, cardID,
-	).Scan(&currentFoil)
+	).Scan(&pcID, &ownedQty, &currentFoil)
 	if err != nil {
 		return nil, fmt.Errorf("card not owned")
 	}
-	if currentFoil >= maxFoilLevel {
+
+	spec := FoilEvolutionSpecFor(currentFoil)
+	if spec == nil {
 		return nil, fmt.Errorf("card is already at maximum Ultimate Prismatic evolution")
 	}
-
-	nextFoil := currentFoil + 1
-	essenceCost := int64(nextFoil * 5)
-	dpCost := int64(nextFoil * 250)
+	if ownedQty < spec.MinOwned {
+		return nil, fmt.Errorf("need %d copies owned to evolve to %s (permanently burns %d duplicate(s); you have %d)",
+			spec.MinOwned, spec.TierName, spec.CopiesToBurn, ownedQty)
+	}
 
 	tag, err := tx.Exec(ctx, `
 		UPDATE account_wallets
 		SET shadow_essence = shadow_essence - $1, duel_points = duel_points - $2, updated_at = NOW()
 		WHERE account_id = $3 AND shadow_essence >= $1 AND duel_points >= $2`,
-		essenceCost, dpCost, accountID,
+		spec.EssenceCost, spec.DPCost, accountID,
 	)
 	if err != nil || tag.RowsAffected() == 0 {
-		return nil, fmt.Errorf("need %d Shadow Essence and %d DP to evolve to %s", essenceCost, dpCost, foilTierNames[nextFoil])
+		return nil, fmt.Errorf("need %d duplicate(s), %d Shadow Essence, and %d DP to evolve to %s",
+			spec.CopiesToBurn, spec.EssenceCost, spec.DPCost, spec.TierName)
 	}
 
 	if _, err := tx.Exec(ctx, `
-		UPDATE player_cards SET foil_level = $1 WHERE account_id = $2 AND card_id = $3`,
-		nextFoil, accountID, cardID,
+		UPDATE player_cards SET foil_level = $1, quantity = quantity - $2 WHERE id = $3`,
+		spec.NextFoilLevel, spec.CopiesToBurn, pcID,
 	); err != nil {
 		return nil, err
 	}
@@ -78,10 +86,12 @@ func (s *Service) EvolveCard(ctx context.Context, accountID string, cardID int64
 
 	return &EvolveResult{
 		CardID:       cardID,
-		NewFoilLevel: nextFoil,
-		FoilTierName: foilTierNames[nextFoil],
-		EssenceSpent: essenceCost,
-		DPSpent:      dpCost,
+		NewFoilLevel: spec.NextFoilLevel,
+		FoilTierName: spec.TierName,
+		CopiesBurned: spec.CopiesToBurn,
+		RemainingQty: ownedQty - spec.CopiesToBurn,
+		EssenceSpent: spec.EssenceCost,
+		DPSpent:      spec.DPCost,
 	}, nil
 }
 

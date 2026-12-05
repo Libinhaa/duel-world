@@ -73,7 +73,83 @@ func (s *Service) ListCards(ctx context.Context, archetype, attribute, cardType,
 	if err := rows.Err(); err != nil {
 		return nil, 0, err
 	}
+	s.attachEconomyMetadata(ctx, out)
 	return out, total, nil
+}
+
+func (s *Service) resolveCardRarities(ctx context.Context, cardIDs []int64) map[int64]RarityTier {
+	out := make(map[int64]RarityTier, len(cardIDs))
+	if s.db == nil || len(cardIDs) == 0 {
+		return out
+	}
+	// Prefer highest canonical rarity across unlocked editions; fall back to any set if card is future-edition only.
+	rows, err := s.db.Query(ctx, `
+		SELECT csm.card_id, COALESCE(csm.set_rarity, ''), COALESCE(e.is_unlocked, FALSE)
+		FROM card_set_membership csm
+		LEFT JOIN editions e ON e.set_name = csm.set_name
+		WHERE csm.card_id = ANY($1)`, cardIDs)
+	if err != nil {
+		return out
+	}
+	defer rows.Close()
+
+	unlockedBest := map[int64]RarityTier{}
+	anyBest := map[int64]RarityTier{}
+	for rows.Next() {
+		var cid int64
+		var raw string
+		var unlocked bool
+		if rows.Scan(&cid, &raw, &unlocked) != nil {
+			continue
+		}
+		tier := NormalizeRarityTier(raw)
+		if cur, ok := anyBest[cid]; !ok || RarityRank(tier) > RarityRank(cur) {
+			anyBest[cid] = tier
+		}
+		if unlocked {
+			if cur, ok := unlockedBest[cid]; !ok || RarityRank(tier) > RarityRank(cur) {
+				unlockedBest[cid] = tier
+			}
+		}
+	}
+	for _, cid := range cardIDs {
+		if t, ok := unlockedBest[cid]; ok {
+			out[cid] = t
+		} else if t, ok := anyBest[cid]; ok {
+			out[cid] = t
+		} else {
+			out[cid] = RarityCommon
+		}
+	}
+	return out
+}
+
+func applyEconomyToCard(c *Card, r RarityTier) {
+	if c == nil {
+		return
+	}
+	if r == "" {
+		r = RarityCommon
+	}
+	cc := CraftCostForRarity(r)
+	c.Rarity = r
+	c.DisenchantDust = DisenchantDustForRarity(r)
+	c.CraftCost = &cc
+}
+
+func (s *Service) attachEconomyMetadata(ctx context.Context, list []Card) {
+	if len(list) == 0 {
+		return
+	}
+	ids := make([]int64, len(list))
+	for i := range list {
+		ids[i] = list[i].ID
+	}
+	rarities := s.resolveCardRarities(ctx, ids)
+	for i := range list {
+		r := rarities[list[i].ID]
+		applyEconomyToCard(&list[i], r)
+	}
 }
 
 func (s *Service) GetCard(ctx context.Context, id int64) (*Card, error) {
@@ -85,12 +161,17 @@ func (s *Service) GetCard(ctx context.Context, id int64) (*Card, error) {
 	).Scan(&c.ID,&c.Name,&c.CardType,&c.Description,&c.ATK,&c.DEF,
 		&c.Level,&c.Race,&c.Attribute,&c.Archetype,&c.BanStatus,
 		&c.ImageURL,&c.ImageSmall,&c.ImageArt,&c.IsInPool,&c.SeasonAdded,&c.SyncedAt)
-	return &c, err
+	if err != nil {
+		return nil, err
+	}
+	rarities := s.resolveCardRarities(ctx, []int64{c.ID})
+	applyEconomyToCard(&c, rarities[c.ID])
+	return &c, nil
 }
 
 func (s *Service) GetPlayerCards(ctx context.Context, accountID string) ([]PlayerCard, error) {
 	rows, err := s.db.Query(ctx, `
-		SELECT pc.id,pc.account_id,pc.card_id,pc.quantity,pc.obtained_at,
+		SELECT pc.id,pc.account_id,pc.card_id,pc.quantity,pc.foil_level,pc.obtained_at,
 		       c.name,c.card_type,c.image_url,c.image_url_small,c.attribute,c.archetype
 		FROM player_cards pc JOIN cards c ON c.id=pc.card_id
 		WHERE pc.account_id=$1 ORDER BY c.name`, accountID)
@@ -99,13 +180,25 @@ func (s *Service) GetPlayerCards(ctx context.Context, accountID string) ([]Playe
 	}
 	defer rows.Close()
 	var out []PlayerCard
+	var ids []int64
 	for rows.Next() {
 		var pc PlayerCard
 		pc.Card = &Card{}
-		rows.Scan(&pc.ID,&pc.AccountID,&pc.CardID,&pc.Quantity,&pc.ObtainedAt,
+		if rows.Scan(&pc.ID,&pc.AccountID,&pc.CardID,&pc.Quantity,&pc.FoilLevel,&pc.ObtainedAt,
 			&pc.Card.Name,&pc.Card.CardType,&pc.Card.ImageURL,&pc.Card.ImageSmall,
-			&pc.Card.Attribute,&pc.Card.Archetype)
-		out = append(out, pc)
+			&pc.Card.Attribute,&pc.Card.Archetype) == nil {
+			pc.Card.ID = pc.CardID
+			if pc.FoilLevel >= 0 && pc.FoilLevel < len(foilTierNames) {
+				pc.FoilTierName = foilTierNames[pc.FoilLevel]
+			}
+			pc.NextEvolve = FoilEvolutionSpecFor(pc.FoilLevel)
+			out = append(out, pc)
+			ids = append(ids, pc.CardID)
+		}
+	}
+	rarities := s.resolveCardRarities(ctx, ids)
+	for i := range out {
+		applyEconomyToCard(out[i].Card, rarities[out[i].CardID])
 	}
 	return out, nil
 }

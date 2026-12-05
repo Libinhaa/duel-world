@@ -2025,3 +2025,67 @@ button:disabled {
   border: 1px solid rgba(148, 163, 184, 0.16);
   font-size: 0.78rem;
 }
+
+/* ==================== RARITY & FOIL ECONOMY BADGES ==================== */
+.card-rarity-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  margin: 4px 0 2px;
+  flex-wrap: wrap;
+}
+.rarity-badge {
+  display: inline-block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  padding: 1px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  background: rgba(30, 41, 59, 0.8);
+  color: #cbd5e1;
+}
+.rarity-badge.rarity-rare {
+  border-color: rgba(56, 189, 248, 0.65);
+  background: rgba(14, 116, 144, 0.35);
+  color: #7dd3fc;
+}
+.rarity-badge.rarity-super {
+  border-color: rgba(192, 132, 252, 0.72);
+  background: rgba(107, 33, 168, 0.38);
+  color: #e9d5ff;
+}
+.rarity-badge.rarity-ultra {
+  border-color: rgba(245, 185, 53, 0.85);
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.32), rgba(234, 179, 8, 0.18));
+  color: #fde047;
+  box-shadow: 0 0 8px rgba(245, 185, 53, 0.25);
+}
+.rarity-badge.rarity-secret {
+  border-color: rgba(244, 114, 182, 0.9);
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.38), rgba(56, 189, 248, 0.32), rgba(245, 185, 53, 0.35));
+  color: #fff;
+  box-shadow: 0 0 12px rgba(236, 72, 153, 0.4);
+}
+.foil-badge {
+  display: inline-block;
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 4px;
+  background: linear-gradient(135deg, rgba(56, 189, 248, 0.25), rgba(168, 85, 247, 0.28));
+  border: 1px solid rgba(192, 132, 252, 0.65);
+  color: #f5d0fe;
+}
+.ygo-card.rarity-glow-ultra {
+  border-color: rgba(245, 185, 53, 0.75);
+  box-shadow: 0 0 16px rgba(245, 185, 53, 0.24);
+}
+.ygo-card.rarity-glow-secret {
+  border-color: rgba(244, 114, 182, 0.85);
+  box-shadow: 0 0 22px rgba(236, 72, 153, 0.35);
+}

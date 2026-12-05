@@ -6,11 +6,9 @@ import (
 )
 
 const (
-	packCostDP      = 200
-	packCostSC      = 50
-	packCardCount   = 5
-	disenchantDust  = 25
-	craftCostDust   = 100
+	packCostDP    = 200
+	packCostSC    = 50
+	packCardCount = 5
 )
 
 type OpenPackRequest struct {
@@ -78,7 +76,8 @@ func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req Ope
 	}
 
 	q := `SELECT c.id, c.name, c.card_type, c.description, c.atk, c.def, c.level, c.race, c.attribute, c.archetype,
-	             c.ban_status, c.image_url, c.image_url_small, c.image_url_art, c.is_in_pool, c.season_added, c.synced_at
+	             c.ban_status, c.image_url, c.image_url_small, c.image_url_art, c.is_in_pool, c.season_added, c.synced_at,
+	             COALESCE(csm.set_rarity, '')
 	      FROM cards c
 	      JOIN card_set_membership csm ON csm.card_id = c.id
 	      WHERE csm.set_name = $1`
@@ -87,23 +86,39 @@ func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req Ope
 		q += ` AND c.archetype ILIKE $2`
 		args = append(args, "%"+req.Archetype+"%")
 	}
-	q += fmt.Sprintf(` ORDER BY RANDOM() LIMIT %d`, packCardCount)
 
 	rows, err := tx.Query(ctx, q, args...)
 	if err != nil {
 		return nil, err
 	}
-	var pulled []Card
+	buckets := map[RarityTier][]Card{}
+	totalPool := 0
 	for rows.Next() {
 		var c Card
+		var rawRarity string
 		if err := rows.Scan(&c.ID, &c.Name, &c.CardType, &c.Description, &c.ATK, &c.DEF,
 			&c.Level, &c.Race, &c.Attribute, &c.Archetype, &c.BanStatus,
-			&c.ImageURL, &c.ImageSmall, &c.ImageArt, &c.IsInPool, &c.SeasonAdded, &c.SyncedAt); err == nil {
-			pulled = append(pulled, c)
+			&c.ImageURL, &c.ImageSmall, &c.ImageArt, &c.IsInPool, &c.SeasonAdded, &c.SyncedAt, &rawRarity); err == nil {
+			tier := NormalizeRarityTier(rawRarity)
+			applyEconomyToCard(&c, tier)
+			buckets[tier] = append(buckets[tier], c)
+			totalPool++
 		}
 	}
 	rows.Close()
 
+	if totalPool == 0 {
+		return nil, fmt.Errorf("no cards available in database yet (sync may still be starting)")
+	}
+
+	// Roll 5 authentic TCG rarity-weighted pack slots (3 Common/Rare, 1 Rare+, 1 Chase Foil)
+	slotRarities := RollPackSlotRarities(req.Currency, nil)
+	pulled := make([]Card, 0, packCardCount)
+	for _, desired := range slotRarities {
+		if card, ok := pickFromRarityBuckets(buckets, desired, nil); ok {
+			pulled = append(pulled, card)
+		}
+	}
 	if len(pulled) == 0 {
 		return nil, fmt.Errorf("no cards available in database yet (sync may still be starting)")
 	}
@@ -127,14 +142,20 @@ func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req Ope
 	return pulled, tx.Commit(ctx)
 }
 
-// DisenchantCard converts owned copies into Card Dust.
-func (s *Service) DisenchantCard(ctx context.Context, accountID string, cardID int64, qty int) (int64, error) {
+// DisenchantCard permanently destroys owned copies in exchange for rarity-scaled Card Dust.
+func (s *Service) DisenchantCard(ctx context.Context, accountID string, cardID int64, qty int) (int64, RarityTier, error) {
 	if qty <= 0 {
 		qty = 1
 	}
+	rarity := s.resolveCardRarities(ctx, []int64{cardID})[cardID]
+	if rarity == "" {
+		rarity = RarityCommon
+	}
+	perCopyDust := DisenchantDustForRarity(rarity)
+
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
-		return 0, err
+		return 0, rarity, err
 	}
 	defer tx.Rollback(ctx)
 
@@ -145,7 +166,7 @@ func (s *Service) DisenchantCard(ctx context.Context, accountID string, cardID i
 		ORDER BY quantity DESC LIMIT 1 FOR UPDATE`,
 		accountID, cardID,
 	).Scan(&pcID, &owned); err != nil || owned < qty {
-		return 0, fmt.Errorf("insufficient copies owned")
+		return 0, rarity, fmt.Errorf("insufficient copies owned")
 	}
 
 	if owned == qty {
@@ -154,62 +175,78 @@ func (s *Service) DisenchantCard(ctx context.Context, accountID string, cardID i
 		_, err = tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity - $1 WHERE id = $2`, qty, pcID)
 	}
 	if err != nil {
-		return 0, err
+		return 0, rarity, err
 	}
 
-	dustAwarded := int64(qty * disenchantDust)
+	dustAwarded := int64(qty) * perCopyDust
 	if _, err := tx.Exec(ctx, `
 		UPDATE account_wallets SET card_dust = card_dust + $1, updated_at = NOW()
 		WHERE account_id = $2`, dustAwarded, accountID); err != nil {
-		return 0, err
+		return 0, rarity, err
 	}
 
-	return dustAwarded, tx.Commit(ctx)
+	return dustAwarded, rarity, tx.Commit(ctx)
 }
 
-// CraftCard spends 100 Card Dust to craft any unlocked, non-Forbidden card from the current pool.
-func (s *Service) CraftCard(ctx context.Context, accountID string, cardID int64) (*Card, error) {
+// CraftCard spends rarity-scaled Card Dust + Shadow Essence + DP to forge 1 tradeable copy
+// of any unlocked, non-Forbidden card, establishing a healthy player-market price floor.
+func (s *Service) CraftCard(ctx context.Context, accountID string, cardID int64) (*Card, CraftCost, error) {
 	card, err := s.GetCard(ctx, cardID)
 	if err != nil {
-		return nil, fmt.Errorf("card not found")
+		return nil, CraftCost{}, fmt.Errorf("card not found")
 	}
 	var inPool bool
 	var banStatus string
 	if err := s.db.QueryRow(ctx, `SELECT is_in_pool, ban_status FROM cards WHERE id = $1`, cardID).Scan(&inPool, &banStatus); err != nil || !inPool {
-		return nil, fmt.Errorf("card is locked to a future expansion and cannot be crafted yet")
+		return nil, CraftCost{}, fmt.Errorf("card is locked to a future expansion and cannot be crafted yet")
 	}
 	if banStatus == "Forbidden" {
-		return nil, fmt.Errorf("Forbidden cards cannot be crafted")
+		return nil, CraftCost{}, fmt.Errorf("Forbidden cards cannot be crafted")
 	}
+
+	rarity := card.Rarity
+	if rarity == "" {
+		rarity = RarityCommon
+	}
+	cost := CraftCostForRarity(rarity)
 
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
-		return nil, err
+		return nil, cost, err
 	}
 	defer tx.Rollback(ctx)
 
 	tag, err := tx.Exec(ctx, `
-		UPDATE account_wallets SET card_dust = card_dust - $1, updated_at = NOW()
-		WHERE account_id = $2 AND card_dust >= $1`, craftCostDust, accountID)
+		UPDATE account_wallets
+		SET card_dust = card_dust - $1,
+		    shadow_essence = shadow_essence - $2,
+		    duel_points = duel_points - $3,
+		    updated_at = NOW()
+		WHERE account_id = $4
+		  AND card_dust >= $1
+		  AND shadow_essence >= $2
+		  AND duel_points >= $3`,
+		cost.Dust, cost.Essence, cost.DP, accountID)
 	if err != nil || tag.RowsAffected() == 0 {
-		return nil, fmt.Errorf("insufficient Card Dust (need %d Dust)", craftCostDust)
+		return nil, cost, fmt.Errorf("insufficient resources to craft %s (%s): need %d Dust, %d Shadow Essence, and %d DP",
+			card.Name, cost.Rarity, cost.Dust, cost.Essence, cost.DP)
 	}
 
 	utag, err := tx.Exec(ctx, `
 		UPDATE player_cards SET quantity = quantity + 1
 		WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, cardID)
 	if err != nil {
-		return nil, err
+		return nil, cost, err
 	}
 	if utag.RowsAffected() == 0 {
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable)
 			VALUES ($1, $2, 1, TRUE)`, accountID, cardID); err != nil {
-			return nil, err
+			return nil, cost, err
 		}
 	}
 
-	return card, tx.Commit(ctx)
+	return card, cost, tx.Commit(ctx)
 }
 
 // ClaimStarterDeck grants a balanced one-time 40-card Season 1 Duel Monsters starter deck
