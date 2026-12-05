@@ -23,10 +23,8 @@ type HUDSnapshot struct {
 	DuelPoints        int64      `json:"duel_points"`
 	SoulCrystals      int64      `json:"soul_crystals"`
 	CardDust          int64      `json:"card_dust"`
-	CardFragments     int64      `json:"card_fragments"`
 	ShadowEssence     int64      `json:"shadow_essence"`
-	RMTUSDCents        int64      `json:"rmt_usd_cents"`
-	ActiveFarmZone     string     `json:"active_farm_zone"`
+	ActiveFarmZone    string     `json:"active_farm_zone"`
 	ActiveFarmSpeed   float64    `json:"active_farm_speed"`
 	FarmLastCollected *time.Time `json:"farm_last_collected,omitempty"`
 	FarmOfflineCapHrs int        `json:"farm_offline_cap_hours"`
@@ -51,7 +49,7 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 	if err := s.db.QueryRow(ctx, `
 		SELECT a.duelist_id, a.username, a.is_alt,
 		       ap.duelist_level, ap.duelist_xp, ap.rank_tier, ap.rank_division, ap.rank_points, ap.total_wins, ap.total_losses,
-		       aw.duel_points, aw.soul_crystals, aw.card_dust, aw.card_fragments, aw.shadow_essence
+		       aw.duel_points, aw.soul_crystals, aw.card_dust, aw.shadow_essence
 		FROM accounts a
 		JOIN account_progression ap ON ap.account_id = a.id
 		JOIN account_wallets aw ON aw.account_id = a.id
@@ -59,7 +57,7 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 	).Scan(
 		&h.DuelistID, &h.Username, &h.IsAlt,
 		&h.DuelistLevel, &h.DuelistXP, &h.RankTier, &h.RankDivision, &h.RankPoints, &h.TotalWins, &h.TotalLosses,
-		&h.DuelPoints, &h.SoulCrystals, &h.CardDust, &h.CardFragments, &h.ShadowEssence,
+		&h.DuelPoints, &h.SoulCrystals, &h.CardDust, &h.ShadowEssence,
 	); err != nil {
 		return nil, err
 	}
@@ -69,14 +67,6 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 	} else {
 		h.XPToNextLevel = int64(h.DuelistLevel) * 200
 	}
-
-	// RMT Wallet (shared with main if alt)
-	_ = s.db.QueryRow(ctx, `
-		SELECT rw.available_usd_cents
-		FROM accounts a
-		JOIN rmt_wallets rw ON rw.account_id = COALESCE(a.main_account_id, a.id)
-		WHERE a.id = $1`, accountID,
-	).Scan(&h.RMTUSDCents)
 
 	// Active farm session
 	var collected time.Time

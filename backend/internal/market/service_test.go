@@ -36,6 +36,11 @@ func TestValidateCreateListingRequest(t *testing.T) {
 	}{
 		{"valid default buyout", CreateListingRequest{CardID: 89631139, PriceDP: 500}, false, 1, "buyout"},
 		{"valid auction", CreateListingRequest{CardID: 46986414, Quantity: 2, Mode: "auction", PriceDP: 1000}, false, 2, "auction"},
+		{"valid SC buyout", CreateListingRequest{CardID: 89631139, Currency: "sc", PriceAmount: 25}, false, 1, "buyout"},
+		{"valid Dust buyout", CreateListingRequest{CardID: 89631139, Currency: "dust", PriceAmount: 40}, false, 1, "buyout"},
+		{"valid Essence buyout", CreateListingRequest{CardID: 89631139, Currency: "essence", PriceAmount: 10}, false, 1, "buyout"},
+		{"unsupported currency rejected", CreateListingRequest{CardID: 89631139, Currency: "usd", PriceAmount: 50}, true, 0, ""},
+		{"below SC price floor", CreateListingRequest{CardID: 89631139, Currency: "sc", PriceAmount: 5}, true, 0, ""},
 		{"missing card id", CreateListingRequest{CardID: 0, PriceDP: 500}, true, 0, ""},
 		{"below price floor", CreateListingRequest{CardID: 123, PriceDP: 99}, true, 0, ""},
 		{"invalid mode", CreateListingRequest{CardID: 123, PriceDP: 500, Mode: "barter"}, true, 0, ""},

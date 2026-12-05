@@ -245,7 +245,7 @@ function switchTab(tabName) {
   if (tabName === 'cards') safeRun(() => loadCards(0));
   if (tabName === 'pvp') { safeRun(loadRank); safeRun(loadLeaderboard); safeRun(loadPvPHistory); }
   if (tabName === 'guilds') { safeRun(loadGuilds); safeRun(loadGuildChat); }
-  if (tabName === 'market') { safeRun(populateMarketCardPickers); safeRun(loadDPMarket); safeRun(loadRMT); safeRun(loadTrades); }
+  if (tabName === 'market') { safeRun(populateMarketCardPickers); safeRun(loadDPMarket); safeRun(loadTrades); }
   if (tabName === 'store') safeRun(loadStore);
 }
 document.querySelectorAll('.side-btn').forEach(btn => {
@@ -322,7 +322,6 @@ async function refreshHUD() {
     document.getElementById('hudSC').textContent = h.soul_crystals.toLocaleString();
     document.getElementById('hudDust').textContent = h.card_dust.toLocaleString();
     document.getElementById('hudEssence').textContent = h.shadow_essence.toLocaleString();
-    document.getElementById('hudUSD').textContent = `$${(h.rmt_usd_cents / 100).toFixed(2)}`;
     document.getElementById('hudPassTier').textContent = `${(h.duel_pass_tier || 'free').toUpperCase()} PASS`;
     const vipBtn = document.getElementById('hudVipBtn');
     if (vipBtn) {
@@ -1438,8 +1437,7 @@ async function loadMyCards() {
       <div class="btn-row" style="margin-top:auto;flex-wrap:wrap;">
         <button class="btn-ghost sm disenchant-btn">+${dustYield} Dust</button>
         ${evolveBtnHtml}
-        <button class="btn-ghost sm dp-list-btn">List DP</button>
-        <button class="btn-gold sm rmt-btn">List USD</button>
+        <button class="btn-gold sm dp-list-btn">💹 Sell Market</button>
       </div>
     `;
     el.querySelector('.disenchant-btn').onclick = async (e) => {
@@ -1482,41 +1480,12 @@ async function loadMyCards() {
     }
     el.querySelector('.dp-list-btn').onclick = async (e) => {
       e.stopPropagation();
-      const btn = e.currentTarget;
-      const raw = await dwPrompt({
-        title: 'List on Player DP Market',
-        message: `Enter Buyout price in DP for 1x ${c.name} (minimum 100 DP; 2% listing fee applies).`,
-        label: 'Price (DP)',
-        defaultValue: '500',
-        inputType: 'number',
-        okLabel: 'List Card',
-      });
-      if (raw === null) return;
-      const priceDP = parseInt(raw, 10);
-      if (!Number.isInteger(priceDP) || priceDP < 100) { toast('Minimum DP listing price is 100 DP.'); return; }
-      await withBtnLoading(btn, async () => {
-        try { await api('/market', 'POST', { card_id: pc.card_id, quantity: 1, mode: 'buyout', price_dp: priceDP }); toast(`Listed ${c.name} for ${priceDP} DP!`); refreshHUD(); loadMyCards(); }
-        catch (err) { toast(err.message); }
-      });
-    };
-    el.querySelector('.rmt-btn').onclick = async (e) => {
-      e.stopPropagation();
-      const btn = e.currentTarget;
-      const raw = await dwPrompt({
-        title: 'List on Official RMT Exchange',
-        message: `Enter USD price to list 1x ${c.name} (minimum $1.00; 15% platform fee on sale).`,
-        label: 'Price (USD)',
-        defaultValue: '5.00',
-        inputType: 'number',
-        okLabel: 'List for USD',
-      });
-      if (raw === null) return;
-      const cents = Math.round(parseFloat(raw) * 100);
-      if (!Number.isFinite(cents) || cents < 100) { toast('Minimum RMT price is $1.00'); return; }
-      await withBtnLoading(btn, async () => {
-        try { await api('/rmt/listings', 'POST', { card_id: pc.card_id, quantity: 1, price_usd_cents: cents }); toast(`Listed ${c.name} for $${(cents/100).toFixed(2)}!`); loadMyCards(); }
-        catch (err) { toast(err.message); }
-      });
+      switchTab('market');
+      await populateMarketCardPickers();
+      const sel = document.getElementById('dpListCardSelect');
+      if (sel) sel.value = String(pc.card_id);
+      document.getElementById('dpListPrice')?.focus();
+      toast(`Selected ${c.name} — choose currency (DP, SC, CP, ESS) & price to list!`);
     };
     el.onclick = () => openCardModal(c);
     grid.appendChild(el);
@@ -1750,9 +1719,21 @@ async function sendGuildChat() {
 document.getElementById('sendGuildChatBtn').onclick = sendGuildChat;
 document.getElementById('guildChatInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendGuildChat(); });
 
-// ==================== 7. MARKET, RMT & TRADES ====================
+// ==================== 7. PLAYER MARKETPLACE & DIRECT ESCROW TRADE ====================
 let dpMarketModeFilter = '';
+let dpMarketCurrencyFilter = '';
 let watchedListingIds = new Set();
+
+const MKT_CURRENCIES = {
+  dp:      { label: 'DP',  min: 100, inc: 10, color: 'var(--gold-bright)' },
+  sc:      { label: 'SC',  min: 10,  inc: 5,  color: '#38bdf8' },
+  dust:    { label: 'CP',  min: 20,  inc: 5,  color: '#fbbf24' },
+  essence: { label: 'ESS', min: 5,   inc: 1,  color: '#c084fc' },
+};
+
+function mktCurMeta(code) {
+  return MKT_CURRENCIES[String(code || 'dp').toLowerCase()] || MKT_CURRENCIES.dp;
+}
 
 function formatMarketExpiry(iso) {
   if (!iso) return '';
@@ -1784,23 +1765,32 @@ async function populateMarketCardPickers() {
       if (prev) sel.value = prev;
     };
     fill(dpSel, tradeable.length ? 'Select tradeable card from Vault...' : 'No tradeable cards in Vault');
-    fill(trSel, tradeable.length ? 'Offer card from Vault...' : 'No tradeable cards in Vault');
+    fill(trSel, tradeable.length ? 'Offer card (optional)...' : 'No tradeable cards in Vault');
   } catch { /* ignore if vault unavailable */ }
 }
 
 function updateDPListingFeeHint() {
   const hint = document.getElementById('dpListFeeHint');
-  const price = parseInt(document.getElementById('dpListPrice')?.value, 10);
+  const cur = document.getElementById('dpListCurrency')?.value || 'dp';
+  const meta = mktCurMeta(cur);
+  const priceInput = document.getElementById('dpListPrice');
+  if (priceInput) {
+    priceInput.min = String(meta.min);
+    priceInput.placeholder = `Price ${meta.label} (${meta.min}+)`;
+  }
+  const price = parseInt(priceInput?.value, 10);
   if (!hint) return;
-  if (Number.isInteger(price) && price >= 100) {
-    const fee = Math.ceil(price * 0.02);
-    const net = price - Math.floor(price * 0.05);
-    hint.textContent = `Listing fee: ${fee} DP (2%) • Net on sale: ${net} DP (after 5% tax)`;
+  if (Number.isInteger(price) && price >= meta.min) {
+    const fee = Math.max(1, Math.ceil(price * 0.02));
+    const tax = Math.max(1, Math.floor(price * 0.05));
+    const net = price - tax;
+    hint.textContent = `Listing fee: ${fee} ${meta.label} (2%) • Net on sale: ${net} ${meta.label} (after 5% tax)`;
   } else {
-    hint.textContent = '2% listing fee • 5% sale tax • Level 25+ to sell (Level 40+ for Auctions)';
+    hint.textContent = `Min ${meta.min} ${meta.label} • 2% listing fee • 5% sale tax • Level 25+ to sell (Level 40+ for Auctions)`;
   }
 }
 document.getElementById('dpListPrice')?.addEventListener('input', updateDPListingFeeHint);
+document.getElementById('dpListCurrency')?.addEventListener('change', updateDPListingFeeHint);
 
 async function openPriceHistoryModal(cardId, cardName) {
   const modal = document.getElementById('priceHistoryModal');
@@ -1816,18 +1806,16 @@ async function openPriceHistoryModal(cardId, cardName) {
     const { history } = await api(`/market/cards/${cardId}/history`);
     const pts = history || [];
     if (!pts.length) {
-      statsEl.textContent = 'No completed DP sales recorded in the last 7 days.';
+      statsEl.textContent = 'No completed sales recorded in the last 7 days.';
       return;
     }
-    const prices = pts.map(p => p.sold_price_dp);
-    const min = Math.min(...prices);
-    const max = Math.max(...prices);
-    const avg = Math.round(prices.reduce((a, b) => a + b, 0) / prices.length);
-    statsEl.innerHTML = `Sales (7d): <strong>${pts.length}</strong> • Avg: <strong style="color:var(--gold-bright)">${avg} DP</strong> • Min: ${min} DP • Max: ${max} DP`;
+    statsEl.innerHTML = `Completed Sales (7d): <strong>${pts.length}</strong>`;
     pts.slice().reverse().forEach(p => {
+      const m = mktCurMeta(p.currency);
+      const amt = p.sold_price || p.sold_price_dp;
       const row = document.createElement('div');
       row.className = 'price-bar-row';
-      row.innerHTML = `<strong style="color:var(--gold-bright)">${p.sold_price_dp} DP</strong><span class="muted">${new Date(p.sold_at).toLocaleString()}</span>`;
+      row.innerHTML = `<strong style="color:${m.color}">${amt} ${m.label}</strong><span class="muted">${new Date(p.sold_at).toLocaleString()}</span>`;
       listEl.appendChild(row);
     });
   } catch (e) {
@@ -1847,12 +1835,15 @@ async function loadDPMarket() {
     watchedListingIds = new Set(wl.map(item => item.id));
 
     if (dpMarketModeFilter === 'watchlist') {
-      listings = searchVal
-        ? wl.filter(l => (l.card_name || '').toLowerCase().includes(searchVal.toLowerCase()))
-        : wl;
+      listings = wl.filter(l => {
+        if (dpMarketCurrencyFilter && (l.currency || 'dp') !== dpMarketCurrencyFilter) return false;
+        if (searchVal && !(l.card_name || '').toLowerCase().includes(searchVal.toLowerCase())) return false;
+        return true;
+      });
     } else {
       const qs = new URLSearchParams({ limit: '30' });
       if (dpMarketModeFilter) qs.set('mode', dpMarketModeFilter);
+      if (dpMarketCurrencyFilter) qs.set('currency', dpMarketCurrencyFilter);
       if (searchVal) qs.set('search', searchVal);
       const res = await api(`/market?${qs.toString()}`);
       listings = res.listings || [];
@@ -1864,7 +1855,7 @@ async function loadDPMarket() {
 
   box.innerHTML = '';
   if (!listings.length) {
-    box.innerHTML = `<div class="muted">${dpMarketModeFilter === 'watchlist' ? 'Your watchlist is empty — star any market listing to track it.' : 'No active DP listings match your filter.'}</div>`;
+    box.innerHTML = `<div class="muted">${dpMarketModeFilter === 'watchlist' ? 'Your watchlist is empty — star any market listing to track it.' : 'No active listings match your filter.'}</div>`;
     return;
   }
 
@@ -1872,6 +1863,8 @@ async function loadDPMarket() {
     const isMine = currentAccountId && l.seller_id === currentAccountId;
     const isWatched = watchedListingIds.has(l.id);
     const exp = formatMarketExpiry(l.expires_at);
+    const cur = mktCurMeta(l.currency);
+    const priceAmt = l.price_amount || l.price_dp;
     const div = document.createElement('div');
     div.className = 'list-item';
     div.innerHTML = `
@@ -1883,7 +1876,7 @@ async function loadDPMarket() {
         </div>
       </div>
       <div class="btn-row" style="flex-wrap:wrap;justify-content:flex-end;">
-        <strong style="color:var(--gold-bright)">${l.price_dp} DP</strong>
+        <strong style="color:${cur.color}">${priceAmt.toLocaleString()} ${cur.label}</strong>
         <button class="btn-ghost sm market-watch-btn ${isWatched ? 'watching' : ''}" title="${isWatched ? 'Remove from Watchlist' : 'Add to Watchlist'}">${isWatched ? '⭐' : '☆'}</button>
         <button class="btn-ghost sm act-hist" title="7-Day Price History">📊</button>
         ${isMine ? '<button class="btn-ghost sm act-cancel">Cancel</button>' :
@@ -1905,9 +1898,9 @@ async function loadDPMarket() {
     const buyBtn = div.querySelector('.act-buy');
     if (buyBtn) buyBtn.onclick = async (e) => {
       const ok = await dwConfirm({
-        title: 'Confirm DP Market Purchase',
-        message: `Buy ${l.quantity}x ${l.card_name} from ${l.seller_name} for ${l.price_dp} DP?`,
-        okLabel: `Buy (${l.price_dp} DP)`,
+        title: 'Confirm Market Purchase',
+        message: `Buy ${l.quantity}x ${l.card_name} from ${l.seller_name} for ${priceAmt} ${cur.label}? (5% sale tax applies to seller)`,
+        okLabel: `Buy (${priceAmt} ${cur.label})`,
       });
       if (!ok) return;
       await withBtnLoading(e.currentTarget, async () => {
@@ -1918,20 +1911,20 @@ async function loadDPMarket() {
 
     const bidBtn = div.querySelector('.act-bid');
     if (bidBtn) bidBtn.onclick = async (e) => {
-      const minBid = l.price_dp + 10;
+      const minBid = priceAmt + cur.inc;
       const raw = await dwPrompt({
         title: `Bid on ${l.card_name}`,
-        message: `Current bid is ${l.price_dp} DP. Your DP is escrowed immediately and refunded if outbid.`,
-        label: `Bid Amount (min ${minBid} DP)`,
+        message: `Current bid is ${priceAmt} ${cur.label}. Your ${cur.label} is escrowed immediately and refunded if outbid.`,
+        label: `Bid Amount (min ${minBid} ${cur.label})`,
         defaultValue: String(minBid),
         inputType: 'number',
         okLabel: 'Place Bid',
       });
       if (raw === null) return;
-      const bidDP = parseInt(raw, 10);
-      if (!Number.isInteger(bidDP) || bidDP < minBid) { toast(`Bid must be at least ${minBid} DP.`); return; }
+      const bidAmt = parseInt(raw, 10);
+      if (!Number.isInteger(bidAmt) || bidAmt < minBid) { toast(`Bid must be at least ${minBid} ${cur.label}.`); return; }
       await withBtnLoading(e.currentTarget, async () => {
-        try { await api(`/market/${l.id}/bid`, 'POST', { bid_dp: bidDP }); toast(`Bid ${bidDP} DP placed!`); refreshHUD(); loadDPMarket(); }
+        try { await api(`/market/${l.id}/bid`, 'POST', { bid_amount: bidAmt }); toast(`Bid ${bidAmt} ${cur.label} placed!`); refreshHUD(); loadDPMarket(); }
         catch (err) { toast(err.message); }
       });
     };
@@ -1960,89 +1953,50 @@ document.querySelectorAll('#dpMarketModeFilters [data-mkt-mode]').forEach(btn =>
     loadDPMarket();
   });
 });
+document.querySelectorAll('#dpMarketCurrencyFilters [data-mkt-cur]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    dpMarketCurrencyFilter = btn.dataset.mktCur || '';
+    document.querySelectorAll('#dpMarketCurrencyFilters [data-mkt-cur]').forEach(b => b.classList.toggle('active', b === btn));
+    loadDPMarket();
+  });
+});
 document.getElementById('dpMarketSearch')?.addEventListener('keydown', (e) => {
   if (e.key === 'Enter') loadDPMarket();
 });
 
 document.getElementById('createDPListingBtn')?.addEventListener('click', async (e) => {
   const cardId = parseInt(document.getElementById('dpListCardSelect')?.value, 10);
-  const priceDP = parseInt(document.getElementById('dpListPrice')?.value, 10);
+  const currency = document.getElementById('dpListCurrency')?.value || 'dp';
+  const meta = mktCurMeta(currency);
+  const priceAmt = parseInt(document.getElementById('dpListPrice')?.value, 10);
   const mode = document.getElementById('dpListMode')?.value || 'buyout';
-  if (!Number.isInteger(cardId) || cardId <= 0 || !Number.isInteger(priceDP) || priceDP < 100) {
-    toast('Select a card from your Vault and enter a price >= 100 DP.');
+  if (!Number.isInteger(cardId) || cardId <= 0 || !Number.isInteger(priceAmt) || priceAmt < meta.min) {
+    toast(`Select a card from your Vault and enter a price >= ${meta.min} ${meta.label}.`);
     return;
   }
-  const fee = Math.ceil(priceDP * 0.02);
+  const fee = Math.max(1, Math.ceil(priceAmt * 0.02));
   const ok = await dwConfirm({
     title: `Create ${mode === 'auction' ? 'Auction' : 'Buyout'} Listing`,
-    message: `List 1x card #${cardId} for ${priceDP} DP (${mode})? A ${fee} DP listing fee (2%) will be deducted now.`,
+    message: `List 1x card #${cardId} for ${priceAmt} ${meta.label} (${mode})? A ${fee} ${meta.label} listing fee (2%) will be deducted now.`,
     okLabel: 'List Card',
   });
   if (!ok) return;
   await withBtnLoading(e.currentTarget, async () => {
     try {
-      await api('/market', 'POST', { card_id: cardId, quantity: 1, mode, price_dp: priceDP });
-      toast('Card listed on DP Market!');
+      await api('/market', 'POST', { card_id: cardId, quantity: 1, mode, currency, price_amount: priceAmt });
+      toast(`Card listed on Player Market for ${priceAmt} ${meta.label}!`);
       refreshHUD(); loadDPMarket(); populateMarketCardPickers();
     } catch (err) { toast(err.message); }
   });
 });
 
-async function loadRMT() {
-  const [w, { listings }] = await Promise.all([api('/rmt/wallet'), api('/rmt/listings?limit=24')]);
-  document.getElementById('rmtWalletBox').innerHTML = `Available USD: <strong style="color:var(--green)">$${(w.available_usd_cents/100).toFixed(2)}</strong> • Pending: $${((w.pending_usd_cents||0)/100).toFixed(2)} • Monthly: $${(w.monthly_sales_usd_cents/100).toFixed(2)}<br/>KYC: <strong>${w.kyc_verified ? '✅ Verified' : '❌ Required > $500/mo'}</strong>${w.sandbox_mode ? ' • <span class="muted">Sandbox Mode</span>' : ''}`;
-  const kycBtn = document.getElementById('verifyKYCBtn');
-  if (kycBtn) kycBtn.classList.toggle('hidden', !w.sandbox_mode || w.kyc_verified);
-
-  const box = document.getElementById('rmtMarketList');
-  box.innerHTML = '';
-  (listings || []).forEach(l => {
-    const isMine = currentAccountId && l.seller_id === currentAccountId;
-    const priceStr = `$${(l.price_usd_cents/100).toFixed(2)}`;
-    const div = document.createElement('div');
-    div.className = 'list-item';
-    div.innerHTML = `
-      <div class="market-row-card">
-        <img class="market-thumb" src="${escapeHtml(l.card_image || 'assets/card-back.jpg')}" alt="${escapeHtml(l.card_name)}" loading="lazy" />
-        <div style="min-width:0;">
-          <div><strong>${escapeHtml(l.card_name)}</strong> x${l.quantity}</div>
-          <div class="muted" style="font-size:0.75rem;">${escapeHtml(l.seller_name)} • ${escapeHtml(formatMarketExpiry(l.expires_at))}</div>
-        </div>
-      </div>
-      <div class="btn-row">
-        <strong style="color:var(--green)">${priceStr}</strong>
-        ${isMine ? '<button class="btn-ghost sm rmt-cancel-btn">Cancel</button>' : `<button class="btn-gold sm rmt-buy-btn">Buy ${priceStr}</button>`}
-      </div>
-    `;
-    const buyBtn = div.querySelector('.rmt-buy-btn');
-    if (buyBtn) buyBtn.onclick = async (e) => {
-      const ok = await dwConfirm({
-        title: 'Confirm RMT Purchase',
-        message: `Purchase ${l.quantity}x ${l.card_name} from ${l.seller_name} for ${priceStr} USD?`,
-        okLabel: `Pay ${priceStr}`,
-      });
-      if (!ok) return;
-      await withBtnLoading(e.currentTarget, async () => {
-        try { await api(`/rmt/listings/${l.id}/buy`, 'POST', {}); toast('RMT Purchase Complete!'); refreshHUD(); loadRMT(); populateMarketCardPickers(); }
-        catch (err) { toast(err.message); }
-      });
-    };
-    const cancelBtn = div.querySelector('.rmt-cancel-btn');
-    if (cancelBtn) cancelBtn.onclick = async (e) => {
-      const ok = await dwConfirm({
-        title: 'Cancel RMT Listing',
-        message: `Cancel your ${priceStr} USD listing for ${l.quantity}x ${l.card_name} and return it to your Vault?`,
-        okLabel: 'Cancel Listing',
-      });
-      if (!ok) return;
-      await withBtnLoading(e.currentTarget, async () => {
-        try { await api(`/rmt/listings/${l.id}`, 'DELETE'); toast('RMT listing cancelled & card returned.'); loadRMT(); populateMarketCardPickers(); }
-        catch (err) { toast(err.message); }
-      });
-    };
-    box.appendChild(div);
-  });
-  if (!listings || !listings.length) box.innerHTML = '<div class="muted">No active RMT USD listings yet.</div>';
+function formatTradeCurrencyParts(dp, sc, dust, ess) {
+  const parts = [];
+  if (dp > 0) parts.push(`${dp} DP`);
+  if (sc > 0) parts.push(`${sc} SC`);
+  if (dust > 0) parts.push(`${dust} CP`);
+  if (ess > 0) parts.push(`${ess} ESS`);
+  return parts;
 }
 
 async function loadTrades() {
@@ -2054,8 +2008,16 @@ async function loadTrades() {
     const iAmInitiator = currentAccountId && t.initiator_id === currentAccountId;
     const partner = iAmInitiator ? (t.receiver_name || t.receiver_id.slice(0, 8)) : (t.initiator_name || t.initiator_id.slice(0, 8));
     const items = t.items || [];
-    const offered = items.filter(it => it.owner_id === t.initiator_id).map(it => `${it.card_name || '#' + it.card_id} x${it.quantity}`);
-    const requested = items.filter(it => it.owner_id === t.receiver_id).map(it => `${it.card_name || '#' + it.card_id} x${it.quantity}`);
+    const offered = [
+      ...items.filter(it => it.owner_id === t.initiator_id).map(it => `${it.card_name || '#' + it.card_id} x${it.quantity}`),
+      ...formatTradeCurrencyParts(t.offered_dp, t.offered_sc, t.offered_dust, t.offered_essence),
+    ];
+    const requested = [
+      ...items.filter(it => it.owner_id === t.receiver_id).map(it => `${it.card_name || '#' + it.card_id} x${it.quantity}`),
+      ...formatTradeCurrencyParts(t.requested_dp, t.requested_sc, t.requested_dust, t.requested_essence),
+    ];
+    const taxParts = formatTradeCurrencyParts(t.tax_dp, t.tax_sc, t.tax_dust, t.tax_essence);
+    const taxText = taxParts.length ? taxParts.join(' + ') : '0 DP';
     const myConfirmed = iAmInitiator ? t.initiator_confirmed : t.receiver_confirmed;
     const canAct = t.status !== 'completed' && t.status !== 'cancelled';
 
@@ -2069,7 +2031,7 @@ async function loadTrades() {
           ${offered.length && requested.length ? ' ⇄ ' : ''}
           ${requested.length ? `<strong>Requested:</strong> ${escapeHtml(requested.join(', '))}` : ''}
         </div>
-        <div class="muted" style="font-size:0.74rem;">Tax: ${t.tax_dp} DP • ${escapeHtml(formatMarketExpiry(t.expires_at))}</div>
+        <div class="muted" style="font-size:0.74rem;">Tax Fee: ${escapeHtml(taxText)} • ${escapeHtml(formatMarketExpiry(t.expires_at))}</div>
       </div>
       <div class="btn-row">
         ${canAct && !myConfirmed ? '<button class="btn-cyan sm confirm-t">Confirm</button>' : ''}
@@ -2080,7 +2042,7 @@ async function loadTrades() {
     if (cBtn) cBtn.onclick = async (e) => {
       const ok = await dwConfirm({
         title: 'Confirm Escrow Trade',
-        message: `Confirm trade with ${partner}? Once both sides confirm, cards swap atomically (24h re-trade cooldown, ${t.tax_dp} DP tax).`,
+        message: `Confirm trade with ${partner}? Once both sides confirm, cards and currencies swap atomically (Tax Fee: ${taxText}; 24h card re-trade cooldown).`,
         okLabel: 'Confirm Trade',
       });
       if (!ok) return;
@@ -2106,57 +2068,52 @@ async function loadTrades() {
   });
 }
 document.getElementById('refreshMarketBtn').onclick = () => { populateMarketCardPickers(); loadDPMarket(); };
-document.getElementById('refreshRMTBtn').onclick = loadRMT;
 document.getElementById('refreshTradesBtn').onclick = loadTrades;
 document.getElementById('copyAcctIdBtn')?.addEventListener('click', () => {
   if (!currentAccountId) { toast('Account UUID not loaded yet.'); return; }
   navigator.clipboard?.writeText(currentAccountId).then(() => toast(`Copied UUID: ${currentAccountId}`)).catch(() => toast(`Your UUID: ${currentAccountId}`));
 });
-document.getElementById('verifyKYCBtn').onclick = async (e) => {
-  await withBtnLoading(e.currentTarget, async () => {
-    try { await api('/rmt/kyc/verify', 'POST', {}); toast('KYC Verified!'); loadRMT(); }
-    catch (err) { toast(err.message); }
-  });
-};
-document.getElementById('requestPayoutBtn').onclick = async (e) => {
-  const usdVal = parseFloat(document.getElementById('rmtPayoutUSD')?.value || '10');
-  const cents = Math.round(usdVal * 100);
-  if (!Number.isFinite(cents) || cents < 1000) {
-    toast('Minimum withdrawal amount is $10.00 USD.');
-    return;
-  }
-  const ok = await dwConfirm({
-    title: 'Request USD Payout',
-    message: `Request a $${(cents/100).toFixed(2)} USD payout to your connected Stripe account?`,
-    okLabel: `Withdraw $${(cents/100).toFixed(2)}`,
-  });
-  if (!ok) return;
-  await withBtnLoading(e.currentTarget, async () => {
-    try { await api('/rmt/payout', 'POST', { amount_usd_cents: cents }); toast(`Payout of $${(cents/100).toFixed(2)} requested!`); refreshHUD(); loadRMT(); }
-    catch (err) { toast(err.message); }
-  });
-};
 document.getElementById('sendTradeBtn').onclick = async (e) => {
   const receiver_id = document.getElementById('tradeReceiverId').value.trim();
-  const offerId = parseInt(document.getElementById('tradeOfferCardSelect')?.value, 10);
-  const reqId = parseInt(document.getElementById('tradeRequestCardId').value, 10);
-  if (!receiver_id || !Number.isInteger(offerId) || offerId <= 0 || !Number.isInteger(reqId) || reqId <= 0) {
-    toast('Enter a valid Receiver UUID, select an Offered Card from your Vault, and enter a Requested Card ID.');
+  const offerId = parseInt(document.getElementById('tradeOfferCardSelect')?.value, 10) || 0;
+  const reqId = parseInt(document.getElementById('tradeRequestCardId')?.value, 10) || 0;
+  const offCur = document.getElementById('tradeOfferCurrency')?.value || 'dp';
+  const offAmt = Math.max(0, parseInt(document.getElementById('tradeOfferAmount')?.value, 10) || 0);
+  const reqCur = document.getElementById('tradeRequestCurrency')?.value || 'dp';
+  const reqAmt = Math.max(0, parseInt(document.getElementById('tradeRequestAmount')?.value, 10) || 0);
+
+  if (!receiver_id) {
+    toast('Enter a valid Receiver Account UUID.');
     return;
   }
+  if (!offerId && !reqId && !offAmt && !reqAmt) {
+    toast('Include at least one Card or Currency amount to negotiate a trade.');
+    return;
+  }
+  const payload = {
+    receiver_id,
+    offered_cards: offerId > 0 ? [{ card_id: offerId, quantity: 1 }] : [],
+    requested_cards: reqId > 0 ? [{ card_id: reqId, quantity: 1 }] : [],
+    offered_dp: offCur === 'dp' ? offAmt : 0,
+    offered_sc: offCur === 'sc' ? offAmt : 0,
+    offered_dust: offCur === 'dust' ? offAmt : 0,
+    offered_essence: offCur === 'essence' ? offAmt : 0,
+    requested_dp: reqCur === 'dp' ? reqAmt : 0,
+    requested_sc: reqCur === 'sc' ? reqAmt : 0,
+    requested_dust: reqCur === 'dust' ? reqAmt : 0,
+    requested_essence: reqCur === 'essence' ? reqAmt : 0,
+  };
+  const offDesc = [offerId > 0 ? `1x Card #${offerId}` : '', offAmt > 0 ? `${offAmt} ${mktCurMeta(offCur).label}` : ''].filter(Boolean).join(' + ') || 'Nothing';
+  const reqDesc = [reqId > 0 ? `1x Card #${reqId}` : '', reqAmt > 0 ? `${reqAmt} ${mktCurMeta(reqCur).label}` : ''].filter(Boolean).join(' + ') || 'Nothing';
   const ok = await dwConfirm({
     title: 'Send Direct Trade Offer',
-    message: `Offer 1x Card #${offerId} in exchange for 1x Card #${reqId} from ${receiver_id.slice(0, 8)}...? (100 DP tax upon completion)`,
+    message: `Offer [${offDesc}] in exchange for [${reqDesc}] with ${receiver_id.slice(0, 8)}...? (50 DP/card + 5% currency tax fee upon completion)`,
     okLabel: 'Send Offer',
   });
   if (!ok) return;
   await withBtnLoading(e.currentTarget, async () => {
     try {
-      await api('/trades', 'POST', {
-        receiver_id,
-        offered_cards: [{ card_id: offerId, quantity: 1 }],
-        requested_cards: [{ card_id: reqId, quantity: 1 }],
-      });
+      await api('/trades', 'POST', payload);
       toast('Trade offer sent!'); loadTrades();
     } catch (err) { toast(err.message); }
   });
@@ -2197,7 +2154,7 @@ async function loadStore() {
       div.querySelector('button').onclick = async (e) => {
         const ok = await dwConfirm({
           title: `Purchase ${b.name}`,
-          message: `Purchase ${b.name} (${b.soul_crystals}${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus' : ''} SC) for $${(b.price_usd_cents/100).toFixed(2)} USD?`,
+          message: `Purchase ${b.name} (${b.soul_crystals}${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus' : ''} SC) for $${(b.price_usd_cents/100).toFixed(2)}?`,
           okLabel: `Buy ($${(b.price_usd_cents/100).toFixed(2)})`,
         });
         if (!ok) return;

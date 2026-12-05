@@ -17,7 +17,6 @@ import (
 	"github.com/duelworld/backend/internal/market"
 	"github.com/duelworld/backend/internal/monetization"
 	"github.com/duelworld/backend/internal/pvp"
-	"github.com/duelworld/backend/internal/rmt"
 	"github.com/duelworld/backend/internal/trade"
 	"github.com/duelworld/backend/pkg/config"
 	"github.com/duelworld/backend/pkg/middleware"
@@ -59,7 +58,6 @@ func main() {
 	battleSvc  := battle.NewService(pgPool)
 	pvpSvc     := pvp.NewService(pgPool, rdb)
 	guildSvc   := guild.NewService(pgPool)
-	rmtSvc     := rmt.NewService(pgPool, cfg)
 	monSvc     := monetization.NewService(pgPool)
 
 	authH    := auth.NewHandler(authSvc)
@@ -71,7 +69,6 @@ func main() {
 	battleH  := battle.NewHandler(battleSvc)
 	pvpH     := pvp.NewHandler(pvpSvc)
 	guildH   := guild.NewHandler(guildSvc)
-	rmtH     := rmt.NewHandler(rmtSvc)
 	monH     := monetization.NewHandler(monSvc)
 
 	app := fiber.New(fiber.Config{
@@ -229,16 +226,7 @@ func main() {
 	p.Get("/guilds/chat",         guildH.ListChat)
 	p.Post("/guilds/chat",        guildH.PostChat)
 
-	// Phase 3: Official RMT Marketplace
-	p.Get("/rmt/listings",          rmtH.ListListings)
-	p.Post("/rmt/listings",         rmtH.CreateListing)
-	p.Delete("/rmt/listings/:id",   rmtH.CancelListing)
-	p.Post("/rmt/listings/:id/buy", rmtH.BuyListing)
-	p.Get("/rmt/wallet",            rmtH.GetWallet)
-	p.Post("/rmt/payout",           rmtH.RequestPayout)
-	p.Post("/rmt/kyc/verify",       rmtH.VerifyKYC)
-
-	// Phase 3: Pay-to-Fast Store, Duel Pass & VIP Auto-Farm
+	// Store, Duel Pass & VIP Center
 	p.Get("/store/catalog",        monH.GetCatalog)
 	p.Post("/store/daily-bonus",   monH.ClaimDailyBonus)
 	p.Post("/store/spend",         monH.SpendSC)

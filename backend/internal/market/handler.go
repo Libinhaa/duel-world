@@ -28,7 +28,7 @@ func (h *Handler) ListListings(c *fiber.Ctx) error {
 		offset = 0
 	}
 
-	listings, err := h.svc.ListListings(c.Context(), cardID, c.Query("archetype"), c.Query("search"), c.Query("mode"), limit, offset)
+	listings, err := h.svc.ListListings(c.Context(), cardID, c.Query("archetype"), c.Query("search"), c.Query("mode"), c.Query("currency"), limit, offset)
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}

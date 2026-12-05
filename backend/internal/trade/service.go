@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -15,7 +16,8 @@ const (
 	minTradeLevel       = 25
 	newAccountLockHours = 72
 	retradeCooldownHrs  = 24
-	tradeTaxDPPerCard   = 50 // 3% equivalent base tax per traded card
+	tradeTaxDPPerCard   = 50   // base DP tax per traded card
+	currencyTradeTaxPct = 0.05 // 5% deflationary tax fee on every traded currency
 )
 
 type Service struct {
@@ -26,7 +28,7 @@ func NewService(db *pgxpool.Pool) *Service {
 	return &Service{db: db}
 }
 
-// CalculateTradeTax computes the total DP tax for a trade with totalCards cards.
+// CalculateTradeTax computes the base DP tax for a trade with totalCards cards.
 func CalculateTradeTax(totalCards int) int64 {
 	if totalCards <= 0 {
 		return 0
@@ -34,13 +36,35 @@ func CalculateTradeTax(totalCards int) int64 {
 	return int64(totalCards * tradeTaxDPPerCard)
 }
 
-// ValidateInitiateTradeRequest validates a trade proposal and returns total card quantity.
+// CalculateCurrencyTradeTax computes the 5% deflationary tax (min 1 when amount > 0)
+// and the net amount delivered to the recipient.
+func CalculateCurrencyTradeTax(amount int64) (tax int64, net int64) {
+	if amount <= 0 {
+		return 0, 0
+	}
+	tax = int64(math.Ceil(float64(amount) * currencyTradeTaxPct))
+	if tax < 1 {
+		tax = 1
+	}
+	if tax >= amount {
+		tax = amount - 1
+	}
+	return tax, amount - tax
+}
+
+// ValidateInitiateTradeRequest validates a multi-currency + card trade proposal and returns total card quantity.
 func ValidateInitiateTradeRequest(initiatorID string, req InitiateTradeRequest) (int, error) {
 	if req.ReceiverID == "" || req.ReceiverID == initiatorID {
 		return 0, fmt.Errorf("invalid receiver")
 	}
-	if len(req.OfferedCards) == 0 && len(req.RequestedCards) == 0 {
-		return 0, fmt.Errorf("trade must include at least one card")
+	if req.OfferedDP < 0 || req.OfferedSC < 0 || req.OfferedDust < 0 || req.OfferedEssence < 0 ||
+		req.RequestedDP < 0 || req.RequestedSC < 0 || req.RequestedDust < 0 || req.RequestedEssence < 0 {
+		return 0, fmt.Errorf("currency amounts cannot be negative")
+	}
+	hasCurrency := req.OfferedDP > 0 || req.OfferedSC > 0 || req.OfferedDust > 0 || req.OfferedEssence > 0 ||
+		req.RequestedDP > 0 || req.RequestedSC > 0 || req.RequestedDust > 0 || req.RequestedEssence > 0
+	if len(req.OfferedCards) == 0 && len(req.RequestedCards) == 0 && !hasCurrency {
+		return 0, fmt.Errorf("trade must include at least one card or currency")
 	}
 	var totalQty int
 	for _, c := range req.OfferedCards {
@@ -62,7 +86,10 @@ func (s *Service) ListTrades(ctx context.Context, accountID string) ([]Trade, er
 	rows, err := s.db.Query(ctx, `
 		SELECT t.id, t.initiator_id, COALESCE(ai.username, ''), t.receiver_id, COALESCE(ar.username, ''),
 		       t.status::text, t.initiator_confirmed, t.receiver_confirmed,
-		       t.tax_dp, t.expires_at, t.completed_at, t.created_at
+		       t.offered_dp, t.offered_sc, t.offered_dust, t.offered_essence,
+		       t.requested_dp, t.requested_sc, t.requested_dust, t.requested_essence,
+		       t.tax_dp, t.tax_sc, t.tax_dust, t.tax_essence,
+		       t.expires_at, t.completed_at, t.created_at
 		FROM trades t
 		LEFT JOIN accounts ai ON ai.id = t.initiator_id
 		LEFT JOIN accounts ar ON ar.id = t.receiver_id
@@ -81,7 +108,10 @@ func (s *Service) ListTrades(ctx context.Context, accountID string) ([]Trade, er
 		if err := rows.Scan(
 			&t.ID, &t.InitiatorID, &t.InitiatorName, &t.ReceiverID, &t.ReceiverName,
 			&t.Status, &t.InitiatorConfirmed, &t.ReceiverConfirmed,
-			&t.TaxDP, &t.ExpiresAt, &t.CompletedAt, &t.CreatedAt,
+			&t.OfferedDP, &t.OfferedSC, &t.OfferedDust, &t.OfferedEssence,
+			&t.RequestedDP, &t.RequestedSC, &t.RequestedDust, &t.RequestedEssence,
+			&t.TaxDP, &t.TaxSC, &t.TaxDust, &t.TaxEssence,
+			&t.ExpiresAt, &t.CompletedAt, &t.CreatedAt,
 		); err != nil {
 			return nil, err
 		}
@@ -127,7 +157,20 @@ func (s *Service) InitiateTrade(ctx context.Context, initiatorID string, req Ini
 		return nil, fmt.Errorf("receiver: %w", err)
 	}
 
-	taxDP := CalculateTradeTax(totalQty)
+	cardTaxDP := CalculateTradeTax(totalQty)
+	offDPTax, _ := CalculateCurrencyTradeTax(req.OfferedDP)
+	reqDPTax, _ := CalculateCurrencyTradeTax(req.RequestedDP)
+	offSCTax, _ := CalculateCurrencyTradeTax(req.OfferedSC)
+	reqSCTax, _ := CalculateCurrencyTradeTax(req.RequestedSC)
+	offDustTax, _ := CalculateCurrencyTradeTax(req.OfferedDust)
+	reqDustTax, _ := CalculateCurrencyTradeTax(req.RequestedDust)
+	offEssTax, _ := CalculateCurrencyTradeTax(req.OfferedEssence)
+	reqEssTax, _ := CalculateCurrencyTradeTax(req.RequestedEssence)
+
+	totalTaxDP := cardTaxDP + offDPTax + reqDPTax
+	totalTaxSC := offSCTax + reqSCTax
+	totalTaxDust := offDustTax + reqDustTax
+	totalTaxEss := offEssTax + reqEssTax
 
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
@@ -135,7 +178,7 @@ func (s *Service) InitiateTrade(ctx context.Context, initiatorID string, req Ini
 	}
 	defer tx.Rollback(ctx)
 
-	// Verify ownership & trade-lock on offered cards
+	// Verify ownership & trade-lock on offered/requested cards
 	for _, c := range req.OfferedCards {
 		if err := verifyOwnedAndTradeable(ctx, tx, initiatorID, c.CardID, c.Quantity); err != nil {
 			return nil, err
@@ -147,14 +190,35 @@ func (s *Service) InitiateTrade(ctx context.Context, initiatorID string, req Ini
 		}
 	}
 
+	// Verify initiator currently holds offered currencies + base card DP tax
+	if err := verifyWalletBalances(ctx, tx, initiatorID, req.OfferedDP+cardTaxDP, req.OfferedSC, req.OfferedDust, req.OfferedEssence); err != nil {
+		return nil, fmt.Errorf("initiator: %w", err)
+	}
+
 	tradeID := uuid.New().String()
 	var t Trade
 	err = tx.QueryRow(ctx, `
-		INSERT INTO trades (id, initiator_id, receiver_id, tax_dp)
-		VALUES ($1, $2, $3, $4)
-		RETURNING id, initiator_id, receiver_id, status::text, initiator_confirmed, receiver_confirmed, tax_dp, expires_at, created_at`,
-		tradeID, initiatorID, req.ReceiverID, taxDP,
-	).Scan(&t.ID, &t.InitiatorID, &t.ReceiverID, &t.Status, &t.InitiatorConfirmed, &t.ReceiverConfirmed, &t.TaxDP, &t.ExpiresAt, &t.CreatedAt)
+		INSERT INTO trades (
+			id, initiator_id, receiver_id,
+			offered_dp, offered_sc, offered_dust, offered_essence,
+			requested_dp, requested_sc, requested_dust, requested_essence,
+			tax_dp, tax_sc, tax_dust, tax_essence
+		)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+		RETURNING id, initiator_id, receiver_id, status::text, initiator_confirmed, receiver_confirmed,
+		          offered_dp, offered_sc, offered_dust, offered_essence,
+		          requested_dp, requested_sc, requested_dust, requested_essence,
+		          tax_dp, tax_sc, tax_dust, tax_essence, expires_at, created_at`,
+		tradeID, initiatorID, req.ReceiverID,
+		req.OfferedDP, req.OfferedSC, req.OfferedDust, req.OfferedEssence,
+		req.RequestedDP, req.RequestedSC, req.RequestedDust, req.RequestedEssence,
+		totalTaxDP, totalTaxSC, totalTaxDust, totalTaxEss,
+	).Scan(
+		&t.ID, &t.InitiatorID, &t.ReceiverID, &t.Status, &t.InitiatorConfirmed, &t.ReceiverConfirmed,
+		&t.OfferedDP, &t.OfferedSC, &t.OfferedDust, &t.OfferedEssence,
+		&t.RequestedDP, &t.RequestedSC, &t.RequestedDust, &t.RequestedEssence,
+		&t.TaxDP, &t.TaxSC, &t.TaxDust, &t.TaxEssence, &t.ExpiresAt, &t.CreatedAt,
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -189,9 +253,17 @@ func (s *Service) ConfirmTrade(ctx context.Context, accountID, tradeID string) (
 
 	var t Trade
 	err = tx.QueryRow(ctx, `
-		SELECT id, initiator_id, receiver_id, status::text, initiator_confirmed, receiver_confirmed, tax_dp, expires_at
+		SELECT id, initiator_id, receiver_id, status::text, initiator_confirmed, receiver_confirmed,
+		       offered_dp, offered_sc, offered_dust, offered_essence,
+		       requested_dp, requested_sc, requested_dust, requested_essence,
+		       tax_dp, tax_sc, tax_dust, tax_essence, expires_at
 		FROM trades WHERE id = $1 FOR UPDATE`, tradeID,
-	).Scan(&t.ID, &t.InitiatorID, &t.ReceiverID, &t.Status, &t.InitiatorConfirmed, &t.ReceiverConfirmed, &t.TaxDP, &t.ExpiresAt)
+	).Scan(
+		&t.ID, &t.InitiatorID, &t.ReceiverID, &t.Status, &t.InitiatorConfirmed, &t.ReceiverConfirmed,
+		&t.OfferedDP, &t.OfferedSC, &t.OfferedDust, &t.OfferedEssence,
+		&t.RequestedDP, &t.RequestedSC, &t.RequestedDust, &t.RequestedEssence,
+		&t.TaxDP, &t.TaxSC, &t.TaxDust, &t.TaxEssence, &t.ExpiresAt,
+	)
 	if err != nil {
 		return nil, fmt.Errorf("trade not found")
 	}
@@ -228,30 +300,50 @@ func (s *Service) ConfirmTrade(ctx context.Context, accountID, tradeID string) (
 		return &t, tx.Commit(ctx)
 	}
 
-	// Both confirmed: charge tax to initiator, swap items, apply 24h anti-flip cooldown
-	tag, err := tx.Exec(ctx, `
-		UPDATE account_wallets SET duel_points = duel_points - $1, updated_at = NOW()
-		WHERE account_id = $2 AND duel_points >= $1`,
-		t.TaxDP, t.InitiatorID,
-	)
-	if err != nil || tag.RowsAffected() == 0 {
-		return nil, fmt.Errorf("initiator has insufficient DP for trade tax (%d DP)", t.TaxDP)
-	}
-
+	// Both confirmed: swap items & currencies atomically, burning 5% currency tax + 50 DP/card tax!
 	itemRows, err := tx.Query(ctx, `SELECT owner_id, card_id, quantity FROM trade_items WHERE trade_id = $1`, t.ID)
 	if err != nil {
 		return nil, err
 	}
 	var items []TradeItem
+	totalCards := 0
 	for itemRows.Next() {
 		var it TradeItem
 		if err := itemRows.Scan(&it.OwnerID, &it.CardID, &it.Quantity); err != nil {
 			itemRows.Close()
 			return nil, err
 		}
+		totalCards += it.Quantity
 		items = append(items, it)
 	}
 	itemRows.Close()
+
+	cardTaxDP := CalculateTradeTax(totalCards)
+	_, offDPNet := CalculateCurrencyTradeTax(t.OfferedDP)
+	_, offSCNet := CalculateCurrencyTradeTax(t.OfferedSC)
+	_, offDustNet := CalculateCurrencyTradeTax(t.OfferedDust)
+	_, offEssNet := CalculateCurrencyTradeTax(t.OfferedEssence)
+
+	_, reqDPNet := CalculateCurrencyTradeTax(t.RequestedDP)
+	_, reqSCNet := CalculateCurrencyTradeTax(t.RequestedSC)
+	_, reqDustNet := CalculateCurrencyTradeTax(t.RequestedDust)
+	_, reqEssNet := CalculateCurrencyTradeTax(t.RequestedEssence)
+
+	// Debit initiator (offered currencies + base card DP tax)
+	if err := debitWallet(ctx, tx, t.InitiatorID, t.OfferedDP+cardTaxDP, t.OfferedSC, t.OfferedDust, t.OfferedEssence); err != nil {
+		return nil, fmt.Errorf("initiator %w", err)
+	}
+	// Debit receiver (requested currencies)
+	if err := debitWallet(ctx, tx, t.ReceiverID, t.RequestedDP, t.RequestedSC, t.RequestedDust, t.RequestedEssence); err != nil {
+		return nil, fmt.Errorf("receiver %w", err)
+	}
+	// Credit net currencies after 5% trade tax burn
+	if err := creditWallet(ctx, tx, t.ReceiverID, offDPNet, offSCNet, offDustNet, offEssNet); err != nil {
+		return nil, err
+	}
+	if err := creditWallet(ctx, tx, t.InitiatorID, reqDPNet, reqSCNet, reqDustNet, reqEssNet); err != nil {
+		return nil, err
+	}
 
 	lockUntil := time.Now().Add(retradeCooldownHrs * time.Hour)
 	var given, received []TradeItem
@@ -307,6 +399,61 @@ func (s *Service) CancelTrade(ctx context.Context, accountID, tradeID string) er
 		return fmt.Errorf("trade not found or cannot be cancelled")
 	}
 	return nil
+}
+
+func verifyWalletBalances(ctx context.Context, tx pgx.Tx, accountID string, needDP, needSC, needDust, needEss int64) error {
+	if needDP == 0 && needSC == 0 && needDust == 0 && needEss == 0 {
+		return nil
+	}
+	var dp, sc, dust, ess int64
+	if err := tx.QueryRow(ctx, `
+		SELECT duel_points, soul_crystals, card_dust, shadow_essence
+		FROM account_wallets WHERE account_id = $1 FOR UPDATE`, accountID,
+	).Scan(&dp, &sc, &dust, &ess); err != nil {
+		return fmt.Errorf("wallet not found")
+	}
+	if dp < needDP || sc < needSC || dust < needDust || ess < needEss {
+		return fmt.Errorf("insufficient currency balance for trade (need %d DP, %d SC, %d CP, %d ESS)", needDP, needSC, needDust, needEss)
+	}
+	return nil
+}
+
+func debitWallet(ctx context.Context, tx pgx.Tx, accountID string, dp, sc, dust, ess int64) error {
+	if dp == 0 && sc == 0 && dust == 0 && ess == 0 {
+		return nil
+	}
+	tag, err := tx.Exec(ctx, `
+		UPDATE account_wallets
+		SET duel_points = duel_points - $1,
+		    soul_crystals = soul_crystals - $2,
+		    card_dust = card_dust - $3,
+		    shadow_essence = shadow_essence - $4,
+		    updated_at = NOW()
+		WHERE account_id = $5
+		  AND duel_points >= $1 AND soul_crystals >= $2 AND card_dust >= $3 AND shadow_essence >= $4`,
+		dp, sc, dust, ess, accountID,
+	)
+	if err != nil || tag.RowsAffected() == 0 {
+		return fmt.Errorf("has insufficient currency balance for trade")
+	}
+	return nil
+}
+
+func creditWallet(ctx context.Context, tx pgx.Tx, accountID string, dp, sc, dust, ess int64) error {
+	if dp == 0 && sc == 0 && dust == 0 && ess == 0 {
+		return nil
+	}
+	_, err := tx.Exec(ctx, `
+		UPDATE account_wallets
+		SET duel_points = duel_points + $1,
+		    soul_crystals = soul_crystals + $2,
+		    card_dust = card_dust + $3,
+		    shadow_essence = shadow_essence + $4,
+		    updated_at = NOW()
+		WHERE account_id = $5`,
+		dp, sc, dust, ess, accountID,
+	)
+	return err
 }
 
 func (s *Service) checkTradeEligibility(ctx context.Context, accountID string) error {

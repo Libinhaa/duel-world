@@ -19,6 +19,12 @@ func TestCalculateTradeTax(t *testing.T) {
 	if got := CalculateTradeTax(2); got != 100 {
 		t.Fatalf("expected 100 DP tax for 2 cards, got %d", got)
 	}
+	if tax, net := CalculateCurrencyTradeTax(100); tax != 5 || net != 95 {
+		t.Fatalf("expected (5 tax, 95 net) for 100 currency, got (%d, %d)", tax, net)
+	}
+	if tax, net := CalculateCurrencyTradeTax(10); tax != 1 || net != 9 {
+		t.Fatalf("expected min 1 tax (1, 9) for 10 currency, got (%d, %d)", tax, net)
+	}
 }
 
 func TestValidateInitiateTradeRequest(t *testing.T) {
