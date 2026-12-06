@@ -691,6 +691,79 @@
     'Sandbox Mode': { 'pt-BR': 'Modo Sandbox', es: 'Modo Sandbox' },
     '✅ Verified': { 'pt-BR': '✅ Verificado', es: '✅ Verificado' },
     '❌ Required > $500/mo': { 'pt-BR': '❌ Obrigatório > $500/mês', es: '❌ Requerido > $500/mes' },
+
+    // Card Types, Races & Attributes (for Card Modal & Duel Preview metadata)
+    'Normal Monster': { 'pt-BR': 'Monstro Normal', es: 'Monstruo Normal' },
+    'Effect Monster': { 'pt-BR': 'Monstro de Efeito', es: 'Monstruo de Efecto' },
+    'Flip Effect Monster': { 'pt-BR': 'Monstro de Efeito de Virar', es: 'Monstruo de Efecto de Volteo' },
+    'Ritual Monster': { 'pt-BR': 'Monstro de Ritual', es: 'Monstruo de Ritual' },
+    'Ritual Effect Monster': { 'pt-BR': 'Monstro de Efeito de Ritual', es: 'Monstruo de Efecto de Ritual' },
+    'Fusion Monster': { 'pt-BR': 'Monstro de Fusão', es: 'Monstruo de Fusión' },
+    'Toon Monster': { 'pt-BR': 'Monstro Toon', es: 'Monstruo Toon' },
+    'Spirit Monster': { 'pt-BR': 'Monstro Espírito', es: 'Monstruo Spirit' },
+    'Union Effect Monster': { 'pt-BR': 'Monstro de Efeito União', es: 'Monstruo de Efecto de Unión' },
+    'Spell Card': { 'pt-BR': 'Card de Magia', es: 'Carta Mágica' },
+    'Trap Card': { 'pt-BR': 'Card de Armadilha', es: 'Carta de Trampa' },
+    'Token Monster': { 'pt-BR': 'Ficha de Monstro', es: 'Ficha de Monstruo' },
+    'DARK': { 'pt-BR': 'TREVAS', es: 'OSCURIDAD' },
+    'LIGHT': { 'pt-BR': 'LUZ', es: 'LUZ' },
+    'EARTH': { 'pt-BR': 'TERRA', es: 'TIERRA' },
+    'WATER': { 'pt-BR': 'ÁGUA', es: 'AGUA' },
+    'FIRE': { 'pt-BR': 'FOGO', es: 'FUEGO' },
+    'WIND': { 'pt-BR': 'VENTO', es: 'VIENTO' },
+    'DIVINE': { 'pt-BR': 'DIVINO', es: 'DIVINIDAD' },
+    'Spellcaster': { 'pt-BR': 'Mago', es: 'Lanzador de Conjuros' },
+    'Dragon': { 'pt-BR': 'Dragão', es: 'Dragón' },
+    'Warrior': { 'pt-BR': 'Guerreiro', es: 'Guerrero' },
+    'Beast-Warrior': { 'pt-BR': 'Besta-Guerreira', es: 'Guerrero-Bestia' },
+    'Beast': { 'pt-BR': 'Besta', es: 'Bestia' },
+    'Winged Beast': { 'pt-BR': 'Besta Alada', es: 'Bestia Alada' },
+    'Fiend': { 'pt-BR': 'Demônio', es: 'Demonio' },
+    'Zombie': { 'pt-BR': 'Zumbi', es: 'Zombi' },
+    'Machine': { 'pt-BR': 'Máquina', es: 'Máquina' },
+    'Aqua': { 'pt-BR': 'Aqua', es: 'Aqua' },
+    'Pyro': { 'pt-BR': 'Piro', es: 'Piro' },
+    'Rock': { 'pt-BR': 'Rocha', es: 'Roca' },
+    'Plant': { 'pt-BR': 'Planta', es: 'Planta' },
+    'Insect': { 'pt-BR': 'Inseto', es: 'Insecto' },
+    'Thunder': { 'pt-BR': 'Trovão', es: 'Trueno' },
+    'Dinosaur': { 'pt-BR': 'Dinossauro', es: 'Dinosaurio' },
+    'Fish': { 'pt-BR': 'Peixe', es: 'Pez' },
+    'Sea Serpent': { 'pt-BR': 'Serpente Marinha', es: 'Serpiente Marina' },
+    'Reptile': { 'pt-BR': 'Réptil', es: 'Reptil' },
+    'Fairy': { 'pt-BR': 'Fada', es: 'Hada' },
+    'Equip': { 'pt-BR': 'Equipamento', es: 'Equipo' },
+    'Field': { 'pt-BR': 'Campo', es: 'Campo' },
+    'Quick-Play': { 'pt-BR': 'Rápida', es: 'Juego Rápido' },
+    'Ritual': { 'pt-BR': 'Ritual', es: 'Ritual' },
+    'Continuous': { 'pt-BR': 'Contínua', es: 'Continua' },
+    'Counter': { 'pt-BR': 'Marcador / Resposta', es: 'Contraefecto' },
+
+    // 1-Turn Lethal Puzzles
+    "Use Fissure + Yami + Dark Magician to clear the blocker and deal exact lethal!": {
+      'pt-BR': 'Use Fissure + Yami + Dark Magician para destruir o bloqueador e causar dano letal exato!',
+      es: '¡Usa Fissure + Yami + Dark Magician para destruir al bloqueador e infligir daño letal exacto!',
+    },
+    "Steal opponent's Blue-Eyes White Dragon with Change of Heart and swing for game!": {
+      'pt-BR': 'Roube o Blue-Eyes White Dragon do oponente com Change of Heart e ataque para vencer!',
+      es: '¡Toma el control del Blue-Eyes White Dragon rival con Change of Heart y ataca para ganar!',
+    },
+    "Revive Summoned Skull with Monster Reborn, equip Axe of Despair, and crush the opponent!": {
+      'pt-BR': 'Reviva Summoned Skull com Monster Reborn, equipe Axe of Despair e esmague o oponente!',
+      es: '¡Revive a Summoned Skull con Monster Reborn, equipa Axe of Despair y aplasta al adversario!',
+    },
+    "Activate Limiter Removal on Jinzo to double its ATK and finish the duel in 1 strike!": {
+      'pt-BR': 'Ative Limiter Removal em Jinzo para dobrar seu ATK e vencer o duelo em 1 golpe!',
+      es: '¡Activa Limiter Removal sobre Jinzo para duplicar su ATK y terminar el duelo de 1 golpe!',
+    },
+    "Equip Fairy Meteor Crush or summon Enraged Battle Ox to pierce through a 2000 DEF wall!": {
+      'pt-BR': 'Equipe Fairy Meteor Crush para causar dano perfurante através de uma barreira de 2000 DEF!',
+      es: '¡Equipa Fairy Meteor Crush para infligir daño de penetración a través de un muro de 2000 DEF!',
+    },
+    "Special Summon Black Luster Soldier (banishing LIGHT+DARK from GY), banish the blocker, or double-strike for lethal!": {
+      'pt-BR': 'Invoque Black Luster Soldier por Invocação-Especial (banindo LUZ+TREVAS do Cemitério) e ataque duas vezes para vencer!',
+      es: '¡Invoca de Modo Especial a Black Luster Soldier (desterrando LUZ+OSCURIDAD del Cementerio) y ataca dos veces para ganar!',
+    },
   };
 
   // Parameterized regex patterns: [RegExp, pt-BR replacement, es replacement]
@@ -996,12 +1069,257 @@
     });
   }
 
+  // ==================== CARD EFFECT LOCALIZATION + YU-GI-OH! PSCT GRAMMAR FALLBACK ====================
+  const PSCT_RULES = [
+    // Section headers & Effect prefixes
+    [/\[\s*Pendulum Effect\s*\]/gi, '[ Efeito de Pêndulo ]', '[ Efecto de Péndulo ]'],
+    [/\[\s*Monster Effect\s*\]/gi, '[ Efeito de Monstro ]', '[ Efecto de Monstruo ]'],
+    [/\[\s*Flavor Text\s*\]/gi, '[ Texto Normal ]', '[ Texto Normal ]'],
+    [/\bFLIP:\s*/g, 'VIRE: ', 'VOLTEO: '],
+    [/\(Quick Effect\)/gi, '(Efeito Rápido)', '(Efecto Rápido)'],
+    [/\(This card is always treated as an? ([^)]+) card\.\)/gi, '(Este card deve ser sempre considerado como um card $1.)', '(Esta carta se trata siempre como una carta $1.)'],
+
+    // Summoning conditions & once-per-turn restrictions
+    [/Cannot be Normal Summoned\/Set\./gi, 'Não pode ser Invocado por Invocação-Normal/Baixado.', 'No puede ser Invocado de Modo Normal/Colocado.'],
+    [/Must first be Special Summoned \(from your hand\) by banishing 1 LIGHT and 1 DARK monster from your (?:GY|Graveyard)\./gi,
+      'Deve primeiro ser Invocado por Invocação-Especial (da sua mão) ao banir 1 monstro de LUZ e 1 de TREVAS do seu Cemitério.',
+      'Debe ser primero Invocado de Modo Especial (desde tu mano) desterrando 1 monstruo de LUZ y 1 de OSCURIDAD en tu Cementerio.'],
+    [/Must first be Special Summoned/gi, 'Deve primeiro ser Invocado por Invocação-Especial', 'Debe ser primero Invocado de Modo Especial'],
+    [/Must be Special Summoned/gi, 'Deve ser Invocado por Invocação-Especial', 'Debe ser Invocado de Modo Especial'],
+    [/Cannot be Special Summoned\./gi, 'Não pode ser Invocado por Invocação-Especial.', 'No puede ser Invocado de Modo Especial.'],
+    [/You can only use this effect of ([^\n.]+?) once per turn\./gi, 'Você só pode usar este efeito de $1 uma vez por turno.', 'Sólo puedes usar este efecto de $1 una vez por turno.'],
+    [/You can only activate 1 ([^\n.]+?) per turn\./gi, 'Você só pode ativar 1 $1 por turno.', 'Sólo puedes activar 1 $1 por turno.'],
+    [/Once per turn, during your Main Phase:/gi, 'Uma vez por turno, durante sua Fase Principal:', 'Una vez por turno, durante tu Main Phase:'],
+    [/Once per turn:/gi, 'Uma vez por turno:', 'Una vez por turno:'],
+
+    // Complete high-frequency Yu-Gi-Oh! Spell/Trap/Monster effect clauses
+    [/Destroy all monsters your opponent controls\./gi, 'Destrua todos os monstros que seu oponente controla.', 'Destruye todos los monstruos que controle tu adversario.'],
+    [/Destroy all Attack Position monsters your opponent controls\./gi, 'Destrua todos os monstros em Posição de Ataque que seu oponente controla.', 'Destruye todos los monstruos en Posición de Ataque que controle tu adversario.'],
+    [/Destroy all monsters on the field\./gi, 'Destrua todos os monstros no campo.', 'Destruye todos los monstruos en el Campo.'],
+    [/Destroy all Spell and Trap Cards on the field\./gi, 'Destrua todos os Cards de Magia e Armadilha no campo.', 'Destruye todas las Cartas Mágicas y de Trampa en el Campo.'],
+    [/Destroy all Spells and Traps your opponent controls\./gi, 'Destrua todas as Magias e Armadilhas que seu oponente controla.', 'Destruye todas las Mágicas y Trampas que controle tu adversario.'],
+    [/Destroy the 1 face-up monster your opponent controls that has the lowest ATK\./gi, 'Destrua o 1 monstro com a face para cima que seu oponente controla com o menor ATK.', 'Destruye el monstruo boca arriba que controle tu adversario que tenga el ATK más bajo.'],
+    [/Target 1 monster your opponent controls; take control of it until the End Phase\./gi, 'Escolha 1 monstro que seu oponente controla; tome o controle dele até a Fase Final.', 'Selecciona 1 monstruo que controle tu adversario; toma su control hasta la End Phase.'],
+    [/Target 1 monster in either (?:GY|Graveyard); Special Summon it\./gi, 'Escolha 1 monstro em qualquer Cemitério; Invoque-o por Invocação-Especial.', 'Selecciona 1 monstruo en cualquier Cementerio; Invócalo de Modo Especial.'],
+    [/Special Summon 1 monster from your (?:GY|Graveyard)\./gi, 'Invoque por Invocação-Especial 1 monstro do seu Cemitério.', 'Invoca de Modo Especial 1 monstruo desde tu Cementerio.'],
+    [/Target 1 Spell\/Trap on the field; destroy that target\./gi, 'Escolha 1 Magia/Armadilha no campo; destrua o alvo.', 'Selecciona 1 Mágica/Trampa en el Campo; destruye ese objetivo.'],
+    [/Target 1 monster on the field; destroy that target\./gi, 'Escolha 1 monstro no campo; destrua o alvo.', 'Selecciona 1 monstruo en el Campo; destruye ese objetivo.'],
+    [/Target 1 face-up monster on the field; destroy that target\./gi, 'Escolha 1 monstro com a face para cima no campo; destrua o alvo.', 'Selecciona 1 monstruo boca arriba en el Campo; destruye ese objetivo.'],
+    [/Draw (\d+) cards?, then discard (\d+) cards?\./gi, 'Compre $1 card(s) e, depois, descarte $2 card(s).', 'Roba $1 carta(s), y después descarta $2 carta(s).'],
+    [/Draw (\d+) cards?\./gi, 'Compre $1 card(s).', 'Roba $1 carta(s).'],
+    [/Inflict (\d+) (?:points of )?damage to your opponent(?:'s Life Points)?\./gi, 'Cause $1 de dano ao seu oponente.', 'Inflige $1 puntos de daño a tu adversario.'],
+    [/Increase your Life Points by (\d+) points\./gi, 'Aumente seus Pontos de Vida em $1 pontos.', 'Aumenta tus Life Points en $1 puntos.'],
+    [/Gain (\d+) LP\./gi, 'Ganhe $1 PV.', 'Gana $1 LP.'],
+    [/Pay (\d+) LP;/gi, 'Pague $1 PV;', 'Paga $1 LP;'],
+    [/Discard (\d+) cards?;/gi, 'Descarte $1 card(s);', 'Descarta $1 carta(s);'],
+    [/The equipped monster gains (\d+) ATK and (\d+) DEF\./gi, 'O monstro equipado ganha $1 de ATK e $2 de DEF.', 'El monstruo equipado gana $1 ATK y $2 DEF.'],
+    [/The equipped monster gains (\d+) ATK\./gi, 'O monstro equipado ganha $1 de ATK.', 'El monstruo equipado gana $1 ATK.'],
+    [/If the equipped monster attacks a Defense Position monster, inflict piercing battle damage(?: to your opponent)?\./gi,
+      'Se o monstro equipado atacar um monstro em Posição de Defesa, cause dano de batalha perfurante ao seu oponente.',
+      'Si el monstruo equipado ataca a un monstruo en Posición de Defensa, inflige daño de batalla de penetración a tu adversario.'],
+    [/Double the ATK of all ([A-Za-z-]+) monsters you currently control,? until the (?:End Phase|end of this turn)\./gi,
+      'Dobre o ATK de todos os monstros $1 que você controla atualmente até a Fase Final.',
+      'Duplica el ATK de todos los monstruos $1 que controles en este momento hasta la End Phase.'],
+    [/All ([A-Za-z-]+) and ([A-Za-z-]+) monsters on the field gain (\d+) ATK and DEF\./gi,
+      'Todos os monstros $1 e $2 no campo ganham $3 de ATK e DEF.',
+      'Todos los monstruos $1 y $2 en el Campo ganan $3 ATK y DEF.'],
+    [/All ([A-Za-z-]+) monsters on the field gain (\d+) ATK and DEF\./gi,
+      'Todos os monstros $1 no campo ganham $2 de ATK e DEF.',
+      'Todos los monstruos $1 en el Campo ganan $2 ATK y DEF.'],
+    [/Negate the activation, and if you do, destroy (?:it|that card)\./gi, 'Negue a ativação e, se isso acontecer, destrua-o.', 'Niega la activación y, si lo haces, destrúyelo.'],
+    [/Negate the attack, and if you do, destroy the attacking monster\./gi, 'Negue o ataque e, se isso acontecer, destrua o monstro atacante.', 'Niega el ataque y, si lo haces, destruye el monstruo atacante.'],
+    [/Negate the attack\./gi, 'Negue o ataque.', 'Niega el ataque.'],
+    [/Cannot be destroyed by battle\./gi, 'Não pode ser destruído em batalha.', 'No puede ser destruido en batalla.'],
+    [/Cannot be destroyed by card effects\./gi, 'Não pode ser destruído por efeitos de card.', 'No puede ser destruido por efectos de cartas.'],
+
+    // Composable PSCT sub-clauses
+    [/When this card is Normal or Flip Summoned:/gi, 'Quando este card for Invocado por Invocação-Normal ou Virar:', 'Cuando esta carta es Invocada de Modo Normal o por Volteo:'],
+    [/When this card is Normal Summoned:/gi, 'Quando este card for Invocado por Invocação-Normal:', 'Cuando esta carta es Invocada de Modo Normal:'],
+    [/If this card is Normal or Special Summoned:/gi, 'Se este card for Invocado por Invocação-Normal ou Especial:', 'Si esta carta es Invocada de Modo Normal o Especial:'],
+    [/When this card is destroyed by battle and sent to the (?:GY|Graveyard):/gi, 'Quando este card for destruído em batalha e enviado para o Cemitério:', 'Cuando esta carta es destruida en batalla y mandada al Cementerio:'],
+    [/If this card is sent from the field to the (?:GY|Graveyard):/gi, 'Se este card for enviado do campo para o Cemitério:', 'Si esta carta es mandada del Campo al Cementerio:'],
+    [/When an opponent's monster declares an attack:/gi, 'Quando um monstro do oponente declarar um ataque:', 'Cuando un monstruo del adversario declara un ataque:'],
+    [/When your opponent activates a (Spell\/Trap Card|Spell Card|Trap Card|monster effect)/gi, 'Quando seu oponente ativar um $1', 'Cuando tu adversario activa una $1'],
+    [/During damage calculation, if your opponent's monster attacks/gi, 'Durante o cálculo de dano, se um monstro do seu oponente atacar', 'Durante el cálculo de daño, si un monstruo de tu adversario ataca'],
+    [/You can discard this card;/gi, 'você pode descartar este card;', 'puedes descartar esta carta;'],
+    [/you take no battle damage from that battle\./gi, 'você não sofre dano de batalha dessa batalha.', 'no recibes daño de batalla de esa batalla.'],
+    [/inflict piercing battle damage to your opponent/gi, 'cause dano de batalha perfurante ao seu oponente', 'inflige daño de batalla de penetración a tu adversario'],
+    [/inflict piercing battle damage/gi, 'cause dano de batalha perfurante', 'inflige daño de batalla de penetración'],
+    [/Special Summon (\d+) ([^.;]+?) from your (hand|Deck|GY|Graveyard)/gi, 'Invoque por Invocação-Especial $1 $2 do seu $3', 'Invoca de Modo Especial $1 $2 desde tu $3'],
+    [/add (\d+) ([^.;]+?) from your Deck to your hand/gi, 'adicione $1 $2 do seu Deck à sua mão', 'añade a tu mano $1 $2 en tu Deck'],
+    [/Target (\d+) ([^;]+?);/gi, 'Escolha $1 $2;', 'Selecciona $1 $2;'],
+    [/destroy that target/gi, 'destrua o alvo', 'destruye ese objetivo'],
+    [/destroy those targets/gi, 'destrua os alvos', 'destruye esos objetivos'],
+    [/return that target to the hand/gi, 'devolva o alvo para a mão', 'devuelve ese objetivo a la mano'],
+    [/until the End Phase/gi, 'até a Fase Final', 'hasta la End Phase'],
+    [/until the end of this turn/gi, 'até o final deste turno', 'hasta el final de este turno'],
+    [/face-up Attack Position/gi, 'Posição de Ataque com a face para cima', 'Posición de Ataque boca arriba'],
+    [/face-up Defense Position/gi, 'Posição de Defesa com a face para cima', 'Posición de Defesa boca arriba'],
+    [/face-down Defense Position/gi, 'Posição de Defesa com a face para baixo', 'Posición de Defensa boca abajo'],
+    [/Attack Position/gi, 'Posição de Ataque', 'Posición de Ataque'],
+    [/Defense Position/gi, 'Posição de Defesa', 'Posición de Defensa'],
+    [/face-up/gi, 'com a face para cima', 'boca arriba'],
+    [/face-down/gi, 'com a face para baixo', 'boca abajo'],
+    [/your opponent controls/gi, 'que seu oponente controla', 'que controle tu adversario'],
+    [/you currently control/gi, 'que você controla atualmente', 'que controles en este momento'],
+    [/you control/gi, 'que você controla', 'que controles'],
+    [/on the field/gi, 'no campo', 'en el Campo'],
+    [/in either (?:GY|Graveyard)/gi, 'em qualquer Cemitério', 'en cualquier Cementerio'],
+    [/from your (?:GY|Graveyard)/gi, 'do seu Cemitério', 'desde tu Cementerio'],
+    [/to the (?:GY|Graveyard)/gi, 'para o Cemitério', 'al Cementerio'],
+    [/\bGraveyard\b/g, 'Cemitério', 'Cementerio'],
+    [/\bGY\b/g, 'Cemitério', 'Cementerio'],
+    [/\bSpell\/Trap Cards?\b/gi, 'Card(s) de Magia/Armadilha', 'Carta(s) Mágica/de Trampa'],
+    [/\bSpell Cards?\b/gi, 'Card(s) de Magia', 'Carta(s) Mágica(s)'],
+    [/\bTrap Cards?\b/gi, 'Card(s) de Armadilha', 'Carta(s) de Trampa'],
+    [/\bSpecial Summon\b/gi, 'Invocar por Invocação-Especial', 'Invocar de Modo Especial'],
+    [/\bNormal Summon\b/gi, 'Invocação-Normal', 'Invocación Normal'],
+    [/\bFlip Summon\b/gi, 'Invocação-Virar', 'Invocación por Volteo'],
+    [/\bTribute Summon\b/gi, 'Invocação-Tributo', 'Invocación por Sacrificio'],
+    [/\bbattle damage\b/gi, 'dano de batalha', 'daño de batalla'],
+    [/\beffect damage\b/gi, 'dano de efeito', 'daño de efecto'],
+    [/\bLife Points\b/gi, 'Pontos de Vida', 'Life Points'],
+    [/\bMain Phase\b/gi, 'Fase Principal', 'Main Phase'],
+    [/\bBattle Phase\b/gi, 'Fase de Batalha', 'Battle Phase'],
+    [/\bEnd Phase\b/gi, 'Fase Final', 'End Phase'],
+    [/\bStandby Phase\b/gi, 'Fase de Apoio', 'Standby Phase'],
+    [/\bDraw Phase\b/gi, 'Fase de Compra', 'Draw Phase'],
+  ];
+
+  function translateCardEffectFallback(enDesc, lang) {
+    if (!enDesc || lang === 'en') return enDesc || '';
+    const trimmed = String(enDesc).trim();
+    if (!trimmed) return '';
+    if (EXACT[trimmed] && EXACT[trimmed][lang]) return EXACT[trimmed][lang];
+
+    // Protect quoted card/archetype names ("Dark Magician", etc.) so proper card names stay intact
+    const quotes = [];
+    let work = trimmed.replace(/"([^"]+)"/g, (_, inner) => {
+      const idx = quotes.length;
+      quotes.push(inner);
+      return `\u0000Q${idx}\u0000`;
+    });
+
+    const repIdx = lang === 'pt-BR' ? 1 : 2;
+    for (let i = 0; i < PSCT_RULES.length; i++) {
+      work = work.replace(PSCT_RULES[i][0], PSCT_RULES[i][repIdx]);
+    }
+
+    if (quotes.length) {
+      work = work.replace(/\u0000Q(\d+)\u0000/g, (_, n) => `"${quotes[Number(n)]}"`);
+    }
+    return work;
+  }
+
+  function getLocalizedCardDesc(card) {
+    if (!card) return '';
+    if (currentLang === 'pt-BR') {
+      if (card.desc_pt && String(card.desc_pt).trim()) return card.desc_pt;
+      if (card.desc && String(card.desc).trim()) return translateCardEffectFallback(card.desc, 'pt-BR');
+    } else if (currentLang === 'es') {
+      if (card.desc_es && String(card.desc_es).trim()) return card.desc_es;
+      if (card.desc && String(card.desc).trim()) return translateCardEffectFallback(card.desc, 'es');
+    } else {
+      if (card.desc && String(card.desc).trim()) return card.desc;
+    }
+    if (card.position) {
+      if (currentLang === 'pt-BR') return `Posição de Batalha: ${card.position}${card.face_down ? ' (Face para Baixo)' : ''}`;
+      if (currentLang === 'es') return `Posición de Batalla: ${card.position}${card.face_down ? ' (Boca Abajo)' : ''}`;
+      return `Battle Position: ${card.position}${card.face_down ? ' (Face-Down)' : ''}`;
+    }
+    return '';
+  }
+
+  // ==================== DUEL ARENA EFFECT & COMBAT LOG TRANSLATOR ====================
+  const DUEL_LOG_PATTERNS = [
+    [/^⚔️ DUEL START vs (.+?)!(.*)$/, '⚔️ INÍCIO DO DUELO vs $1!$2', '⚔️ ¡INICIO DEL DUELO vs $1!$2'],
+    [/^⚔️ Official TCG Duel vs (.+)! You go 1st \(5-card hand, NO Battle Phase on Turn 1\)\. Summon\/Set cards, then End Turn\.$/,
+      '⚔️ Duelo Oficial TCG vs $1! Você joga em 1º (mão de 5 cartas, SEM Fase de Batalha no Turno 1). Invoque/Baixe cartas e Encerre o Turno.',
+      '⚔️ ¡Duelo Oficial TCG vs $1! Juegas 1º (mano de 5 cartas, SIN Fase de Batalla en el Turno 1). Invoca/Coloca cartas y Termina el Turno.'],
+    [/^🧩 PUZZLE START: (.+) — Reduce Opponent LP \((\d+)\) to 0 this turn!$/,
+      '🧩 INÍCIO DO PUZZLE: $1 — Reduza os PV do Oponente ($2) a 0 neste turno!',
+      '🧩 INICIO DEL PUZZLE: $1 — ¡Reduce los LP del Adversario ($2) a 0 en este turno!'],
+    [/^★ TRIBUTE SUMMON \((\d+) Tribute\)! Tributed (.+) → (.+)$/,
+      '★ INVOCAÇÃO-TRIBUTO ($1 Tributo)! Tributou $2 → $3',
+      '★ ¡INVOCACIÓN POR SACRIFICIO ($1 Sacrificio)! Sacrificó $2 → $3'],
+    [/^★ TRIBUTE SUMMON:\s*(.+)$/, '★ INVOCAÇÃO-TRIBUTO: $1', '★ INVOCACIÓN POR SACRIFICIO: $1'],
+    [/^🛡️ Set (.+) in Face-Down Defense Position \((\d+) DEF\)\.$/,
+      '🛡️ Baixou $1 em Posição de Defesa com a face para baixo ($2 DEF).',
+      '🛡️ Colocó a $1 en Posición de Defensa boca abajo ($2 DEF).'],
+    [/^⚔️ Normal Summoned (.+) in Attack Position \((\d+) ATK\)\.$/,
+      '⚔️ Invocou $1 por Invocação-Normal em Posição de Ataque ($2 ATK).',
+      '⚔️ Invocó de Modo Normal a $1 en Posición de Ataque ($2 ATK).'],
+    [/^🔄 Flip Summoned (.+) to Face-Up ([A-Z]+) Position\.$/,
+      '🔄 Invocou $1 por Invocação-Virar em Posição de $2.',
+      '🔄 Invocó por Volteo a $1 en Posición de $2.'],
+    [/^🔄 Switched (.+) to Face-Up ([A-Z]+) Position\.$/,
+      '🔄 Mudou $1 para Posição de $2 com a face para cima.',
+      '🔄 Cambió a $1 a Posición de $2 boca arriba.'],
+    [/^🟣 Set Trap Card \[(.+)\] face-down\.$/, '🟣 Baixou o Card de Armadilha [$1] com a face para baixo.', '🟣 Colocó la Carta de Trampa [$1] boca abajo.'],
+    [/^🟣 (.+) Set a Trap Card face-down\.$/, '🟣 $1 Baixou um Card de Armadilha com a face para baixo.', '🟣 $1 Colocó una Carta de Trampa boca abajo.'],
+    [/^🟣 SET TRAP$/, '🟣 ARMADILHA BAIXADA', '🟣 TRAMPA COLOCADA'],
+    [/^✨ SPELL:\s*(.+)$/, '✨ MAGIA: $1', '✨ MAGIA: $1'],
+    [/^⚡ CHAIN LINK 2:\s*(.+)!$/, '⚡ CORRENTE ELO 2: $1!', '⚡ ¡ESLABÓN DE CADENA 2: $1!'],
+    [/^✦ SYNERGY ACTIVE$/, '✦ SINERGIA ATIVA', '✦ SINERGIA ACTIVA'],
+    [/^💥 DIRECT ATTACK:\s*(.*)$/, '💥 ATAQUE DIRETO: $1', '💥 ATAQUE DIRECTO: $1'],
+    [/^🏆 VICTORY$/, '🏆 VITÓRIA', '🏆 VICTORIA'],
+    [/^💀 DEFEAT$/, '💀 DERROTA', '💀 DERROTA'],
+  ];
+
+  const DUEL_LOG_PHRASES = [
+    [/\bActivated\b/g, 'Ativou', 'Activó'],
+    [/\bactivated\b/g, 'ativou', 'activó'],
+    [/\bDestroyed all opponent's monsters\b/gi, 'Destruiu todos os monstros do oponente', 'Destruyó todos los monstruos del adversario'],
+    [/\bdestroyed ALL monsters\b/gi, 'destruiu TODOS os monstros', 'destruyó TODOS los monstruos'],
+    [/\bdestroyed all opposing monsters\b/gi, 'destruiu todos os monstros oponentes', 'destruyó todos los monstruos rivales'],
+    [/\bDestroyed\b/g, 'Destruiu', 'Destruyó'],
+    [/\bdestroyed\b/g, 'destruído', 'destruido'],
+    [/\bDrew (\d+) card\(s\)/gi, 'Comprou $1 carta(s)', 'Robó $1 carta(s)'],
+    [/\bdrew (\d+) cards?/gi, 'comprou $1 carta(s)', 'robó $1 carta(s)'],
+    [/\bdiscarded (\d+)/gi, 'descartou $1', 'descartó $1'],
+    [/\brevived\b/gi, 'reviveu', 'revivió'],
+    [/\bSpecial Summoned\b/gi, 'Invocou por Invocação-Especial', 'Invocó de Modo Especial'],
+    [/\bNormal Summoned\b/gi, 'Invocou por Invocação-Normal', 'Invocó de Modo Normal'],
+    [/\bDirect Attack\b/gi, 'Ataque Direto', 'Ataque Directo'],
+    [/\bdirect attack\b/gi, 'ataque direto', 'ataque directo'],
+    [/\beffect damage\b/gi, 'dano de efeito', 'daño de efecto'],
+    [/\bbattle damage\b/gi, 'dano de batalha', 'daño de batalla'],
+    [/\bpiercing damage\b/gi, 'dano perfurante', 'daño de penetración'],
+    [/\btook control of\b/gi, 'tomou o controle de', 'tomó el control de'],
+    [/\bno valid target\b/gi, 'sem alvo válido', 'sin objetivo válido'],
+    [/\bFLIP EFFECT:\b/g, 'EFEITO DE VIRAR:', 'EFECTO DE VOLTEO:'],
+  ];
+
+  function translateDuelLogLine(raw) {
+    if (!raw || currentLang === 'en') return raw;
+    let str = String(raw);
+    let prefix = '';
+    const m = str.match(/^(\[T\d+\]\s*)(.*)$/);
+    if (m) {
+      prefix = m[1];
+      str = m[2];
+    }
+    const repIdx = currentLang === 'pt-BR' ? 1 : 2;
+    for (let i = 0; i < DUEL_LOG_PATTERNS.length; i++) {
+      if (DUEL_LOG_PATTERNS[i][0].test(str)) {
+        return prefix + str.replace(DUEL_LOG_PATTERNS[i][0], DUEL_LOG_PATTERNS[i][repIdx]);
+      }
+    }
+    for (let i = 0; i < DUEL_LOG_PHRASES.length; i++) {
+      str = str.replace(DUEL_LOG_PHRASES[i][0], DUEL_LOG_PHRASES[i][repIdx]);
+    }
+    return prefix + str;
+  }
+
   function setLang(lang) {
     if (!SUPPORTED.includes(lang)) lang = 'en';
     currentLang = lang;
     localStorage.setItem(STORAGE_KEY, lang);
     updateSwitcherUI();
     translateTree(document.body);
+    try {
+      window.dispatchEvent(new CustomEvent('dw:langchange', { detail: { lang: currentLang } }));
+    } catch (_) {}
     if (typeof window.toast === 'function') {
       const labels = {
         en: '🇺🇸 Language set to English',
@@ -1075,6 +1393,9 @@
     getLang: () => currentLang,
     setLang,
     tText: (str) => translateSingle(String(str ?? ''), currentLang),
+    cardDesc: (card) => getLocalizedCardDesc(card),
+    translateEffectFallback: (desc, lang) => translateCardEffectFallback(desc, lang || currentLang),
+    tDuelLog: (str) => translateDuelLogLine(str),
     apply: (root) => translateTree(root || document.body),
     supported: SUPPORTED,
     meta: LANG_META,

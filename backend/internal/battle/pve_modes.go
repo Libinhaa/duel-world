@@ -527,55 +527,112 @@ func BuildPuzzleState(accountID, puzzleID string) (*ManualDuelState, error) {
 	case "puz_lob_basics":
 		st.OpponentName = "Puzzle 1: Spellcaster's Precision"
 		st.OpponentLP = 2700
-		st.PlayerField = []ManualCard{{Name: "Dark Magician", CardType: "Normal Monster", ATK: 2500, DEF: 2100, Level: 7, Race: "Spellcaster", Attribute: "DARK", Position: "ATK"}}
-		st.OpponentField = []ManualCard{{Name: "Celtic Guardian", CardType: "Normal Monster", ATK: 1400, DEF: 1200, Level: 4, Position: "ATK"}}
+		st.PlayerField = []ManualCard{{Name: "Dark Magician", CardType: "Normal Monster", ATK: 2500, DEF: 2100, Level: 7, Race: "Spellcaster", Attribute: "DARK", Position: "ATK",
+			Desc:   "The ultimate wizard in terms of attack and defense.",
+			DescPT: "O mago definitivo em termos de ataque e defesa.",
+			DescES: "El más grande de los magos en cuanto al ataque y la defensa."}}
+		st.OpponentField = []ManualCard{{Name: "Celtic Guardian", CardType: "Normal Monster", ATK: 1400, DEF: 1200, Level: 4, Position: "ATK",
+			Desc:   "An elf who learned to wield a sword, he baffles enemies with lightning-swift attacks.",
+			DescPT: "Um elfo que aprendeu a empunhar uma espada e confunde os inimigos com ataques relâmpago.",
+			DescES: "Un elfo que aprendió a blandir la espada, desconcierta a los enemigos con ataques relámpago."}}
 		st.Hand = []ManualCard{
-			{Name: "Fissure", CardType: "Spell Card", Desc: "Destroy the 1 face-up monster your opponent controls that has the lowest ATK."},
-			{Name: "Yami", CardType: "Spell Card", Desc: "All Fiend and Spellcaster monsters on the field gain 200 ATK and DEF."},
+			{Name: "Fissure", CardType: "Spell Card",
+				Desc:   "Destroy the 1 face-up monster your opponent controls that has the lowest ATK.",
+				DescPT: "Destrua o 1 monstro com a face para cima que seu oponente controla com o menor ATK.",
+				DescES: "Destruye el monstruo boca arriba que controle tu adversario que tenga el ATK más bajo."},
+			{Name: "Yami", CardType: "Spell Card",
+				Desc:   "All Fiend and Spellcaster monsters on the field gain 200 ATK and DEF.",
+				DescPT: "Todos os monstros Demônio e Mago no campo ganham 200 de ATK e DEF.",
+				DescES: "Todos los monstruos Demonio y Lanzador de Conjuros en el campo ganan 200 ATK y DEF."},
 		}
 	case "puz_mrd_heart":
 		st.OpponentName = "Puzzle 2: Change of Heart Reversal"
 		st.OpponentLP = 3000
-		st.OpponentField = []ManualCard{{Name: "Blue-Eyes White Dragon", CardType: "Normal Monster", ATK: 3000, DEF: 2500, Level: 8, Race: "Dragon", Attribute: "LIGHT", Position: "ATK"}}
+		st.OpponentField = []ManualCard{{Name: "Blue-Eyes White Dragon", CardType: "Normal Monster", ATK: 3000, DEF: 2500, Level: 8, Race: "Dragon", Attribute: "LIGHT", Position: "ATK",
+			Desc:   "This legendary dragon is a powerful engine of destruction.",
+			DescPT: "Este dragão lendário é uma poderosa máquina de destruição.",
+			DescES: "Este legendario dragón es una poderosa máquina de destrucción."}}
 		st.Hand = []ManualCard{
-			{Name: "Change of Heart", CardType: "Spell Card", Desc: "Target 1 monster your opponent controls; take control of it until the End Phase."},
+			{Name: "Change of Heart", CardType: "Spell Card",
+				Desc:   "Target 1 monster your opponent controls; take control of it until the End Phase.",
+				DescPT: "Escolha 1 monstro que seu oponente controla; tome o controle dele até a Fase Final.",
+				DescES: "Selecciona 1 monstruo que controle tu adversario; toma su control hasta la End Phase."},
 		}
 	case "puz_srl_revive":
 		st.OpponentName = "Puzzle 3: Graveyard Resurrection"
 		st.OpponentLP = 3500
-		st.PlayerGY = []ManualCard{{Name: "Summoned Skull", CardType: "Normal Monster", ATK: 2500, DEF: 1200, Level: 6, Race: "Fiend", Attribute: "DARK"}}
+		st.PlayerGY = []ManualCard{{Name: "Summoned Skull", CardType: "Normal Monster", ATK: 2500, DEF: 1200, Level: 6, Race: "Fiend", Attribute: "DARK",
+			Desc:   "A fiend with dark powers for confusing the enemy.",
+			DescPT: "Um demônio com poderes das trevas para confundir o inimigo.",
+			DescES: "Un demonio con poderes oscuros para confundir al enemigo."}}
 		st.PlayerGYCount = 1
 		st.Hand = []ManualCard{
-			{Name: "Monster Reborn", CardType: "Spell Card", Desc: "Special Summon 1 monster from your Graveyard."},
-			{Name: "Axe of Despair", CardType: "Spell Card", Desc: "The equipped monster gains 1000 ATK."},
+			{Name: "Monster Reborn", CardType: "Spell Card",
+				Desc:   "Special Summon 1 monster from your Graveyard.",
+				DescPT: "Invoque por Invocação-Especial 1 monstro do seu Cemitério.",
+				DescES: "Invoca de Modo Especial 1 monstruo desde tu Cementerio."},
+			{Name: "Axe of Despair", CardType: "Spell Card",
+				Desc:   "The equipped monster gains 1000 ATK.",
+				DescPT: "O monstro equipado ganha 1000 de ATK.",
+				DescES: "El monstruo equipado gana 1000 ATK."},
 		}
 	case "puz_psv_limiter":
 		st.OpponentName = "Puzzle 4: Machine Overdrive OTK"
 		st.OpponentLP = 4800
-		st.PlayerField = []ManualCard{{Name: "Jinzo", CardType: "Effect Monster", ATK: 2400, DEF: 1500, Level: 6, Race: "Machine", Attribute: "DARK", Position: "ATK"}}
+		st.PlayerField = []ManualCard{{Name: "Jinzo", CardType: "Effect Monster", ATK: 2400, DEF: 1500, Level: 6, Race: "Machine", Attribute: "DARK", Position: "ATK",
+			Desc:   "Trap Cards, and their effects on the field, cannot be activated. Negate all Trap effects on the field.",
+			DescPT: "Cards de Armadilha, e seus efeitos no campo, não podem ser ativados. Negue todos os efeitos de Armadilha no campo.",
+			DescES: "Las Cartas de Trampa, y sus efectos en el Campo, no pueden ser activados. Niega todos los efectos de Trampa en el Campo."}}
 		st.Hand = []ManualCard{
-			{Name: "Limiter Removal", CardType: "Spell Card", Desc: "Double the ATK of all Machine monsters you currently control until the End Phase."},
+			{Name: "Limiter Removal", CardType: "Spell Card",
+				Desc:   "Double the ATK of all Machine monsters you currently control until the End Phase.",
+				DescPT: "Dobre o ATK de todos os monstros Máquina que você controla atualmente até a Fase Final.",
+				DescES: "Duplica el ATK de todos los monstruos Máquina que controles en este momento hasta la End Phase."},
 		}
 	case "puz_lon_pierce":
 		st.OpponentName = "Puzzle 5: Pierce the Wall"
 		st.OpponentLP = 1500
-		st.OpponentField = []ManualCard{{Name: "Mystical Elf", CardType: "Normal Monster", ATK: 800, DEF: 2000, Level: 4, Position: "DEF"}}
-		st.PlayerField = []ManualCard{{Name: "Blue-Eyes White Dragon", CardType: "Normal Monster", ATK: 3000, DEF: 2500, Level: 8, Race: "Dragon", Attribute: "LIGHT", Position: "ATK"}}
+		st.OpponentField = []ManualCard{{Name: "Mystical Elf", CardType: "Normal Monster", ATK: 800, DEF: 2000, Level: 4, Position: "DEF",
+			Desc:   "A delicate elf that lacks offense, but has a terrific defense backed by mystical power.",
+			DescPT: "Uma elfa delicada com pouco ataque, mas uma defesa formidável apoiada por poder místico.",
+			DescES: "Una elfa delicada que carece de ofensiva, pero tiene una defensa formidable respaldada por poder místico."}}
+		st.PlayerField = []ManualCard{{Name: "Blue-Eyes White Dragon", CardType: "Normal Monster", ATK: 3000, DEF: 2500, Level: 8, Race: "Dragon", Attribute: "LIGHT", Position: "ATK",
+			Desc:   "This legendary dragon is a powerful engine of destruction.",
+			DescPT: "Este dragão lendário é uma poderosa máquina de destruição.",
+			DescES: "Este legendario dragón es una poderosa máquina de destrucción."}}
 		st.Hand = []ManualCard{
-			{Name: "Fairy Meteor Crush", CardType: "Spell Card", Desc: "If the equipped monster attacks a Defense Position monster, inflict piercing battle damage."},
-			{Name: "Hinotama", CardType: "Spell Card", Desc: "Inflict 500 damage to your opponent."},
+			{Name: "Fairy Meteor Crush", CardType: "Spell Card",
+				Desc:   "If the equipped monster attacks a Defense Position monster, inflict piercing battle damage.",
+				DescPT: "Se o monstro equipado atacar um monstro em Posição de Defesa, cause dano de batalha perfurante.",
+				DescES: "Si el monstruo equipado ataca a un monstruo en Posición de Defensa, inflige daño de batalla de penetración."},
+			{Name: "Hinotama", CardType: "Spell Card",
+				Desc:   "Inflict 500 damage to your opponent.",
+				DescPT: "Cause 500 de dano ao seu oponente.",
+				DescES: "Inflige 500 puntos de daño a tu adversario."},
 		}
 	case "puz_ioc_chaos":
 		st.OpponentName = "Puzzle 6: Envoy of the Beginning"
 		st.OpponentLP = 3000
 		st.PlayerGY = []ManualCard{
-			{Name: "Shining Angel", CardType: "Effect Monster", ATK: 1400, Attribute: "LIGHT"},
-			{Name: "Mystic Tomato", CardType: "Effect Monster", ATK: 1400, Attribute: "DARK"},
+			{Name: "Shining Angel", CardType: "Effect Monster", ATK: 1400, Attribute: "LIGHT",
+				Desc:   "When this card is destroyed by battle and sent to the GY: Special Summon 1 LIGHT monster with 1500 or less ATK from your Deck.",
+				DescPT: "Quando este card for destruído em batalha e enviado para o Cemitério: Invoque por Invocação-Especial 1 monstro de LUZ com 1500 ou menos de ATK do seu Deck.",
+				DescES: "Cuando esta carta es destruida en batalla y mandada al Cementerio: Invoca de Modo Especial, desde tu Deck, 1 monstruo de LUZ con 1500 ATK o menos."},
+			{Name: "Mystic Tomato", CardType: "Effect Monster", ATK: 1400, Attribute: "DARK",
+				Desc:   "When this card is destroyed by battle and sent to the GY: Special Summon 1 DARK monster with 1500 or less ATK from your Deck.",
+				DescPT: "Quando este card for destruído em batalha e enviado para o Cemitério: Invoque por Invocação-Especial 1 monstro de TREVAS com 1500 ou menos de ATK do seu Deck.",
+				DescES: "Cuando esta carta es destruida en batalla y mandada al Cementerio: Invoca de Modo Especial, desde tu Deck, 1 monstruo de OSCURIDAD con 1500 ATK o menos."},
 		}
 		st.PlayerGYCount = 2
-		st.OpponentField = []ManualCard{{Name: "Kuriboh", CardType: "Effect Monster", ATK: 300, DEF: 200, Level: 1, Position: "ATK"}}
+		st.OpponentField = []ManualCard{{Name: "Kuriboh", CardType: "Effect Monster", ATK: 300, DEF: 200, Level: 1, Position: "ATK",
+			Desc:   "During damage calculation, if your opponent's monster attacks (Quick Effect): You can discard this card; you take no battle damage from that battle.",
+			DescPT: "Durante o cálculo de dano, se um monstro do seu oponente atacar (Efeito Rápido): você pode descartar este card; você não sofre dano de batalha dessa batalha.",
+			DescES: "Durante el cálculo de daño, si el monstruo de tu adversario ataca (Efecto Rápido): puedes descartar esta carta; no recibes daño de batalla de esa batalla."}}
 		st.Hand = []ManualCard{
-			{Name: "Black Luster Soldier - Envoy of the Beginning", CardType: "Effect Monster", ATK: 3000, DEF: 2500, Level: 8, Race: "Warrior", Attribute: "LIGHT", Desc: "Banish 1 LIGHT and 1 DARK from GY to Special Summon. Can make a second attack or banish 1 monster."},
+			{Name: "Black Luster Soldier - Envoy of the Beginning", CardType: "Effect Monster", ATK: 3000, DEF: 2500, Level: 8, Race: "Warrior", Attribute: "LIGHT",
+				Desc:   "Banish 1 LIGHT and 1 DARK from GY to Special Summon. Can make a second attack or banish 1 monster.",
+				DescPT: "Bana 1 monstro de LUZ e 1 de TREVAS do Cemitério para Invocar por Invocação-Especial. Pode realizar um segundo ataque ou banir 1 monstro.",
+				DescES: "Destierra 1 monstruo de LUZ y 1 de OSCURIDAD de tu Cementerio para Invocar de Modo Especial. Puede hacer un segundo ataque o desterrar 1 monstruo."},
 		}
 	default:
 		return nil, fmt.Errorf("unknown puzzle %q", puzzleID)
@@ -590,11 +647,55 @@ func BuildPuzzleState(accountID, puzzleID string) (*ManualDuelState, error) {
 	return st, nil
 }
 
+func (s *Service) enrichPuzzleSlice(ctx context.Context, list []ManualCard) {
+	if s.db == nil || len(list) == 0 {
+		return
+	}
+	for i := range list {
+		var id int64
+		var imgSmall, imgFull, namePT, nameES, descEN, descPT, descES string
+		err := s.db.QueryRow(ctx, `
+			SELECT id, COALESCE(image_url_small, ''), COALESCE(image_url, ''),
+			       COALESCE(name_pt, ''), COALESCE(name_es, ''),
+			       COALESCE(description, ''), COALESCE(description_pt, ''), COALESCE(description_es, '')
+			FROM cards WHERE LOWER(name) = LOWER($1) LIMIT 1`, list[i].Name,
+		).Scan(&id, &imgSmall, &imgFull, &namePT, &nameES, &descEN, &descPT, &descES)
+		if err == nil {
+			list[i].ID = id
+			if list[i].ImageURL == "" {
+				list[i].ImageURL = imgSmall
+			}
+			if list[i].ImageFull == "" {
+				list[i].ImageFull = imgFull
+			}
+			if namePT != "" {
+				list[i].NamePT = namePT
+			}
+			if nameES != "" {
+				list[i].NameES = nameES
+			}
+			if list[i].Desc == "" && descEN != "" {
+				list[i].Desc = descEN
+			}
+			if descPT != "" {
+				list[i].DescPT = descPT
+			}
+			if descES != "" {
+				list[i].DescES = descES
+			}
+		}
+	}
+}
+
 func (s *Service) StartPuzzleDuel(ctx context.Context, accountID, puzzleID string) (*ManualDuelState, error) {
 	st, err := BuildPuzzleState(accountID, puzzleID)
 	if err != nil {
 		return nil, err
 	}
+	s.enrichPuzzleSlice(ctx, st.PlayerField)
+	s.enrichPuzzleSlice(ctx, st.OpponentField)
+	s.enrichPuzzleSlice(ctx, st.PlayerGY)
+	s.enrichPuzzleSlice(ctx, st.Hand)
 	manualMu.Lock()
 	for id, d := range manualDuels {
 		if time.Since(d.updated) > 30*time.Minute || d.AccountID == accountID {

@@ -656,15 +656,17 @@ func (s *Service) loadPlayerDeck(ctx context.Context, accountID, deckID string) 
 	}
 
 	rows, err := s.db.Query(ctx, `
-		SELECT c.id, c.name, c.card_type, COALESCE(c.atk, 0), COALESCE(c.def, 0), COALESCE(c.level, 0),
+		SELECT c.id, c.name, COALESCE(c.name_pt,''), COALESCE(c.name_es,''), c.card_type,
+		       COALESCE(c.atk, 0), COALESCE(c.def, 0), COALESCE(c.level, 0),
 		       COALESCE(c.archetype, ''), COALESCE(c.attribute, ''), COALESCE(c.race, ''),
-		       COALESCE(c.description, ''), COALESCE(c.image_url_small, ''), COALESCE(c.image_url, ''),
+		       COALESCE(c.description, ''), COALESCE(c.description_pt, ''), COALESCE(c.description_es, ''),
+		       COALESCE(c.image_url_small, ''), COALESCE(c.image_url, ''),
 		       dc.quantity, COALESCE(MAX(pc.foil_level), 0)
 		FROM deck_cards dc
 		JOIN cards c ON c.id = dc.card_id
 		LEFT JOIN player_cards pc ON pc.card_id = c.id AND pc.account_id = $2
 		WHERE dc.deck_id = $1 AND dc.zone = 'main'
-		GROUP BY c.id, c.name, c.card_type, c.atk, c.def, c.level, c.archetype, c.attribute, c.race, c.description, c.image_url_small, c.image_url, dc.quantity`,
+		GROUP BY c.id, c.name, c.name_pt, c.name_es, c.card_type, c.atk, c.def, c.level, c.archetype, c.attribute, c.race, c.description, c.description_pt, c.description_es, c.image_url_small, c.image_url, dc.quantity`,
 		resolvedID, accountID)
 	if err != nil {
 		return nil, "", err
@@ -675,8 +677,8 @@ func (s *Service) loadPlayerDeck(ctx context.Context, accountID, deckID string) 
 	for rows.Next() {
 		var c duelCard
 		var qty int
-		if err := rows.Scan(&c.ID, &c.Name, &c.CardType, &c.ATK, &c.DEF, &c.Level,
-			&c.Archetype, &c.Attribute, &c.Race, &c.Desc, &c.ImageURL, &c.ImageFull, &qty, &c.FoilLevel); err == nil {
+		if err := rows.Scan(&c.ID, &c.Name, &c.NamePT, &c.NameES, &c.CardType, &c.ATK, &c.DEF, &c.Level,
+			&c.Archetype, &c.Attribute, &c.Race, &c.Desc, &c.DescPT, &c.DescES, &c.ImageURL, &c.ImageFull, &qty, &c.FoilLevel); err == nil {
 			if qty <= 0 {
 				qty = 1
 			}
@@ -694,14 +696,16 @@ func (s *Service) loadPlayerDeck(ctx context.Context, accountID, deckID string) 
 func (s *Service) loadNPCDeck(ctx context.Context, archetype string, tier int) []duelCard {
 	if archetype != "" {
 		rows, err := s.db.Query(ctx, `
-			SELECT id, name, card_type, COALESCE(atk, 0), COALESCE(def, 0), COALESCE(level, 0), COALESCE(archetype,''), COALESCE(image_url_small,'')
+			SELECT id, name, COALESCE(name_pt,''), COALESCE(name_es,''), card_type, COALESCE(atk, 0), COALESCE(def, 0), COALESCE(level, 0),
+			       COALESCE(archetype,''), COALESCE(description,''), COALESCE(description_pt,''), COALESCE(description_es,''), COALESCE(image_url_small,'')
 			FROM cards WHERE archetype ILIKE $1 AND atk IS NOT NULL LIMIT 15`, "%"+archetype+"%")
 		if err == nil {
 			defer rows.Close()
 			var cards []duelCard
 			for rows.Next() {
 				var c duelCard
-				if rows.Scan(&c.ID, &c.Name, &c.CardType, &c.ATK, &c.DEF, &c.Level, &c.Archetype, &c.ImageURL) == nil {
+				if rows.Scan(&c.ID, &c.Name, &c.NamePT, &c.NameES, &c.CardType, &c.ATK, &c.DEF, &c.Level,
+					&c.Archetype, &c.Desc, &c.DescPT, &c.DescES, &c.ImageURL) == nil {
 					cards = append(cards, c)
 				}
 			}

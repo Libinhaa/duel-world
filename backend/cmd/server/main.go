@@ -285,6 +285,8 @@ func runCardSync(ctx context.Context, svc *cards.Service) {
 	if err := svc.SyncWithYGOProDeck(ctx); err != nil {
 		log.Printf("[cardsync] Error: %v", err)
 	}
+	log.Println("[cardsync] Syncing localized PT-BR & ES card descriptions...")
+	svc.SyncLocalizedCardTexts(ctx)
 	ticker := time.NewTicker(24 * time.Hour)
 	defer ticker.Stop()
 	for {
@@ -294,6 +296,7 @@ func runCardSync(ctx context.Context, svc *cards.Service) {
 			if err := svc.SyncWithYGOProDeck(ctx); err != nil {
 				log.Printf("[cardsync] Error: %v", err)
 			}
+			svc.SyncLocalizedCardTexts(ctx)
 		case <-ctx.Done():
 			return
 		}

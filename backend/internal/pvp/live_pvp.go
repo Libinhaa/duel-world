@@ -24,12 +24,16 @@ const (
 type LiveCard struct {
 	ID             int64  `json:"id"`
 	Name           string `json:"name"`
+	NamePT         string `json:"name_pt,omitempty"`
+	NameES         string `json:"name_es,omitempty"`
 	CardType       string `json:"type"`
 	ATK            int    `json:"atk"`
 	DEF            int    `json:"def"`
 	Level          int    `json:"level"`
 	ImageURL       string `json:"image_url_small"`
 	Desc           string `json:"desc,omitempty"`
+	DescPT         string `json:"desc_pt,omitempty"`
+	DescES         string `json:"desc_es,omitempty"`
 	Position       string `json:"position,omitempty"` // "ATK" | "DEF"
 	FaceDown       bool   `json:"face_down,omitempty"`
 	HasAttacked    bool   `json:"has_attacked,omitempty"`
@@ -878,8 +882,9 @@ func (s *Service) recordLivePvPResult(ctx context.Context, accountID, oppName st
 
 func (s *Service) loadLiveDeck(ctx context.Context, accountID string) []LiveCard {
 	rows, err := s.db.Query(ctx, `
-		SELECT c.id, c.name, c.card_type, COALESCE(c.atk, 0), COALESCE(c.def, 0), COALESCE(c.level, 0),
-		       COALESCE(c.image_url_small, ''), COALESCE(c.description, ''), dc.quantity
+		SELECT c.id, c.name, COALESCE(c.name_pt,''), COALESCE(c.name_es,''), c.card_type,
+		       COALESCE(c.atk, 0), COALESCE(c.def, 0), COALESCE(c.level, 0),
+		       COALESCE(c.image_url_small, ''), COALESCE(c.description, ''), COALESCE(c.description_pt, ''), COALESCE(c.description_es, ''), dc.quantity
 		FROM player_decks pd
 		JOIN deck_cards dc ON dc.deck_id = pd.id
 		JOIN cards c ON c.id = dc.card_id
@@ -890,7 +895,7 @@ func (s *Service) loadLiveDeck(ctx context.Context, accountID string) []LiveCard
 		for rows.Next() {
 			var c LiveCard
 			var qty int
-			if rows.Scan(&c.ID, &c.Name, &c.CardType, &c.ATK, &c.DEF, &c.Level, &c.ImageURL, &c.Desc, &qty) == nil {
+			if rows.Scan(&c.ID, &c.Name, &c.NamePT, &c.NameES, &c.CardType, &c.ATK, &c.DEF, &c.Level, &c.ImageURL, &c.Desc, &c.DescPT, &c.DescES, &qty) == nil {
 				if qty <= 0 {
 					qty = 1
 				}
@@ -908,8 +913,8 @@ func (s *Service) loadLiveDeck(ctx context.Context, accountID string) []LiveCard
 
 func (s *Service) loadFallbackAIDeck(ctx context.Context) []LiveCard {
 	rows, err := s.db.Query(ctx, `
-		SELECT id, name, card_type, COALESCE(atk, 0), COALESCE(def, 0), COALESCE(level, 0),
-		       COALESCE(image_url_small, ''), COALESCE(description, '')
+		SELECT id, name, COALESCE(name_pt,''), COALESCE(name_es,''), card_type, COALESCE(atk, 0), COALESCE(def, 0), COALESCE(level, 0),
+		       COALESCE(image_url_small, ''), COALESCE(description, ''), COALESCE(description_pt, ''), COALESCE(description_es, '')
 		FROM cards
 		WHERE card_type NOT ILIKE '%Fusion%' AND card_type NOT ILIKE '%Synchro%'
 		  AND card_type NOT ILIKE '%XYZ%' AND card_type NOT ILIKE '%Link%'
@@ -920,7 +925,7 @@ func (s *Service) loadFallbackAIDeck(ctx context.Context) []LiveCard {
 		defer rows.Close()
 		for rows.Next() {
 			var c LiveCard
-			if rows.Scan(&c.ID, &c.Name, &c.CardType, &c.ATK, &c.DEF, &c.Level, &c.ImageURL, &c.Desc) == nil {
+			if rows.Scan(&c.ID, &c.Name, &c.NamePT, &c.NameES, &c.CardType, &c.ATK, &c.DEF, &c.Level, &c.ImageURL, &c.Desc, &c.DescPT, &c.DescES) == nil {
 				deck = append(deck, c)
 			}
 		}

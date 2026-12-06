@@ -75,7 +75,9 @@ func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req Ope
 		return nil, fmt.Errorf("currency must be 'dp' or 'sc'")
 	}
 
-	q := `SELECT c.id, c.name, c.card_type, c.description, c.atk, c.def, c.level, c.race, c.attribute, c.archetype,
+	q := `SELECT c.id, c.name, COALESCE(c.name_pt,''), COALESCE(c.name_es,''), c.card_type, c.description,
+	             COALESCE(c.description_pt,''), COALESCE(c.description_es,''),
+	             c.atk, c.def, c.level, c.race, c.attribute, c.archetype,
 	             c.ban_status, c.image_url, c.image_url_small, c.image_url_art, c.is_in_pool, c.season_added, c.synced_at,
 	             COALESCE(csm.set_rarity, '')
 	      FROM cards c
@@ -96,7 +98,8 @@ func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req Ope
 	for rows.Next() {
 		var c Card
 		var rawRarity string
-		if err := rows.Scan(&c.ID, &c.Name, &c.CardType, &c.Description, &c.ATK, &c.DEF,
+		if err := rows.Scan(&c.ID, &c.Name, &c.NamePT, &c.NameES, &c.CardType, &c.Description,
+			&c.DescPT, &c.DescES, &c.ATK, &c.DEF,
 			&c.Level, &c.Race, &c.Attribute, &c.Archetype, &c.BanStatus,
 			&c.ImageURL, &c.ImageSmall, &c.ImageArt, &c.IsInPool, &c.SeasonAdded, &c.SyncedAt, &rawRarity); err == nil {
 			tier := NormalizeRarityTier(rawRarity)

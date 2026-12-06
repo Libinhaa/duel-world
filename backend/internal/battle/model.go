@@ -79,6 +79,8 @@ type DuelResult struct {
 type duelCard struct {
 	ID        int64
 	Name      string
+	NamePT    string
+	NameES    string
 	CardType  string
 	ATK       int
 	DEF       int
@@ -87,6 +89,8 @@ type duelCard struct {
 	Attribute string
 	Race      string
 	Desc      string
+	DescPT    string
+	DescES    string
 	ImageURL  string
 	ImageFull string
 	FoilLevel int

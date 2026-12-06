@@ -158,7 +158,8 @@
     const logEl = $('duelLog');
     if (logEl && st.last_events && st.last_events.length) {
       st.last_events.forEach(line => {
-        logEl.textContent += line + '\n';
+        const outLine = window.DW_I18N ? window.DW_I18N.tDuelLog(line) : line;
+        logEl.textContent += outLine + '\n';
       });
       logEl.scrollTop = logEl.scrollHeight;
     }

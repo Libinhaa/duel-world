@@ -792,15 +792,16 @@ func (s *Service) LoadAnimeDuelistDeck(ctx context.Context, d *AnimeDuelist) ([]
 	cardByName := map[string]duelCard{}
 	if s.db != nil && len(d.Deck) > 0 {
 		rows, err := s.db.Query(ctx, `
-			SELECT id, name, card_type, COALESCE(atk, 0), COALESCE(def, 0), COALESCE(level, 0),
+			SELECT id, name, COALESCE(name_pt,''), COALESCE(name_es,''), card_type, COALESCE(atk, 0), COALESCE(def, 0), COALESCE(level, 0),
 			       COALESCE(archetype, ''), COALESCE(attribute, ''), COALESCE(race, ''),
-			       COALESCE(description, ''), COALESCE(image_url_small, ''), COALESCE(image_url, '')
+			       COALESCE(description, ''), COALESCE(description_pt, ''), COALESCE(description_es, ''),
+			       COALESCE(image_url_small, ''), COALESCE(image_url, '')
 			FROM cards WHERE name = ANY($1)`, d.Deck)
 		if err == nil {
 			for rows.Next() {
 				var c duelCard
-				if rows.Scan(&c.ID, &c.Name, &c.CardType, &c.ATK, &c.DEF, &c.Level,
-					&c.Archetype, &c.Attribute, &c.Race, &c.Desc, &c.ImageURL, &c.ImageFull) == nil {
+				if rows.Scan(&c.ID, &c.Name, &c.NamePT, &c.NameES, &c.CardType, &c.ATK, &c.DEF, &c.Level,
+					&c.Archetype, &c.Attribute, &c.Race, &c.Desc, &c.DescPT, &c.DescES, &c.ImageURL, &c.ImageFull) == nil {
 					cardByName[strings.ToLower(c.Name)] = c
 				}
 			}

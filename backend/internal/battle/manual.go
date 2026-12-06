@@ -22,6 +22,8 @@ const (
 type ManualCard struct {
 	ID              int64  `json:"id"`
 	Name            string `json:"name"`
+	NamePT          string `json:"name_pt,omitempty"`
+	NameES          string `json:"name_es,omitempty"`
 	CardType        string `json:"type"`
 	ATK             int    `json:"atk"`
 	DEF             int    `json:"def"`
@@ -30,6 +32,8 @@ type ManualCard struct {
 	Attribute       string `json:"attribute,omitempty"`
 	Race            string `json:"race,omitempty"`
 	Desc            string `json:"desc,omitempty"`
+	DescPT          string `json:"desc_pt,omitempty"`
+	DescES          string `json:"desc_es,omitempty"`
 	ImageURL        string `json:"image_url_small"`
 	ImageFull       string `json:"image_url,omitempty"`
 	FoilLevel       int    `json:"foil_level,omitempty"`
@@ -193,9 +197,10 @@ var (
 
 func toManualCard(c duelCard) ManualCard {
 	return ManualCard{
-		ID: c.ID, Name: c.Name, CardType: c.CardType,
+		ID: c.ID, Name: c.Name, NamePT: c.NamePT, NameES: c.NameES, CardType: c.CardType,
 		ATK: c.ATK, DEF: c.DEF, Level: c.Level,
-		Archetype: c.Archetype, Attribute: c.Attribute, Race: c.Race, Desc: c.Desc,
+		Archetype: c.Archetype, Attribute: c.Attribute, Race: c.Race,
+		Desc: c.Desc, DescPT: c.DescPT, DescES: c.DescES,
 		ImageURL: c.ImageURL, ImageFull: c.ImageFull, FoilLevel: c.FoilLevel,
 		Position: "ATK",
 	}

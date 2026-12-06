@@ -3,10 +3,14 @@ package cards
 import "time"
 
 type Card struct {
-	ID          int64     `json:"id"             db:"id"`
-	Name        string    `json:"name"           db:"name"`
-	CardType    string    `json:"type"           db:"card_type"`
-	Description string    `json:"desc"           db:"description"`
+	ID             int64      `json:"id"              db:"id"`
+	Name           string     `json:"name"            db:"name"`
+	NamePT         string     `json:"name_pt,omitempty"`
+	NameES         string     `json:"name_es,omitempty"`
+	CardType       string     `json:"type"            db:"card_type"`
+	Description    string     `json:"desc"            db:"description"`
+	DescPT         string     `json:"desc_pt,omitempty"`
+	DescES         string     `json:"desc_es,omitempty"`
 	ATK         *int      `json:"atk"            db:"atk"`
 	DEF         *int      `json:"def"            db:"def"`
 	Level       *int      `json:"level"          db:"level"`

@@ -50,7 +50,9 @@ func (s *Service) ListCards(ctx context.Context, archetype, attribute, cardType,
 		return nil, 0, err
 	}
 
-	q := `SELECT DISTINCT c.id,c.name,c.card_type,c.description,c.atk,c.def,c.level,c.race,c.attribute,c.archetype,
+	q := `SELECT DISTINCT c.id,c.name,COALESCE(c.name_pt,''),COALESCE(c.name_es,''),c.card_type,c.description,
+	             COALESCE(c.description_pt,''),COALESCE(c.description_es,''),
+	             c.atk,c.def,c.level,c.race,c.attribute,c.archetype,
 	             c.ban_status,c.image_url,c.image_url_small,c.image_url_art,c.is_in_pool,c.season_added,c.synced_at` +
 		fromWhere + fmt.Sprintf(" ORDER BY c.name LIMIT $%d OFFSET $%d", i, i+1)
 	args = append(args, limit, offset)
@@ -63,7 +65,8 @@ func (s *Service) ListCards(ctx context.Context, archetype, attribute, cardType,
 	var out []Card
 	for rows.Next() {
 		var c Card
-		if err := rows.Scan(&c.ID, &c.Name, &c.CardType, &c.Description, &c.ATK, &c.DEF,
+		if err := rows.Scan(&c.ID, &c.Name, &c.NamePT, &c.NameES, &c.CardType, &c.Description,
+			&c.DescPT, &c.DescES, &c.ATK, &c.DEF,
 			&c.Level, &c.Race, &c.Attribute, &c.Archetype, &c.BanStatus,
 			&c.ImageURL, &c.ImageSmall, &c.ImageArt, &c.IsInPool, &c.SeasonAdded, &c.SyncedAt); err != nil {
 			return nil, 0, err
@@ -155,15 +158,18 @@ func (s *Service) attachEconomyMetadata(ctx context.Context, list []Card) {
 func (s *Service) GetCard(ctx context.Context, id int64) (*Card, error) {
 	var c Card
 	err := s.db.QueryRow(ctx, `
-		SELECT id,name,card_type,description,atk,def,level,race,attribute,archetype,
+		SELECT id,name,COALESCE(name_pt,''),COALESCE(name_es,''),card_type,description,
+		       COALESCE(description_pt,''),COALESCE(description_es,''),
+		       atk,def,level,race,attribute,archetype,
 		       ban_status,image_url,image_url_small,image_url_art,is_in_pool,season_added,synced_at
 		FROM cards WHERE id=$1`, id,
-	).Scan(&c.ID,&c.Name,&c.CardType,&c.Description,&c.ATK,&c.DEF,
+	).Scan(&c.ID,&c.Name,&c.NamePT,&c.NameES,&c.CardType,&c.Description,&c.DescPT,&c.DescES,&c.ATK,&c.DEF,
 		&c.Level,&c.Race,&c.Attribute,&c.Archetype,&c.BanStatus,
 		&c.ImageURL,&c.ImageSmall,&c.ImageArt,&c.IsInPool,&c.SeasonAdded,&c.SyncedAt)
 	if err != nil {
 		return nil, err
 	}
+	s.EnsureCardLocalized(ctx, &c)
 	rarities := s.resolveCardRarities(ctx, []int64{c.ID})
 	applyEconomyToCard(&c, rarities[c.ID])
 	return &c, nil
@@ -172,7 +178,9 @@ func (s *Service) GetCard(ctx context.Context, id int64) (*Card, error) {
 func (s *Service) GetPlayerCards(ctx context.Context, accountID string) ([]PlayerCard, error) {
 	rows, err := s.db.Query(ctx, `
 		SELECT pc.id,pc.account_id,pc.card_id,pc.quantity,pc.foil_level,pc.obtained_at,
-		       c.name,c.card_type,c.image_url,c.image_url_small,c.attribute,c.archetype
+		       c.name,COALESCE(c.name_pt,''),COALESCE(c.name_es,''),c.card_type,
+		       COALESCE(c.description,''),COALESCE(c.description_pt,''),COALESCE(c.description_es,''),
+		       c.atk,c.def,c.level,COALESCE(c.race,''),c.image_url,c.image_url_small,c.attribute,c.archetype
 		FROM player_cards pc JOIN cards c ON c.id=pc.card_id
 		WHERE pc.account_id=$1 ORDER BY c.name`, accountID)
 	if err != nil {
@@ -185,8 +193,10 @@ func (s *Service) GetPlayerCards(ctx context.Context, accountID string) ([]Playe
 		var pc PlayerCard
 		pc.Card = &Card{}
 		if rows.Scan(&pc.ID,&pc.AccountID,&pc.CardID,&pc.Quantity,&pc.FoilLevel,&pc.ObtainedAt,
-			&pc.Card.Name,&pc.Card.CardType,&pc.Card.ImageURL,&pc.Card.ImageSmall,
-			&pc.Card.Attribute,&pc.Card.Archetype) == nil {
+			&pc.Card.Name,&pc.Card.NamePT,&pc.Card.NameES,&pc.Card.CardType,
+			&pc.Card.Description,&pc.Card.DescPT,&pc.Card.DescES,
+			&pc.Card.ATK,&pc.Card.DEF,&pc.Card.Level,&pc.Card.Race,
+			&pc.Card.ImageURL,&pc.Card.ImageSmall,&pc.Card.Attribute,&pc.Card.Archetype) == nil {
 			pc.Card.ID = pc.CardID
 			if pc.FoilLevel >= 0 && pc.FoilLevel < len(foilTierNames) {
 				pc.FoilTierName = foilTierNames[pc.FoilLevel]

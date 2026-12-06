@@ -44,7 +44,9 @@ func (s *Service) ListDecks(ctx context.Context, accountID string) ([]Deck, erro
 	for i := range decks {
 		dcRows, err := s.db.Query(ctx, `
 			SELECT dc.card_id, dc.zone, dc.quantity, dc.position,
-			       c.name, c.card_type, c.atk, c.def, c.level, c.attribute, c.archetype, c.image_url_small
+			       c.name, COALESCE(c.name_pt,''), COALESCE(c.name_es,''), c.card_type,
+			       COALESCE(c.description,''), COALESCE(c.description_pt,''), COALESCE(c.description_es,''),
+			       c.atk, c.def, c.level, COALESCE(c.race,''), c.attribute, c.archetype, c.image_url, c.image_url_small
 			FROM deck_cards dc
 			JOIN cards c ON c.id = dc.card_id
 			WHERE dc.deck_id = $1
@@ -57,8 +59,10 @@ func (s *Service) ListDecks(ctx context.Context, accountID string) ([]Deck, erro
 			dc.Card = &Card{}
 			if err := dcRows.Scan(
 				&dc.CardID, &dc.Zone, &dc.Quantity, &dc.Position,
-				&dc.Card.Name, &dc.Card.CardType, &dc.Card.ATK, &dc.Card.DEF,
-				&dc.Card.Level, &dc.Card.Attribute, &dc.Card.Archetype, &dc.Card.ImageSmall,
+				&dc.Card.Name, &dc.Card.NamePT, &dc.Card.NameES, &dc.Card.CardType,
+				&dc.Card.Description, &dc.Card.DescPT, &dc.Card.DescES,
+				&dc.Card.ATK, &dc.Card.DEF, &dc.Card.Level, &dc.Card.Race,
+				&dc.Card.Attribute, &dc.Card.Archetype, &dc.Card.ImageURL, &dc.Card.ImageSmall,
 			); err != nil {
 				dcRows.Close()
 				return nil, err

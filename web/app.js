@@ -823,7 +823,7 @@ function triggerDuelFX(text, dmg, heavy) {
   const banner = document.getElementById('battleClashBanner');
   const dmgEl = document.getElementById('floatingDmg');
   const stage = document.getElementById('duelStage');
-  banner.textContent = text;
+  banner.textContent = window.DW_I18N ? window.DW_I18N.tDuelLog(text) : text;
   banner.classList.remove('hidden');
   if (dmg > 0) {
     dmgEl.textContent = `-${dmg}`;
@@ -930,18 +930,72 @@ document.getElementById('holoField')?.addEventListener('wheel', (e) => {
   applyBoardCamera(false);
 }, { passive: false });
 
+let currentPreviewCard = null;
+let currentModalCard = null;
+const cardI18nCache = new Map();
+const cardI18nInflight = new Set();
+
+function formatLocalizedCardMeta(c, includeArchetype = false) {
+  const tr = (v) => (v && window.DW_I18N ? window.DW_I18N.tText(v) : v);
+  const parts = [tr(c.type), tr(c.attribute), tr(c.race)];
+  if (includeArchetype && c.archetype) parts.push(c.archetype);
+  if (!includeArchetype && c.level) parts.push(`Lv.${c.level}`);
+  return parts.filter(Boolean).join(' • ');
+}
+
+function hydrateCardFromI18nCache(c) {
+  if (!c || !c.id) return;
+  const cached = cardI18nCache.get(c.id);
+  if (!cached) return;
+  if (!c.desc && cached.desc) c.desc = cached.desc;
+  if (!c.desc_pt && cached.desc_pt) c.desc_pt = cached.desc_pt;
+  if (!c.desc_es && cached.desc_es) c.desc_es = cached.desc_es;
+  if (!c.image_url && cached.image_url) c.image_url = cached.image_url;
+  if (!c.attribute && cached.attribute) c.attribute = cached.attribute;
+  if (!c.race && cached.race) c.race = cached.race;
+  if (c.atk == null && cached.atk != null) { c.atk = cached.atk; c.def = cached.def; c.level = cached.level; }
+}
+
+function ensureCardLocalizedClient(c, onUpdated) {
+  if (!c || !c.id || c.id <= 0) return;
+  hydrateCardFromI18nCache(c);
+  const lang = window.DW_I18N ? window.DW_I18N.getLang() : 'en';
+  const missingDesc = !c.desc || (lang === 'pt-BR' && !c.desc_pt) || (lang === 'es' && !c.desc_es);
+  if (!missingDesc || cardI18nInflight.has(c.id)) return;
+  cardI18nInflight.add(c.id);
+  api(`/cards/${c.id}`).then((full) => {
+    if (!full || !full.id) return;
+    cardI18nCache.set(full.id, full);
+    hydrateCardFromI18nCache(c);
+    if (typeof onUpdated === 'function') onUpdated(c);
+  }).catch(() => {}).finally(() => {
+    cardI18nInflight.delete(c.id);
+  });
+}
+
 function showDuelCardPreview(card) {
   const box = document.getElementById('duelCardPreview');
   if (!box || !card) return;
+  currentPreviewCard = card;
+  hydrateCardFromI18nCache(card);
   document.getElementById('previewCardImg').src = card.image_url || card.image_url_small || 'assets/card-back.jpg?v=ygo';
   document.getElementById('previewCardName').textContent = card.name || 'Card';
-  document.getElementById('previewCardMeta').textContent = [card.type, card.attribute, card.race, card.level ? `Lv.${card.level}` : ''].filter(Boolean).join(' • ');
+  document.getElementById('previewCardMeta').textContent = formatLocalizedCardMeta(card, false);
   document.getElementById('previewCardStats').textContent = card.atk != null ? `ATK ${card.atk} / DEF ${card.def ?? '?'}` : '';
-  document.getElementById('previewCardDesc').textContent = card.desc || (card.position ? `Battle Position: ${card.position}${card.face_down ? ' (Face-Down)' : ''}` : '');
+  document.getElementById('previewCardDesc').textContent = window.DW_I18N
+    ? window.DW_I18N.cardDesc(card)
+    : (card.desc || (card.position ? `Battle Position: ${card.position}${card.face_down ? ' (Face-Down)' : ''}` : ''));
   box.classList.remove('hidden');
+  ensureCardLocalizedClient(card, (updated) => {
+    if (currentPreviewCard === updated && !box.classList.contains('hidden')) {
+      document.getElementById('previewCardMeta').textContent = formatLocalizedCardMeta(updated, false);
+      document.getElementById('previewCardDesc').textContent = window.DW_I18N ? window.DW_I18N.cardDesc(updated) : (updated.desc || '');
+    }
+  });
 }
 
 function hideDuelCardPreview() {
+  currentPreviewCard = null;
   document.getElementById('duelCardPreview')?.classList.add('hidden');
 }
 
@@ -1118,7 +1172,8 @@ async function executePvEDuel(fastMode = false) {
     const logEl = document.getElementById('duelLog');
     const beam = document.getElementById('attackBeam');
     updateLPBars(8000, 8000, duel.opponent_name);
-    logEl.textContent = `⚔️ DUEL START vs ${duel.opponent_name}!${duel.archetype_bonus ? ` [SYNERGY: ${duel.archetype_bonus}]` : ''}\n`;
+    const startLine = `⚔️ DUEL START vs ${duel.opponent_name}!${duel.archetype_bonus ? ` [SYNERGY: ${duel.archetype_bonus}]` : ''}`;
+    logEl.textContent = (window.DW_I18N ? window.DW_I18N.tDuelLog(startLine) : startLine) + '\n';
 
     const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10);
     const stepDelay = fastMode ? Math.min(90, speedVal) : Math.max(220, speedVal);
@@ -1135,7 +1190,8 @@ async function executePvEDuel(fastMode = false) {
       } else {
         playDuelEventFX(ev, YOU_MON_SLOTS[0], OPP_MON_SLOTS[0], true);
       }
-      logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
+      const rawEvLine = `[T${ev.turn}] ${ev.details}`;
+      logEl.textContent += (window.DW_I18N ? window.DW_I18N.tDuelLog(rawEvLine) : rawEvLine) + '\n';
       logEl.scrollTop = logEl.scrollHeight;
     }
 
@@ -1318,7 +1374,8 @@ function renderManualBoard(st, playFX = true) {
         }, i * 240);
         manualFxTimers.push(tid);
       }
-      logEl.textContent += `[T${ev.turn}] ${ev.details}\n`;
+      const rawEvLine = `[T${ev.turn}] ${ev.details}`;
+      logEl.textContent += (window.DW_I18N ? window.DW_I18N.tDuelLog(rawEvLine) : rawEvLine) + '\n';
     });
     logEl.scrollTop = logEl.scrollHeight;
   }
@@ -1570,15 +1627,45 @@ async function loadDailyQuests() {
 document.getElementById('refreshQuestsBtn').onclick = loadDailyQuests;
 
 // ==================== CARD ZOOM MODAL ====================
-function openCardModal(c) {
-  playSFX('zoom');
+function renderModalCardContents(c) {
+  if (!c) return;
   document.getElementById('modalCardImg').src = c.image_url || c.image_url_small || 'assets/card-back.jpg?v=ygo';
   document.getElementById('modalCardName').textContent = c.name || 'Card';
-  document.getElementById('modalCardMeta').textContent = [c.type, c.attribute, c.race, c.archetype].filter(Boolean).join(' • ');
+  document.getElementById('modalCardMeta').textContent = formatLocalizedCardMeta(c, true);
   document.getElementById('modalCardStats').textContent = c.atk != null ? `ATK ${c.atk} / DEF ${c.def ?? '?'}${c.level ? ' • LV ' + c.level : ''}` : '';
-  document.getElementById('modalCardDesc').textContent = c.desc || 'No description available.';
-  document.getElementById('cardModal').classList.remove('hidden');
+  const emptyFallback = window.DW_I18N ? window.DW_I18N.tText('No description available.') : 'No description available.';
+  const locDesc = window.DW_I18N ? window.DW_I18N.cardDesc(c) : (c.desc || '');
+  document.getElementById('modalCardDesc').textContent = locDesc || emptyFallback;
 }
+
+function openCardModal(c) {
+  if (!c) return;
+  playSFX('zoom');
+  currentModalCard = c;
+  hydrateCardFromI18nCache(c);
+  renderModalCardContents(c);
+  document.getElementById('cardModal').classList.remove('hidden');
+  ensureCardLocalizedClient(c, (updated) => {
+    const modal = document.getElementById('cardModal');
+    if (currentModalCard === updated && modal && !modal.classList.contains('hidden')) {
+      renderModalCardContents(updated);
+    }
+  });
+}
+
+window.addEventListener('dw:langchange', () => {
+  const modal = document.getElementById('cardModal');
+  if (currentModalCard && modal && !modal.classList.contains('hidden')) {
+    renderModalCardContents(currentModalCard);
+    ensureCardLocalizedClient(currentModalCard, (updated) => {
+      if (currentModalCard === updated && !modal.classList.contains('hidden')) renderModalCardContents(updated);
+    });
+  }
+  const prevBox = document.getElementById('duelCardPreview');
+  if (currentPreviewCard && prevBox && !prevBox.classList.contains('hidden')) {
+    showDuelCardPreview(currentPreviewCard);
+  }
+});
 document.getElementById('closeModalBtn').onclick = () => document.getElementById('cardModal').classList.add('hidden');
 document.getElementById('cardModal').onclick = (e) => { if (e.target.id === 'cardModal') e.target.classList.add('hidden'); };
 
