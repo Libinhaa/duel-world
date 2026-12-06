@@ -130,13 +130,13 @@
         farmReady = true;
         farmPill = 'FULL!';
         farmDetail = 'Offline cap reached — collect rewards now!';
-      } else if (elapsedSec >= 60) {
+      } else if (elapsedSec >= 5) {
         farmReady = true;
         farmPill = 'READY';
         farmDetail = `Rewards ready • Cap in ${fmtHMS(remSec)}`;
       } else {
-        farmPill = fmtHMS(60 - elapsedSec);
-        farmDetail = `Accruing • Ready in ${fmtHMS(60 - elapsedSec)} (Cap: ${fmtHMS(remSec)})`;
+        farmPill = fmtHMS(5 - elapsedSec);
+        farmDetail = `Gathering • Ready in ${fmtHMS(5 - elapsedSec)} (Cap: ${fmtHMS(remSec)})`;
       }
     }
 

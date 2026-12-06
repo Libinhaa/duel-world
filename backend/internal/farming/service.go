@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	minCollectSeconds = 60 // Minimum 60s elapsed to prevent 0-reward accidental resets
+	minCollectSeconds = 5 // Quick 5s anti-spam guard so players can collect rewards anytime
 	baseDPPerHour     = 500.0
 	baseDustPerHour   = 15.0 // Consolidated Card Dust (10 base + 5 former shards)
 	baseEssPerHour    = 1.0
@@ -412,7 +412,7 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 		if wait < 1 {
 			wait = 1
 		}
-		return nil, fmt.Errorf("rewards accrue every minute — wait %ds before collecting", wait)
+		return nil, fmt.Errorf("expedition just started — wait %ds before collecting", wait)
 	}
 
 	capSec := int64(sess.OfflineCapHours) * 3600
