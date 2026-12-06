@@ -238,7 +238,7 @@ function switchTab(tabName) {
   if (tabName === 'tower') safeRun(() => window.PvEHub?.loadPveTower());
   if (tabName === 'raid') safeRun(() => window.PvEHub?.loadPveRaid());
   if (tabName === 'puzzles') safeRun(() => window.PvEHub?.loadPvePuzzles());
-  if (tabName === 'idlefarm') { safeRun(loadZones); safeRun(loadFarmStatus); }
+  if (tabName === 'idlefarm') { safeRun(async () => { await loadFarmStatus(); await loadZones(); }); }
   if (tabName === 'missions') safeRun(loadDailyQuests);
   if (tabName === 'collection') { safeRun(loadEditions); safeRun(loadMyCards); }
   if (tabName === 'decks') safeRun(loadDecks);
@@ -269,24 +269,100 @@ document.getElementById('dockDeckBtn').onclick = () => switchTab('decks');
 document.getElementById('dockCardsBtn').onclick = () => switchTab('collection');
 document.getElementById('dockQuestsBtn').onclick = () => switchTab('missions');
 document.getElementById('dockFarmText')?.addEventListener('click', () => switchTab('idlefarm'));
-document.getElementById('dockCollectBtn').onclick = () => document.getElementById('collectFarmBtn').click();
+document.getElementById('dockCollectBtn').onclick = () => collectIdleFarmRewards(document.getElementById('dockCollectBtn'));
 
-// ==================== MILLENNIUM HUD + LIVE FARM TICKER ====================
+// ==================== MILLENNIUM HUD + LIVE AFK FARM ENGINE ====================
 const rankIcons = { 'Rookie': '🛡️', 'Bronze': '🥉', 'Silver': '🥈', 'Gold': '🥇', 'Platinum': '💠', 'Diamond': '💎', 'King of Games': '👑' };
 let hudFarmStart = null, hudFarmSpeed = 1.0, hudFarmCapHrs = 12;
+let farmStatusCache = null;
+let farmActiveZoneId = 0;
+let farmActiveSubZoneId = 0;
+const selectedSubZoneByZone = {};
+let farmCollecting = false;
+
+function formatHMS(totalSec) {
+  const s = Math.max(0, Math.floor(totalSec));
+  const hh = String(Math.floor(s / 3600)).padStart(2, '0');
+  const mm = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const ss = String(s % 60).padStart(2, '0');
+  return `${hh}:${mm}:${ss}`;
+}
 
 function tickFarmDock() {
-  if (!hudFarmStart) {
-    document.getElementById('dockFarmTimer').textContent = '00:00:00';
-    document.getElementById('dockFarmEst').textContent = '';
+  const dockTimer = document.getElementById('dockFarmTimer');
+  const dockEst = document.getElementById('dockFarmEst');
+  const dockBtn = document.getElementById('dockCollectBtn');
+  const mainBtn = document.getElementById('collectFarmBtn');
+
+  const st = farmStatusCache;
+  const active = !!(st?.active && st.session?.last_collected) || !!hudFarmStart;
+  const startDate = st?.active && st.session?.last_collected ? new Date(st.session.last_collected) : hudFarmStart;
+  const capHrs = st?.active ? (st.session?.offline_cap_hours || 12) : (hudFarmCapHrs || 12);
+  const capSec = capHrs * 3600;
+  const minSec = st?.min_collect_seconds || 60;
+
+  if (!active || !startDate) {
+    if (dockTimer) dockTimer.textContent = '00:00:00';
+    if (dockEst) dockEst.textContent = '';
+    if (dockBtn) { dockBtn.disabled = true; dockBtn.textContent = 'COLLECT'; }
+    if (mainBtn && !farmCollecting) { mainBtn.disabled = true; mainBtn.textContent = '🌾 DEPLOY TO A ZONE FIRST'; }
     return;
   }
-  const sec = Math.min(hudFarmCapHrs * 3600, Math.max(0, Math.floor((Date.now() - hudFarmStart.getTime()) / 1000)));
-  const hh = String(Math.floor(sec / 3600)).padStart(2, '0');
-  const mm = String(Math.floor((sec % 3600) / 60)).padStart(2, '0');
-  const ss = String(sec % 60).padStart(2, '0');
-  document.getElementById('dockFarmTimer').textContent = `${hh}:${mm}:${ss}`;
-  document.getElementById('dockFarmEst').textContent = `~+${Math.floor((sec / 3600) * hudFarmSpeed * 500).toLocaleString()} DP`;
+
+  const elapsedSec = Math.min(capSec, Math.max(0, Math.floor((Date.now() - startDate.getTime()) / 1000)));
+  const hours = elapsedSec / 3600;
+  const dpPerHr = st?.rates?.dp_per_hour || Math.round(hudFarmSpeed * 500);
+  const dustPerHr = st?.rates?.dust_per_hour || Math.round(hudFarmSpeed * 15);
+  const essPerHr = st?.rates?.essence_per_hour ?? hudFarmSpeed;
+  const xpPerHr = st?.rates?.xp_per_hour || Math.round(hudFarmSpeed * 30);
+  const cardsPerHr = st?.rates?.cards_per_hour ?? (hudFarmSpeed * 0.5);
+
+  const pendDP = Math.floor(hours * dpPerHr);
+  const pendDust = Math.floor(hours * dustPerHr);
+  const pendEss = Math.floor(hours * essPerHr);
+  const pendXP = Math.floor(hours * xpPerHr);
+  const rawCards = hours * cardsPerHr;
+  const guarCards = Math.floor(rawCards);
+  const nextCardPct = Math.min(99, Math.round((rawCards - guarCards) * 100));
+  const fillPct = capSec > 0 ? Math.min(100, Math.round((elapsedSec / capSec) * 100)) : 0;
+  const canCollect = elapsedSec >= minSec;
+  const waitSec = Math.max(0, minSec - elapsedSec);
+
+  if (dockTimer) dockTimer.textContent = formatHMS(elapsedSec);
+  if (dockEst) dockEst.textContent = `~+${pendDP.toLocaleString()} DP`;
+
+  if (!farmCollecting) {
+    if (dockBtn) {
+      dockBtn.disabled = !canCollect;
+      dockBtn.textContent = canCollect ? 'COLLECT' : `${waitSec}s`;
+    }
+    if (mainBtn) {
+      mainBtn.disabled = !canCollect;
+      mainBtn.textContent = canCollect
+        ? `🌾 COLLECT (+${pendDP.toLocaleString()} DP)`
+        : `⏳ Accruing... (${waitSec}s)`;
+    }
+  }
+
+  // Update live Idle Farm Command Panel metrics
+  const readout = document.getElementById('farmTimerReadout');
+  if (readout) readout.textContent = `${formatHMS(elapsedSec)} / ${formatHMS(capSec)}`;
+  const pctEl = document.getElementById('farmFillPctText');
+  if (pctEl) pctEl.textContent = fillPct >= 100 ? '100% FULL!' : `${fillPct}%`;
+  const bar = document.getElementById('farmCapBarFill');
+  if (bar) bar.style.width = `${fillPct}%`;
+
+  const setText = (id, txt) => { const el = document.getElementById(id); if (el) el.textContent = txt; };
+  setText('farmPendDP', `+${pendDP.toLocaleString()} DP`);
+  setText('farmPendDust', `+${pendDust.toLocaleString()} CP`);
+  setText('farmPendEss', `+${pendEss.toLocaleString()} ESS`);
+  setText('farmPendXP', `+${pendXP.toLocaleString()} XP`);
+  setText('farmPendCards', `${guarCards} (${nextCardPct}%)`);
+  setText('farmRateDP', `${dpPerHr.toLocaleString()} /hr`);
+  setText('farmRateDust', `${dustPerHr.toLocaleString()} /hr`);
+  setText('farmRateEss', `${essPerHr} /hr`);
+  setText('farmRateXP', `${xpPerHr.toLocaleString()} /hr`);
+  setText('farmRateCards', `${cardsPerHr} /hr`);
 }
 setInterval(tickFarmDock, 1000);
 
@@ -353,8 +429,8 @@ async function enterApp() {
     document.getElementById('authSection').classList.add('hidden');
     document.getElementById('gameShell').classList.remove('hidden');
     await refreshHUD();
-    await loadZones();
     await loadFarmStatus();
+    await loadZones();
     await loadDailyQuests();
     window.PvEHub?.loadPveCampaign();
     window.PvEHub?.loadAnimeDuelists?.();
@@ -449,57 +525,257 @@ document.getElementById('rivalSelect').onchange = (e) => {
 };
 
 async function loadZones() {
-  const { zones } = await api('/zones');
-  zonesCache = zones || [];
+  const res = await api('/zones');
+  zonesCache = res.zones || [];
   populateRivalsForZone(activeZoneId);
   const box = document.getElementById('zonesList');
+  if (!box) return;
   box.innerHTML = '';
+
   zonesCache.forEach(z => {
+    const subs = z.subzones || [];
+    const spotSub = subs.find(s => s.is_spotlight) || subs[0];
+    if (!selectedSubZoneByZone[z.id] && spotSub) {
+      selectedSubZoneByZone[z.id] = (z.id === farmActiveZoneId && farmActiveSubZoneId) ? farmActiveSubZoneId : spotSub.id;
+    } else if (z.id === farmActiveZoneId && farmActiveSubZoneId) {
+      selectedSubZoneByZone[z.id] = farmActiveSubZoneId;
+    }
+    const chosenSubId = selectedSubZoneByZone[z.id] || (spotSub ? spotSub.id : 0);
+    const isThisZoneActive = farmActiveZoneId > 0 && z.id === farmActiveZoneId;
+    const isExactActive = isThisZoneActive && (!chosenSubId || chosenSubId === farmActiveSubZoneId);
+    const isUnlocked = z.unlocked !== false;
     const stars = '★'.repeat(Math.min(5, z.tier));
+
     const div = document.createElement('div');
-    div.className = `zone-banner tier-${z.tier} ${z.id === activeZoneId ? 'active-zone' : ''}`;
+    div.className = `zone-banner farm-zone-card tier-${z.tier} ${isThisZoneActive ? 'active-zone' : ''} ${!isUnlocked ? 'locked-zone' : ''}`;
+
+    const subPillsHtml = subs.map(sz => {
+      const sel = sz.id === chosenSubId;
+      const liveHere = isThisZoneActive && sz.id === farmActiveSubZoneId;
+      return `
+        <button type="button" class="subzone-pill ${sel ? 'selected' : ''} ${sz.is_spotlight ? 'spotlight' : ''} ${liveHere ? 'live-sub' : ''}"
+                data-sz-id="${sz.id}" title="${escapeHtml(sz.npc_name)} — Archetype: ${escapeHtml(sz.archetype_focus || 'Classic')}">
+          <span>${sz.is_spotlight ? '🔥 ' : ''}${escapeHtml(sz.name)}</span>
+          <small>${escapeHtml(sz.archetype_focus || sz.npc_name)}</small>
+        </button>
+      `;
+    }).join('');
+
+    const reqLabel = z.unlock_rank ? `Lv.${z.unlock_level}+ • ${z.unlock_rank}` : `Lv.${z.unlock_level}+`;
+    const btnLabel = !isUnlocked ? `🔒 ${reqLabel}` : (isExactActive ? '✅ FARMING HERE' : (isThisZoneActive ? '🔄 SWITCH SUB-ZONE' : '🚀 DEPLOY'));
+
     div.innerHTML = `
-      <div>
-        <div class="zone-stars">${stars} <span style="color:var(--muted);letter-spacing:0.06em;">${z.story_arc.toUpperCase()}</span></div>
-        <strong class="cinzel" style="font-size:0.95rem;color:#fff;">${z.name}</strong>
-        <div class="zone-meta-pills">
-          <span class="z-pill speed">⚡ ${z.base_speed}x Speed</span>
-          <span class="z-pill rarity">✨ ${z.drop_pool_min_rarity}+</span>
-          <span class="z-pill">Lv.${z.unlock_level}+</span>
+      <div style="width:100%;">
+        <div class="row-between" style="gap:8px;align-items:flex-start;">
+          <div>
+            <div class="zone-stars">${stars} <span style="color:var(--muted);letter-spacing:0.06em;">${escapeHtml(z.story_arc.toUpperCase())}</span></div>
+            <strong class="cinzel" style="font-size:1rem;color:${isUnlocked ? '#fff' : '#94a3b8'};">${escapeHtml(z.name)}</strong>
+          </div>
+          <button class="btn-gold sm deploy-zone-btn" ${(!isUnlocked || isExactActive) ? 'disabled' : ''}>${escapeHtml(btnLabel)}</button>
         </div>
+        <div class="zone-meta-pills" style="margin:6px 0 8px;">
+          <span class="z-pill speed">⚡ ${z.base_speed}x Base Speed</span>
+          <span class="z-pill rarity">✨ ${escapeHtml(z.drop_pool_min_rarity)}+</span>
+          <span class="z-pill">${escapeHtml(reqLabel)}</span>
+        </div>
+        ${subs.length ? `<div class="subzone-pills-row">${subPillsHtml}</div>` : ''}
       </div>
-      <button class="btn-gold sm">${z.id === activeZoneId ? 'ACTIVE' : 'DEPLOY'}</button>
     `;
-    div.querySelector('button').onclick = async () => {
-      try {
-        window.DuelSFX.click();
-        const firstSub = z.subzones?.[0]?.id || ((z.id - 1) * 3 + 1);
-        await api('/farm/start', 'POST', { zone_id: z.id, subzone_id: firstSub });
-        activeZoneId = z.id;
-        populateRivalsForZone(z.id);
-        toast(`Deployed to ${z.name}!`);
-        refreshHUD(); loadFarmStatus(); loadZones();
-      } catch (e) { toast(e.message); }
-    };
+
+    div.querySelectorAll('.subzone-pill').forEach(pill => {
+      pill.onclick = () => {
+        playSFX('click');
+        selectedSubZoneByZone[z.id] = parseInt(pill.dataset.szId, 10);
+        loadZones();
+      };
+    });
+
+    const deployBtn = div.querySelector('.deploy-zone-btn');
+    if (deployBtn && isUnlocked && !isExactActive) {
+      deployBtn.onclick = async () => {
+        await withBtnLoading(deployBtn, async () => {
+          try {
+            playSFX('click');
+            const targetSub = selectedSubZoneByZone[z.id] || (spotSub ? spotSub.id : 0);
+            const r = await api('/farm/start', 'POST', { zone_id: z.id, subzone_id: targetSub });
+            activeZoneId = z.id;
+            farmActiveZoneId = z.id;
+            farmActiveSubZoneId = targetSub;
+            populateRivalsForZone(z.id);
+            if (r.auto_collected) {
+              renderLastFarmHaul(r.auto_collected);
+              toast(`Auto-collected +${r.auto_collected.duel_points} DP & deployed to ${z.name}!`);
+            } else {
+              toast(`Deployed to ${z.name}!`);
+            }
+            await Promise.all([refreshHUD(), loadFarmStatus()]);
+            loadZones();
+            window.ContentTimers?.sync?.();
+          } catch (e) { playSFX('error'); toast(e.message); }
+        });
+      };
+    }
     box.appendChild(div);
   });
 }
 
-async function loadFarmStatus() {
-  const st = await api('/farm/status');
-  const box = document.getElementById('farmStatusBox');
-  if (!st.active) { box.textContent = 'No active farm session — deploy to a Story-Arc Zone below.'; return; }
-  activeZoneId = st.session.zone_id;
-  box.innerHTML = `Active Zone <strong style="color:var(--gold-bright)">#${st.session.zone_id}</strong> • Speed <strong>${st.session.speed_multiplier}x</strong> • Cap <strong>${st.session.offline_cap_hours}h</strong>`;
+function renderLastFarmHaul(reward) {
+  const panel = document.getElementById('farmLastHaulPanel');
+  const sumEl = document.getElementById('farmLastHaulSummary');
+  const grid = document.getElementById('farmLastHaulCards');
+  if (!panel || !sumEl || !grid || !reward) return;
+  const parts = [
+    `<strong style="color:var(--gold-bright)">+${(reward.duel_points || 0).toLocaleString()} DP</strong>`,
+    `<strong style="color:#fbbf24">+${(reward.card_dust || 0).toLocaleString()} CP</strong>`,
+    `<strong style="color:#c084fc">+${(reward.shadow_essence || 0).toLocaleString()} ESS</strong>`,
+  ];
+  if (reward.duelist_xp > 0) parts.push(`<strong style="color:var(--cyan)">+${reward.duelist_xp.toLocaleString()} XP</strong>`);
+  const loc = [reward.zone_name, reward.subzone_name].filter(Boolean).join(' — ');
+  const lvlNote = reward.leveled_up ? ` • 🎉 LEVEL UP → Lv.${reward.new_duelist_level}!` : '';
+  sumEl.innerHTML = `${loc ? `<strong>${escapeHtml(loc)}</strong> (${reward.hours_elapsed}h)${reward.is_spotlight ? ' 🔥' : ''}: ` : ''}${parts.join(' • ')}${lvlNote}`;
+
+  const dropped = reward.dropped_cards || [];
+  grid.innerHTML = '';
+  if (!dropped.length) {
+    grid.innerHTML = '<div class="muted" style="font-size:0.78rem;">No card dropped on this short haul — farm longer or deploy to a 🔥 2x Spotlight sub-zone for faster card drops!</div>';
+  } else {
+    dropped.forEach(c => {
+      const rar = c.rarity || 'Common';
+      const el = document.createElement('div');
+      el.className = `ygo-card ${rarityGlowClass(rar)}`;
+      el.innerHTML = `
+        <img src="${escapeHtml(c.image_url_small || 'assets/card-back.jpg?v=ygo')}" alt="${escapeHtml(c.name)}" loading="lazy" />
+        <div class="card-rarity-row"><span class="rarity-badge ${rarityClass(rar)}">${escapeHtml(rar)}</span></div>
+        <div class="name">${escapeHtml(c.name)}</div>
+        <div class="meta">${escapeHtml(c.type || '')}</div>
+      `;
+      el.onclick = () => openCardModal(c);
+      grid.appendChild(el);
+    });
+  }
+  panel.classList.remove('hidden');
 }
 
-document.getElementById('collectFarmBtn').onclick = async () => {
-  try {
-    const { reward } = await api('/farm/collect', 'POST', {});
-    toast(`Collected +${reward.duel_points} DP, +${reward.card_dust} Dust (${reward.hours_elapsed}h)`);
-    refreshHUD(); loadFarmStatus(); loadDailyQuests();
-  } catch (e) { toast(e.message); }
-};
+document.getElementById('closeLastHaulBtn')?.addEventListener('click', () => {
+  document.getElementById('farmLastHaulPanel')?.classList.add('hidden');
+});
+
+async function loadFarmStatus() {
+  const st = await api('/farm/status');
+  farmStatusCache = st;
+  const box = document.getElementById('farmStatusBox');
+  const titleEl = document.getElementById('farmHeroTitle');
+  const progEl = document.getElementById('farmProgressSection');
+  const spotBadge = document.getElementById('farmSpotlightBadge');
+  const stopBtn = document.getElementById('stopFarmBtn');
+  const ratesBadge = document.getElementById('farmRatesBadge');
+
+  if (!st || !st.active || !st.session) {
+    farmActiveZoneId = 0;
+    farmActiveSubZoneId = 0;
+    hudFarmStart = null;
+    if (titleEl) titleEl.textContent = '🌾 STORY-ARC IDLE FARM';
+    if (box) box.textContent = 'No active AFK expedition — deploy to a Story-Arc Zone & Sub-Zone below to earn DP, Card Dust, Shadow Essence, XP & Cards while offline.';
+    if (progEl) progEl.classList.add('hidden');
+    if (spotBadge) spotBadge.classList.add('hidden');
+    if (stopBtn) stopBtn.classList.add('hidden');
+    tickFarmDock();
+    return;
+  }
+
+  const s = st.session;
+  farmActiveZoneId = s.zone_id;
+  farmActiveSubZoneId = s.subzone_id || 0;
+  activeZoneId = s.zone_id;
+  hudFarmStart = new Date(s.last_collected);
+  hudFarmSpeed = s.effective_speed || s.zone_base_speed || 1.0;
+  hudFarmCapHrs = s.offline_cap_hours || 12;
+
+  if (titleEl) titleEl.textContent = `🌾 ${s.zone_name || ('Zone #' + s.zone_id)}${s.subzone_name ? ' — ' + s.subzone_name : ''}`;
+  if (box) {
+    const focusTxt = s.archetype_focus ? ` • Focus: <strong style="color:var(--cyan)">${escapeHtml(s.archetype_focus)}</strong>` : '';
+    const npcTxt = s.npc_name ? ` • Rival: <strong>${escapeHtml(s.npc_name)}</strong>` : '';
+    box.innerHTML = `${escapeHtml(s.story_arc || '')}${npcTxt}${focusTxt} • Offline Cap: <strong>${s.offline_cap_hours}h</strong>`;
+  }
+  if (ratesBadge) {
+    const bonusParts = [`⚡ ${s.effective_speed}x Speed`];
+    if (s.vip_dp_bonus_pct > 0) bonusParts.push(`👑 VIP +${s.vip_dp_bonus_pct}% DP`);
+    if (s.is_spotlight) bonusParts.push('🔥 Spotlight +50% DP / 2x Drops');
+    ratesBadge.textContent = bonusParts.join(' • ');
+  }
+  if (spotBadge) spotBadge.classList.toggle('hidden', !s.is_spotlight);
+  if (progEl) progEl.classList.remove('hidden');
+  if (stopBtn) stopBtn.classList.remove('hidden');
+  tickFarmDock();
+}
+
+async function collectIdleFarmRewards(triggerBtn) {
+  if (farmCollecting) return;
+  if (!farmStatusCache?.active && !hudFarmStart) {
+    playSFX('error');
+    toast('No active AFK farm session — deploy to a Story-Arc Zone first!');
+    switchTab('idlefarm');
+    return;
+  }
+  farmCollecting = true;
+  const mainBtn = document.getElementById('collectFarmBtn');
+  const dockBtn = document.getElementById('dockCollectBtn');
+  if (mainBtn) mainBtn.disabled = true;
+  if (dockBtn) dockBtn.disabled = true;
+  const run = async () => {
+    try {
+      const { reward } = await api('/farm/collect', 'POST', {});
+      playSFX(reward.dropped_cards?.length ? 'victory' : 'packTear');
+      renderLastFarmHaul(reward);
+      const cardMsg = reward.dropped_cards?.length ? `, +${reward.dropped_cards.length} Card(s)` : '';
+      const essMsg = reward.shadow_essence > 0 ? `, +${reward.shadow_essence} ESS` : '';
+      const xpMsg = reward.duelist_xp > 0 ? `, +${reward.duelist_xp} XP` : '';
+      const lvlMsg = reward.leveled_up ? ` 🎉 LEVEL ${reward.new_duelist_level}!` : '';
+      toast(`🌾 Collected +${reward.duel_points} DP, +${reward.card_dust} CP${essMsg}${xpMsg}${cardMsg} (${reward.hours_elapsed}h)${lvlMsg}`);
+      await Promise.all([refreshHUD(), loadFarmStatus(), loadDailyQuests()]);
+      if (reward.dropped_cards?.length) loadMyCards();
+      if (reward.leveled_up) { loadZones(); window.PvEHub?.loadAnimeDuelists?.(); }
+      window.ContentTimers?.sync?.();
+    } catch (e) {
+      playSFX('error');
+      toast(e.message);
+    } finally {
+      farmCollecting = false;
+      tickFarmDock();
+    }
+  };
+  if (triggerBtn) {
+    await withBtnLoading(triggerBtn, run);
+  } else {
+    await run();
+  }
+}
+
+document.getElementById('collectFarmBtn').onclick = (e) => collectIdleFarmRewards(e.currentTarget);
+
+document.getElementById('stopFarmBtn')?.addEventListener('click', async (e) => {
+  const ok = await dwConfirm({
+    title: 'Recall AFK Expedition',
+    message: 'Recall your active Idle Farm expedition? Any rewards accrued for at least 1 minute will be collected automatically.',
+    okLabel: 'Recall Expedition',
+  });
+  if (!ok) return;
+  await withBtnLoading(e.currentTarget, async () => {
+    try {
+      const r = await api('/farm/stop', 'POST', {});
+      playSFX('click');
+      if (r.auto_collected) {
+        renderLastFarmHaul(r.auto_collected);
+        toast(`Expedition recalled & collected +${r.auto_collected.duel_points} DP!`);
+      } else {
+        toast('AFK expedition recalled.');
+      }
+      await Promise.all([refreshHUD(), loadFarmStatus()]);
+      loadZones();
+      window.ContentTimers?.sync?.();
+    } catch (err) { playSFX('error'); toast(err.message); }
+  });
+});
 
 function setDuelPhaseRibbon(phaseCode) {
   const ribbon = document.getElementById('duelPhaseRibbon');

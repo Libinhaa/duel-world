@@ -2088,3 +2088,104 @@ button:disabled {
   border-color: rgba(244, 114, 182, 0.85);
   box-shadow: 0 0 22px rgba(236, 72, 153, 0.35);
 }
+
+/* ==================== AFK IDLE FARM OVERHAUL ==================== */
+.farm-progress-section {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.16);
+}
+.farm-pending-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+}
+.farm-loot-tile {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  border-radius: 8px;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.farm-loot-tile .flt-lbl {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 0.66rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+  font-weight: 700;
+}
+.farm-loot-tile strong {
+  font-family: 'Rajdhani', sans-serif;
+  font-size: 1.05rem;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+.farm-loot-tile small {
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+.farm-loot-tile.dp    { border-color: rgba(245, 185, 53, 0.45); }
+.farm-loot-tile.dp strong { color: var(--gold-bright); }
+.farm-loot-tile.dust  { border-color: rgba(251, 191, 36, 0.42); }
+.farm-loot-tile.dust strong { color: #fbbf24; }
+.farm-loot-tile.ess   { border-color: rgba(192, 132, 252, 0.45); }
+.farm-loot-tile.ess strong { color: #d8b4fe; }
+.farm-loot-tile.xp    { border-color: rgba(56, 189, 248, 0.45); }
+.farm-loot-tile.xp strong { color: var(--cyan); }
+.farm-loot-tile.cards { border-color: rgba(52, 211, 153, 0.45); }
+.farm-loot-tile.cards strong { color: #6ee7b7; }
+
+.farm-zone-card {
+  flex-direction: column;
+  align-items: stretch !important;
+  padding: 13px 15px !important;
+}
+.farm-zone-card.locked-zone {
+  opacity: 0.62;
+  filter: saturate(0.5);
+}
+.subzone-pills-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 6px;
+}
+.subzone-pill {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 7px;
+  padding: 6px 8px;
+  color: #cbd5e1;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.74rem;
+  transition: all 0.15s ease;
+}
+.subzone-pill small {
+  font-size: 0.66rem;
+  color: var(--muted);
+}
+.subzone-pill:hover {
+  border-color: rgba(56, 189, 248, 0.6);
+  background: rgba(30, 41, 59, 0.9);
+}
+.subzone-pill.selected {
+  border-color: var(--gold-bright);
+  background: rgba(245, 185, 53, 0.16);
+  color: #fff;
+}
+.subzone-pill.spotlight {
+  border-color: rgba(249, 115, 22, 0.65);
+}
+.subzone-pill.spotlight.selected {
+  border-color: #fb923c;
+  background: linear-gradient(135deg, rgba(249, 115, 22, 0.25), rgba(245, 185, 53, 0.18));
+}
+.subzone-pill.live-sub {
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.35);
+}

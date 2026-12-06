@@ -75,6 +75,7 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 		FROM player_farm_sessions pfs
 		JOIN farm_zones fz ON fz.id = pfs.zone_id
 		WHERE pfs.account_id = $1 AND pfs.is_active = TRUE
+		ORDER BY pfs.started_at DESC
 		LIMIT 1`, accountID,
 	).Scan(&h.ActiveFarmZone, &h.ActiveFarmSpeed, &collected, &h.FarmOfflineCapHrs); err == nil {
 		h.FarmLastCollected = &collected

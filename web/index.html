@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;800;900&family=Inter:wght@400;500;600;700&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261205a" />
+  <link rel="stylesheet" href="styles.css?v=20261205b" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -541,21 +541,80 @@
         <section id="tab-idlefarm" class="tab-panel">
           <div class="chamfer-panel mode-hero-panel idlefarm-hero">
             <div class="mode-hero-top">
-              <div>
-                <div class="mode-kicker">PASSIVE OFFLINE PROGRESSION • STORY-ARC ZONES</div>
-                <h2 class="panel-title" style="margin:4px 0 6px;font-size:1.35rem;">🌾 STORY-ARC IDLE FARM</h2>
-                <div id="farmStatusBox" class="muted" style="font-size:0.86rem;">No active farm session — deploy to a Story-Arc Zone below to earn Duel Points &amp; Card Dust while offline.</div>
+              <div style="min-width:0;flex:1;">
+                <div class="mode-kicker">AFK EXPEDITION COMMAND • PASSIVE OFFLINE PROGRESSION</div>
+                <div class="row-between" style="flex-wrap:wrap;gap:8px;margin:4px 0 6px;">
+                  <h2 class="panel-title" id="farmHeroTitle" style="margin:0;font-size:1.35rem;">🌾 STORY-ARC IDLE FARM</h2>
+                  <span id="farmSpotlightBadge" class="pve-pill hot hidden">🔥 WEEKLY 2x SPOTLIGHT (+50% DP &amp; 2x DROPS)</span>
+                </div>
+                <div id="farmStatusBox" class="muted" style="font-size:0.86rem;">No active AFK expedition — deploy to a Story-Arc Zone &amp; Sub-Zone below to earn DP, Card Dust, Shadow Essence, XP &amp; Cards while offline.</div>
               </div>
-              <div class="btn-row">
-                <button class="btn-gold" id="collectFarmBtn">🌾 COLLECT IDLE REWARDS</button>
+              <div class="btn-row" style="flex-wrap:wrap;align-items:center;">
+                <button class="btn-gold" id="collectFarmBtn" disabled>🌾 COLLECT IDLE REWARDS</button>
+                <button class="btn-ghost sm hidden" id="stopFarmBtn" title="Auto-collect accrued loot and recall expedition">⏹ Recall</button>
+              </div>
+            </div>
+
+            <!-- Live AFK Cap Progress Gauge -->
+            <div id="farmProgressSection" class="farm-progress-section hidden">
+              <div class="row-between" style="font-size:0.78rem;margin-bottom:5px;flex-wrap:wrap;gap:6px;">
+                <span id="farmTimerReadout" style="color:var(--gold-bright);font-weight:700;font-variant-numeric:tabular-nums;">00:00:00 / 12:00:00</span>
+                <span id="farmRatesBadge" class="muted">⚡ 1.0x Speed</span>
+                <strong id="farmFillPctText" style="color:var(--cyan);">0%</strong>
+              </div>
+              <div class="mode-progress-track" style="height:10px;">
+                <div id="farmCapBarFill" class="mode-progress-fill" style="width:0%;"></div>
+              </div>
+
+              <!-- Live Pending Rewards Grid -->
+              <div class="farm-pending-grid">
+                <div class="farm-loot-tile dp">
+                  <span class="flt-lbl">DUEL POINTS</span>
+                  <strong id="farmPendDP">+0 DP</strong>
+                  <small id="farmRateDP">0 /hr</small>
+                </div>
+                <div class="farm-loot-tile dust">
+                  <span class="flt-lbl">CARD DUST</span>
+                  <strong id="farmPendDust">+0 CP</strong>
+                  <small id="farmRateDust">0 /hr</small>
+                </div>
+                <div class="farm-loot-tile ess">
+                  <span class="flt-lbl">SHADOW ESSENCE</span>
+                  <strong id="farmPendEss">+0 ESS</strong>
+                  <small id="farmRateEss">0 /hr</small>
+                </div>
+                <div class="farm-loot-tile xp">
+                  <span class="flt-lbl">DUELIST XP</span>
+                  <strong id="farmPendXP">+0 XP</strong>
+                  <small id="farmRateXP">0 /hr</small>
+                </div>
+                <div class="farm-loot-tile cards">
+                  <span class="flt-lbl">CARD DROPS</span>
+                  <strong id="farmPendCards">0 (0%)</strong>
+                  <small id="farmRateCards">0 /hr</small>
+                </div>
               </div>
             </div>
           </div>
 
+          <!-- Last Collected Haul Summary (shown after collecting) -->
+          <div id="farmLastHaulPanel" class="chamfer-panel hidden" style="margin-top:14px;">
+            <div class="row-between" style="margin-bottom:8px;">
+              <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:0.98rem;">🎁 LAST COLLECTED HAUL</h3>
+              <button class="btn-ghost sm" id="closeLastHaulBtn">✕</button>
+            </div>
+            <div id="farmLastHaulSummary" class="status-box" style="margin-bottom:8px;"></div>
+            <div id="farmLastHaulCards" class="cards-grid"></div>
+          </div>
+
+          <!-- Reorganized Story-Arc Zones & Sub-Zones Grid -->
           <div class="chamfer-panel" style="margin-top:16px;">
-            <div class="row-between" style="margin-bottom:12px;">
-              <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:1rem;">🗺️ DEPLOY TO A STORY-ARC FARM ZONE</h3>
-              <span class="pve-pill">VIP Boosts Speed &amp; Offline Cap</span>
+            <div class="row-between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+              <div>
+                <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:1rem;">🗺️ STORY-ARC FARM ZONES &amp; SUB-ZONES</h3>
+                <div class="muted" style="font-size:0.76rem;margin-top:2px;">Choose an archetype Sub-Zone to target specific card drops. Switching zones automatically collects your accrued loot first!</div>
+              </div>
+              <span class="pve-pill hot">🔥 Weekly Spotlight: +50% DP &amp; 2x Card Drops</span>
             </div>
             <div id="zonesList" class="idle-zones-grid"></div>
           </div>
@@ -1289,13 +1348,13 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=20261205a"></script>
-  <script src="fx.js?v=20261205a"></script>
-  <script src="app.js?v=20261205a"></script>
-  <script src="deckmgr.js?v=20261205a"></script>
-  <script src="pve.js?v=20261205a"></script>
-  <script src="vip.js?v=20261205a"></script>
-  <script src="livepvp.js?v=20261205a"></script>
-  <script src="timers.js?v=20261205a"></script>
+  <script src="i18n.js?v=20261205b"></script>
+  <script src="fx.js?v=20261205b"></script>
+  <script src="app.js?v=20261205b"></script>
+  <script src="deckmgr.js?v=20261205b"></script>
+  <script src="pve.js?v=20261205b"></script>
+  <script src="vip.js?v=20261205b"></script>
+  <script src="livepvp.js?v=20261205b"></script>
+  <script src="timers.js?v=20261205b"></script>
 </body>
 </html>

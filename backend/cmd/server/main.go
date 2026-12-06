@@ -159,6 +159,7 @@ func main() {
 
 	p.Get("/zones",          farmH.ListZones)
 	p.Post("/farm/start",    farmH.StartFarm)
+	p.Post("/farm/stop",     farmH.StopFarm)
 	p.Post("/farm/collect",  farmH.CollectFarm)
 	p.Get("/farm/status",    farmH.GetFarmStatus)
 
