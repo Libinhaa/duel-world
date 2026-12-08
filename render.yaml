@@ -1,0 +1,23 @@
+# Render Free-Forever Blueprint (Pair with Free Neon.tech or Supabase PostgreSQL)
+# Render Web Services on `plan: free` have NO 30-day expiration and require NO credit card.
+# (Do NOT use Render's built-in free Postgres, which expires after 30 days — use Neon.tech instead!)
+services:
+  - type: web
+    name: duelworld-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: SERVER_ENV
+        value: production
+      - key: WEB_DIR
+        value: /app/web
+      - key: MIGRATIONS_DIR
+        value: /app/migrations
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: JWT_SECRET
+        generateValue: true
+      - key: DATABASE_URL
+        sync: false

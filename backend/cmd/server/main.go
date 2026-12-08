@@ -47,7 +47,9 @@ func main() {
 	}
 
 	rdb := db.NewRedis(cfg.RedisURL)
-	defer rdb.Close()
+	if rdb != nil {
+		defer rdb.Close()
+	}
 
 	cardSvc    := cards.NewService(pgPool, rdb, cfg)
 	authSvc    := auth.NewService(pgPool, rdb, cfg)
@@ -247,19 +249,23 @@ func main() {
 
 	go runCardSync(bgCtx, cardSvc)
 	go func() {
-		ticker := time.NewTicker(60 * time.Second)
+		settle := func() {
+			if n, err := marketSvc.SettleExpiredListings(bgCtx); err == nil && n > 0 {
+				log.Printf("[market] Settled %d expired listings/auctions", n)
+			}
+			if n, err := tradeSvc.ExpireStaleTrades(bgCtx); err == nil && n > 0 {
+				log.Printf("[trade] Expired %d stale trades", n)
+			}
+		}
+		settle()
+		ticker := time.NewTicker(5 * time.Minute)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-bgCtx.Done():
 				return
 			case <-ticker.C:
-				if n, err := marketSvc.SettleExpiredListings(bgCtx); err == nil && n > 0 {
-					log.Printf("[market] Settled %d expired listings/auctions", n)
-				}
-				if n, err := tradeSvc.ExpireStaleTrades(bgCtx); err == nil && n > 0 {
-					log.Printf("[trade] Expired %d stale trades", n)
-				}
+				settle()
 			}
 		}
 	}()
