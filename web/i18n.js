@@ -22,6 +22,35 @@
 
   // Exact string dictionary: English -> { 'pt-BR': ..., es: ... }
   const EXACT = {
+    // ---- Confirm / Prompt Dialogs & Pop-ups ----
+    'Confirm Action': { 'pt-BR': 'Confirmar Ação', es: 'Confirmar Acción' },
+    'Enter Value': { 'pt-BR': 'Informe o Valor', es: 'Ingresa el Valor' },
+    'Activate Gold Duel Pass': { 'pt-BR': 'Ativar Passe de Duelo Ouro', es: 'Activar Pase de Duelo Oro' },
+    'Activate Gold Pass': { 'pt-BR': 'Ativar Passe Ouro', es: 'Activar Pase Oro' },
+    'Activate Gold Duel Pass (+500 Soul Crystals immediately)?': {
+      'pt-BR': 'Ativar Passe de Duelo Ouro (+500 Soul Crystals imediatamente)?',
+      es: '¿Activar Pase de Duelo Oro (+500 Soul Crystals inmediatamente)?',
+    },
+    'Activate Shadow Duel Pass': { 'pt-BR': 'Ativar Passe de Duelo Sombrio', es: 'Activar Pase de Duelo Sombrío' },
+    'Activate Shadow Pass': { 'pt-BR': 'Ativar Passe Sombrio', es: 'Activar Pase Sombrío' },
+    'Activate Shadow Duel Pass (+1000 Soul Crystals immediately)?': {
+      'pt-BR': 'Ativar Passe de Duelo Sombrio (+1.000 Soul Crystals imediatamente)?',
+      es: '¿Activar Pase de Duelo Sombrío (+1.000 Soul Crystals inmediatamente)?',
+    },
+    'Gold Duel Pass Activated (+500 SC)!': { 'pt-BR': 'Passe de Duelo Ouro Ativado (+500 SC)!', es: '¡Pase de Duelo Oro Activado (+500 SC)!' },
+    'Shadow Duel Pass Activated (+1000 SC)!': { 'pt-BR': 'Passe de Duelo Sombrio Ativado (+1.000 SC)!', es: '¡Pase de Duelo Sombrío Activado (+1.000 SC)!' },
+    'Ready in the Duel Arena. Click START DUEL to challenge the selected rival!': {
+      'pt-BR': 'Pronto na Arena de Duelo. Clique em INICIAR DUELO para enfrentar o rival selecionado!',
+      es: 'Listo en la Arena de Duelo. ¡Pulsa INICIAR DUELO para enfrentar al rival seleccionado!',
+    },
+    'Bundle checkout session ready.': { 'pt-BR': 'Sessão do pacote pronta.', es: 'Sesión del paquete lista.' },
+    'Leave Guild?': { 'pt-BR': 'Sair da Guilda?', es: '¿Salir del Gremio?' },
+    'Delete Deck?': { 'pt-BR': 'Excluir Deck?', es: '¿Eliminar Mazo?' },
+    'No active Expedition — deploy to Duelist Kingdom to earn DP, XP & card drops!': {
+      'pt-BR': 'Nenhuma expedição ativa — envie seu duelista para ganhar DP, XP e cartas!',
+      es: 'Sin expedición activa — ¡despliega tu duelista para ganar DP, XP y cartas!',
+    },
+
     // ---- Clean Simplified Mode Kickers ----
     'DUEL WORLD • CLASSIC TCG': { 'pt-BR': 'DUEL WORLD • TCG CLÁSSICO', es: 'DUEL WORLD • TCG CLÁSICO' },
     'DUELIST KINGDOM': { 'pt-BR': 'REINO DOS DUELISTAS', es: 'REINO DE LOS DUELISTAS' },
@@ -1276,6 +1305,11 @@
 
   // Rich HTML paragraphs containing inline <strong> tags (keyed via data-i18n-html)
   const RICH_HTML = {
+    arena_ready_log: {
+      en: 'Ready in the Duel Arena. Click START DUEL to challenge the selected rival!',
+      'pt-BR': 'Pronto na Arena de Duelo. Clique em INICIAR DUELO para enfrentar o rival selecionado!',
+      es: 'Listo en la Arena de Duelo. ¡Pulsa INICIAR DUELO para enfrentar al rival seleccionado!',
+    },
     arena_hint: {
       en: '⚔️ Duel Arena — Pick your Rival &amp; Difficulty, then click <strong>START DUEL</strong>!',
       'pt-BR': '⚔️ Arena de Duelo — Escolha seu Rival e Dificuldade e clique em <strong>INICIAR DUELO</strong>!',

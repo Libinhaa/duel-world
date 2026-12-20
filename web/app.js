@@ -57,24 +57,26 @@ function closeDwConfirm(result) {
   if (resolve) resolve(result);
 }
 function dwConfirm({ title = 'Confirm Action', message = '', okLabel = 'Confirm' } = {}) {
+  const tr = (s) => (window.DW_I18N ? window.DW_I18N.tText(String(s ?? '')) : String(s ?? ''));
   const modal = document.getElementById('dwConfirmModal');
-  if (!modal) return Promise.resolve(window.confirm(message));
-  document.getElementById('dwConfirmTitle').textContent = title;
-  document.getElementById('dwConfirmMsg').textContent = message;
+  if (!modal) return Promise.resolve(window.confirm(tr(message)));
+  document.getElementById('dwConfirmTitle').textContent = tr(title);
+  document.getElementById('dwConfirmMsg').textContent = tr(message);
   document.getElementById('dwConfirmInputWrap').classList.add('hidden');
-  document.getElementById('dwConfirmOkBtn').textContent = okLabel;
+  document.getElementById('dwConfirmOkBtn').textContent = tr(okLabel);
   modal.classList.remove('hidden');
   return new Promise(resolve => { dwConfirmResolver = resolve; });
 }
 function dwPrompt({ title = 'Enter Value', message = '', label = '', defaultValue = '', inputType = 'text', okLabel = 'Confirm' } = {}) {
+  const tr = (s) => (window.DW_I18N ? window.DW_I18N.tText(String(s ?? '')) : String(s ?? ''));
   const modal = document.getElementById('dwConfirmModal');
-  if (!modal) return Promise.resolve(window.prompt(message, defaultValue));
-  document.getElementById('dwConfirmTitle').textContent = title;
-  document.getElementById('dwConfirmMsg').textContent = message;
+  if (!modal) return Promise.resolve(window.prompt(tr(message), defaultValue));
+  document.getElementById('dwConfirmTitle').textContent = tr(title);
+  document.getElementById('dwConfirmMsg').textContent = tr(message);
   const wrap = document.getElementById('dwConfirmInputWrap');
   const lbl = document.getElementById('dwConfirmInputLabel');
   const inp = document.getElementById('dwConfirmInput');
-  lbl.textContent = label;
+  lbl.textContent = tr(label);
   inp.type = inputType;
   inp.value = defaultValue;
   wrap.classList.remove('hidden');

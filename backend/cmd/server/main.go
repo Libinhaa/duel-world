@@ -155,9 +155,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221i",
+			"version":    "20261221j",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221j",
+					"date":    "2026-12-20",
+					"title":   "Translate All Pop-Ups & Arena Ready Log",
+					"items": []string{
+						"Wired dwConfirm and dwPrompt pop-up modals through DW_I18N.tText() so titles, messages, labels & buttons translate cleanly in PT-BR & ES",
+						"Translated the initial #duelLog ready text (which was previously skipped by SKIP_IDS) via data-i18n-html",
+					},
+				},
 				{
 					"version": "20261221i",
 					"date":    "2026-12-20",
