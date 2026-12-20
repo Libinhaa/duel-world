@@ -132,6 +132,88 @@ func main() {
 
 	api := app.Group("/api/v1")
 
+	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
+	api.Get("/version", func(c *fiber.Ctx) error {
+		return c.JSON(fiber.Map{
+			"version":    "20261220o",
+			"build_date": "2026-12-20",
+			"changelog": []fiber.Map{
+				{
+					"version": "20261220o",
+					"date":    "2026-12-20",
+					"title":   "Auto-Update Banner & Changelog",
+					"items": []string{
+						"Added live new-update detection banner with one-click hard refresh",
+						"Added floating Changelog window accessible from the top HUD bar",
+					},
+				},
+				{
+					"version": "20261220n",
+					"date":    "2026-12-20",
+					"title":   "Real Playmat Duels for Tower & Shadow Raid",
+					"items": []string{
+						"Millennium Tower floors now launch real turn-by-turn playmat duels with carry-over LP",
+						"Shadow Boss Raid now launches real playmat duels (50,000 Boss LP) feeding personal & guild chests",
+					},
+				},
+				{
+					"version": "20261220m",
+					"date":    "2026-12-20",
+					"title":   "Dedicated Mode Key-Art Banners",
+					"items": []string{
+						"Added bespoke painted artwork for Campaign, Millennium Tower, Shadow Raid & Market",
+					},
+				},
+				{
+					"version": "20261220l",
+					"date":    "2026-12-20",
+					"title":   "Extra Deck & Fusion Summons",
+					"items": []string{
+						"Loaded player Extra Deck into manual duels with Fusion purple tray",
+						"Added official Fusion Summon using Polymerization / Fusion Gate with automatic material parsing",
+					},
+				},
+				{
+					"version": "20261220k",
+					"date":    "2026-12-20",
+					"title":   "Community Mini-Tournaments (4 & 8 Players)",
+					"items": []string{
+						"Host and join 4- or 8-player cups with DP entry fees, auto-brackets and 70%/30% prize pools",
+					},
+				},
+				{
+					"version": "20261220j",
+					"date":    "2026-12-20",
+					"title":   "Live Notification Bell & Social Hub",
+					"items": []string{
+						"Unified HUD notification bell for friend requests, 1v1 rooms, trades and guild raid chests",
+						"Added independent draggable/resizable floating Chat window (Global, Trade, Guild, DM + card links)",
+						"Added Friends list, online presence, public Duelist Profiles, Activity Feed & Co-op Guild Raid",
+						"Added private 1v1 friendly duel rooms without bot fallback",
+					},
+				},
+				{
+					"version": "20261220d",
+					"date":    "2026-12-20",
+					"title":   "Antique Bronze HUD & Typography Suite",
+					"items": []string{
+						"Overhauled HUD with carved bronze/stone textures, custom arena playmat and 4-corner SVG filigrees",
+						"Added bespoke 5-family typography system (Cinzel Decorative, Spectral SC, Chakra Petch, Cormorant Garamond, Plus Jakarta Sans)",
+					},
+				},
+				{
+					"version": "20261205d",
+					"date":    "2026-12-05",
+					"title":   "Card Effect Localization (EN / PT-BR / ES)",
+					"items": []string{
+						"Synced official Konami Portuguese and Spanish card effect texts + client-side PSCT fallback",
+						"Localized duel logs and metadata across all game modes",
+					},
+				},
+			},
+		})
+	})
+
 	// Public (with strict per-IP rate limiting on auth endpoints)
 	a := api.Group("/auth", limiter.New(limiter.Config{Max: 15, Expiration: time.Minute}))
 	a.Post("/register", authH.Register)

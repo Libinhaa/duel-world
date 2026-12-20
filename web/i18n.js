@@ -812,6 +812,11 @@
     '🏆 TOURNAMENT BRACKET': { 'pt-BR': '🏆 CHAVEAMENTO DO TORNEIO', es: '🏆 LLAVES DEL TORNEO' },
     'Create Tournament': { 'pt-BR': 'Criar Torneio', es: 'Crear Torneo' },
     'Bracket': { 'pt-BR': 'Chave', es: 'Llaves' },
+    '📜 PATCH NOTES & CHANGELOG': { 'pt-BR': '📜 NOTAS DA ATUALIZAÇÃO & CHANGELOG', es: '📜 NOTAS DEL PARCHE Y CAMBIOS' },
+    '🔄 Update Now': { 'pt-BR': '🔄 Atualizar Agora', es: '🔄 Actualizar Ahora' },
+    '🔄 Hard Refresh': { 'pt-BR': '🔄 Hard Refresh', es: '🔄 Recarga Completa' },
+    '📜 Changelog': { 'pt-BR': '📜 Changelog', es: '📜 Cambios' },
+    'LATEST': { 'pt-BR': 'RECENTE', es: 'RECIENTE' },
   };
 
   // Parameterized regex patterns: [RegExp, pt-BR replacement, es replacement]
