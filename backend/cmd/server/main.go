@@ -261,9 +261,10 @@ func main() {
 	}))
 
 	// Social Phase 3: Activity Feed & Co-op Guild Raid Chests
-	p.Get("/social/feed",             socialH.GetFeed)
-	p.Get("/social/guild-raid",       socialH.GetGuildRaid)
+	p.Get("/social/feed",              socialH.GetFeed)
+	p.Get("/social/guild-raid",        socialH.GetGuildRaid)
 	p.Post("/social/guild-raid/claim", socialH.ClaimGuildRaid)
+	p.Get("/social/notifications",     socialH.GetNotifications)
 
 	// Store, Duel Pass & VIP Center
 	p.Get("/store/catalog",        monH.GetCatalog)

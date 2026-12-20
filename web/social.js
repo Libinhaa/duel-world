@@ -768,6 +768,45 @@
     loadGuildRaidCoop();
   };
 
+  // ==================== REAL-TIME HUD NOTIFICATION BELL ====================
+  async function loadNotifications() {
+    const dot = $('hudBellDot');
+    const list = $('activityList');
+    if (!dot || !list || typeof token === 'undefined' || !token) return;
+    try {
+      const { count, items } = await api('/social/notifications');
+      dot.classList.toggle('hidden', !count);
+      if (!items || !items.length) {
+        list.innerHTML = '<div class="muted">No pending notifications right now.</div>';
+        return;
+      }
+      list.innerHTML = items.map(n => `
+        <button type="button" class="list-item" style="width:100%;text-align:left;cursor:pointer;flex-direction:column;align-items:flex-start;gap:2px;" data-notif-tab="${escapeHtml(n.tab || 'friends')}" data-notif-type="${escapeHtml(n.type)}" data-notif-action="${escapeHtml(n.action_id || '')}">
+          <strong style="color:var(--gold-bright);font-size:0.82rem;">${escapeHtml(n.title)}</strong>
+          <span class="muted" style="font-size:0.74rem;">${escapeHtml(n.subtitle)}</span>
+        </button>
+      `).join('');
+      list.querySelectorAll('[data-notif-tab]').forEach(btn => {
+        btn.onclick = () => {
+          $('activityDrawer')?.classList.add('hidden');
+          if (btn.dataset.notifType === 'friendly_room' && btn.dataset.notifAction && window.LivePvP?.startFriendly) {
+            window.LivePvP.startFriendly(btn.dataset.notifAction);
+            return;
+          }
+          if (typeof switchTab === 'function') switchTab(btn.dataset.notifTab);
+        };
+      });
+    } catch (_) {}
+  }
+
+  $('hudBellBtn')?.addEventListener('click', () => {
+    setTimeout(loadNotifications, 50);
+  });
+  setInterval(() => {
+    if (typeof token !== 'undefined' && token && !document.hidden) loadNotifications();
+  }, 30000);
+  setTimeout(loadNotifications, 1800);
+
   initFloatingChatControls();
 
   $('socialSearchBtn')?.addEventListener('click', runSearch);
