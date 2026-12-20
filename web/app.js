@@ -247,6 +247,7 @@ function switchTab(tabName) {
   if (tabName === 'pvp') { safeRun(loadRank); safeRun(loadLeaderboard); safeRun(loadPvPHistory); }
   if (tabName === 'guilds') { safeRun(loadGuilds); safeRun(loadGuildChat); }
   if (tabName === 'friends') { safeRun(() => window.SocialHub?.loadSocialHub()); }
+  if (tabName === 'tournaments') { safeRun(() => window.TournamentsHub?.loadTournaments()); }
   if (tabName === 'market') { safeRun(populateMarketCardPickers); safeRun(loadDPMarket); safeRun(loadTrades); }
   if (tabName === 'store') safeRun(loadStore);
 }

@@ -18,6 +18,7 @@ import (
 	"github.com/duelworld/backend/internal/monetization"
 	"github.com/duelworld/backend/internal/pvp"
 	"github.com/duelworld/backend/internal/social"
+	"github.com/duelworld/backend/internal/tournament"
 	"github.com/duelworld/backend/internal/trade"
 	"github.com/duelworld/backend/pkg/config"
 	"github.com/duelworld/backend/pkg/middleware"
@@ -62,6 +63,7 @@ func main() {
 	pvpSvc     := pvp.NewService(pgPool, rdb)
 	guildSvc   := guild.NewService(pgPool)
 	socialSvc  := social.NewService(pgPool)
+	tournSvc   := tournament.NewService(pgPool)
 	monSvc     := monetization.NewService(pgPool)
 
 	authH    := auth.NewHandler(authSvc)
@@ -75,6 +77,7 @@ func main() {
 	guildH   := guild.NewHandler(guildSvc)
 	chatHub  := social.NewChatHub(socialSvc)
 	socialH  := social.NewHandler(socialSvc, chatHub)
+	tournH   := tournament.NewHandler(tournSvc)
 	monH     := monetization.NewHandler(monSvc)
 
 	app := fiber.New(fiber.Config{
@@ -265,6 +268,12 @@ func main() {
 	p.Get("/social/guild-raid",        socialH.GetGuildRaid)
 	p.Post("/social/guild-raid/claim", socialH.ClaimGuildRaid)
 	p.Get("/social/notifications",     socialH.GetNotifications)
+
+	// Community Mini-Tournaments (4 or 8 players, DP prize pools)
+	p.Get("/tournaments",          tournH.List)
+	p.Get("/tournaments/:id",      tournH.Get)
+	p.Post("/tournaments",         tournH.Create)
+	p.Post("/tournaments/:id/join", tournH.Join)
 
 	// Store, Duel Pass & VIP Center
 	p.Get("/store/catalog",        monH.GetCatalog)

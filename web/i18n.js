@@ -806,6 +806,12 @@
     'Trusted Trader': { 'pt-BR': 'Mercador Confiável', es: 'Comerciante de Confianza' },
     'Grand Merchant': { 'pt-BR': 'Grande Mercador', es: 'Gran Mercader' },
     'Top Guild Contributors:': { 'pt-BR': 'Maiores Contribuidores da Guilda:', es: 'Principales Contribuyentes del Gremio:' },
+    'Tournaments': { 'pt-BR': 'Torneios', es: 'Torneos' },
+    '🏆 HOST A MINI-TOURNAMENT': { 'pt-BR': '🏆 CRIAR MINI-TORNEIO', es: '🏆 CREAR MINI-TORNEO' },
+    '⚔️ OPEN & RECENT CUPS': { 'pt-BR': '⚔️ COPAS ABERTAS E RECENTES', es: '⚔️ COPAS ABIERTAS Y RECIENTES' },
+    '🏆 TOURNAMENT BRACKET': { 'pt-BR': '🏆 CHAVEAMENTO DO TORNEIO', es: '🏆 LLAVES DEL TORNEO' },
+    'Create Tournament': { 'pt-BR': 'Criar Torneio', es: 'Crear Torneo' },
+    'Bracket': { 'pt-BR': 'Chave', es: 'Llaves' },
   };
 
   // Parameterized regex patterns: [RegExp, pt-BR replacement, es replacement]
