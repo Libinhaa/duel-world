@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Duel World — Admin Console</title>
+  <style>
+    :root { --bg:#0d0b08; --card:#17130d; --border:#5a4622; --gold:#f4d27a; --text:#f3ede0; --muted:#a99f8b; --green:#4ade80; --red:#f87171; --cyan:#38bdf8; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:radial-gradient(circle at top,#1c160d,var(--bg)); color:var(--text); min-height:100vh; }
+    .hidden { display:none !important; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 20px; border-bottom:1px solid var(--border); background:rgba(15,12,8,0.95); position:sticky; top:0; z-index:20; }
+    header h1 { margin:0; font-size:1.1rem; color:var(--gold); letter-spacing:.08em; }
+    main { max-width:1320px; margin:0 auto; padding:20px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:16px; }
+    .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:16px; }
+    .kpi { background:#120e09; border:1px solid rgba(244,210,122,.28); border-radius:8px; padding:12px; }
+    .kpi small { color:var(--muted); font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; }
+    .kpi strong { display:block; font-size:1.35rem; color:var(--gold); margin-top:4px; }
+    .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+    input, select, textarea, button { font:inherit; border-radius:7px; border:1px solid var(--border); background:#0f0c08; color:var(--text); padding:8px 10px; }
+    button { cursor:pointer; font-weight:700; }
+    .btn-gold { background:linear-gradient(180deg,#d4a942,#8f681b); color:#140e04; border-color:#f4d27a; }
+    .btn-red { background:#7f1d1d; border-color:#ef4444; color:#fee2e2; }
+    .btn-cyan { background:#0c4a6e; border-color:#38bdf8; color:#e0f2fe; }
+    .tabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+    .tab.active { background:rgba(244,210,122,.2); border-color:var(--gold); color:var(--gold); }
+    table { width:100%; border-collapse:collapse; font-size:.82rem; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid rgba(255,255,255,.07); vertical-align:top; }
+    th { color:var(--gold); font-size:.74rem; text-transform:uppercase; letter-spacing:.06em; }
+    .table-wrap { overflow-x:auto; }
+    .badge { display:inline-block; padding:2px 6px; border-radius:4px; font-size:.7rem; font-weight:700; background:rgba(255,255,255,.08); }
+    .ok { color:var(--green); } .err { color:var(--red); } .warn { color:#fbbf24; }
+    .auth-box { max-width:420px; margin:12vh auto; text-align:center; }
+    .toast { position:fixed; bottom:18px; right:18px; background:#1e1911; border:1px solid var(--gold); padding:10px 14px; border-radius:8px; font-size:.85rem; z-index:50; }
+  </style>
+</head>
+<body>
+  <div id="loginView" class="card auth-box">
+    <h2 style="color:var(--gold);margin-top:0;">🛡️ ADMIN CONSOLE</h2>
+    <p style="color:var(--muted);font-size:.85rem;">Digite a chave secreta do servidor (<code>ADMIN_SECRET_KEY</code>) para acessar logs e controles totais.</p>
+    <div class="row" style="justify-content:center;">
+      <input id="adminKeyInput" type="password" placeholder="Admin Secret Key" style="width:100%;" />
+      <button id="loginBtn" class="btn-gold" style="width:100%;">Desbloquear Painel</button>
+    </div>
+    <div id="loginErr" class="err" style="font-size:.8rem;margin-top:8px;"></div>
+  </div>
+
+  <div id="appView" class="hidden">
+    <header>
+      <h1>🛡️ DUEL WORLD — ADMIN &amp; AUDIT LOGS</h1>
+      <div class="row">
+        <button id="refreshAllBtn" class="btn-cyan">🔄 Atualizar</button>
+        <button id="logoutBtn" class="btn-red">Sair</button>
+      </div>
+    </header>
+    <main>
+      <div class="kpis" id="kpiGrid"></div>
+
+      <div class="tabs">
+        <button class="tab active" data-tab="logs">📜 Logs do Servidor</button>
+        <button class="tab" data-tab="accounts">👥 Jogadores &amp; Poderes</button>
+        <button class="tab" data-tab="broadcast">📣 Anúncio Global</button>
+      </div>
+
+      <section id="tab-logs" class="card">
+        <div class="row" style="margin-bottom:10px;">
+          <input id="logSearch" placeholder="Buscar rota, IP, conta ou resumo..." style="flex:1;min-width:200px;" />
+          <select id="logCategory">
+            <option value="">Todas Categorias</option>
+            <option value="admin">admin</option>
+            <option value="auth">auth</option>
+            <option value="battle">battle</option>
+            <option value="pvp">pvp</option>
+            <option value="economy">economy</option>
+            <option value="shop">shop</option>
+            <option value="social">social</option>
+            <option value="tournament">tournament</option>
+            <option value="cards">cards</option>
+            <option value="farm">farm</option>
+          </select>
+          <select id="logStatus">
+            <option value="0">Todos Status</option>
+            <option value="400">Erros (4xx/5xx)</option>
+            <option value="500">Críticos (5xx)</option>
+          </select>
+          <button id="filterLogsBtn" class="btn-gold">Filtrar</button>
+          <label style="font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:4px;">
+            <input type="checkbox" id="autoLogRefresh" /> Auto (5s)
+          </label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Hora</th><th>Cat</th><th>Método</th><th>Rota / Resumo</th><th>Status</th><th>Tempo</th><th>IP</th><th>Conta</th></tr></thead>
+            <tbody id="logsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-accounts" class="card hidden">
+        <div class="row" style="margin-bottom:10px;">
+          <input id="acctSearch" placeholder="Buscar por nome, e-mail ou ID..." style="flex:1;min-width:220px;" />
+          <button id="searchAcctBtn" class="btn-gold">Buscar</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Duelista</th><th>Rank / Lv</th><th>Carteira</th><th>VIP</th><th>Status</th><th>Ações</th></tr></thead>
+            <tbody id="accountsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section id="tab-broadcast" class="card hidden">
+        <h3 style="margin-top:0;color:var(--gold);">📣 Enviar Anúncio Global no Feed</h3>
+        <textarea id="broadcastMsg" rows="3" placeholder="Ex.: Evento 2x DP neste fim de semana!" style="width:100%;margin-bottom:10px;"></textarea>
+        <button id="sendBroadcastBtn" class="btn-gold">Enviar Anúncio</button>
+      </section>
+    </main>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    let adminKey = sessionStorage.getItem('dw_admin_key') || '';
+    let autoTimer = null;
+
+    function notify(msg) {
+      const el = $('toast'); el.textContent = msg; el.classList.remove('hidden');
+      clearTimeout(window._at); window._at = setTimeout(() => el.classList.add('hidden'), 3000);
+    }
+
+    async function api(path, method = 'GET', body = null) {
+      const opts = { method, headers: { 'X-Admin-Key': adminKey, 'Accept': 'application/json' } };
+      if (body !== null) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+      const r = await fetch('/api/v1/admin' + path, opts);
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || 'HTTP ' + r.status);
+      return d;
+    }
+
+    async function loadOverview() {
+      const { overview: o } = await api('/overview');
+      const items = [
+        ['Contas', o.total_accounts], ['Banidas', o.banned_accounts],
+        ['DP Total', Number(o.total_dp).toLocaleString()], ['SC Total', Number(o.total_sc).toLocaleString()],
+        ['Duelos', o.total_duels], ['Mercado Ativo', o.active_listings],
+        ['Torneios Abertos', o.open_tournaments], ['Logs Salvos', o.total_logs],
+      ];
+      $('kpiGrid').innerHTML = items.map(([k, v]) => `<div class="kpi"><small>${k}</small><strong>${v}</strong></div>`).join('');
+    }
+
+    async function loadLogs() {
+      const qs = new URLSearchParams({
+        limit: '120',
+        category: $('logCategory').value,
+        status_min: $('logStatus').value,
+        q: $('logSearch').value.trim(),
+      });
+      const { logs } = await api('/logs?' + qs.toString());
+      $('logsBody').innerHTML = (logs || []).map(l => {
+        const scCls = l.status_code >= 500 ? 'err' : (l.status_code >= 400 ? 'warn' : 'ok');
+        return `<tr>
+          <td style="white-space:nowrap;">${new Date(l.created_at).toLocaleString()}</td>
+          <td><span class="badge">${esc(l.category)}</span></td>
+          <td>${esc(l.method)}</td>
+          <td><code>${esc(l.path)}</code><div style="color:var(--muted);font-size:.74rem;">${esc(l.summary)}</div></td>
+          <td class="${scCls}"><strong>${l.status_code}</strong></td>
+          <td>${l.duration_ms}ms</td>
+          <td>${esc(l.ip_address)}</td>
+          <td style="font-size:.72rem;color:var(--muted);">${esc((l.account_id || '').slice(0, 8))}</td>
+        </tr>`;
+      }).join('') || '<tr><td colspan="8" style="color:var(--muted);">Nenhum log encontrado.</td></tr>';
+    }
+
+    async function loadAccounts() {
+      const q = encodeURIComponent($('acctSearch').value.trim());
+      const { accounts } = await api('/accounts?q=' + q);
+      $('accountsBody').innerHTML = (accounts || []).map(a => `
+        <tr>
+          <td><strong>${esc(a.username)}</strong><div style="color:var(--muted);font-size:.72rem;">${esc(a.email)}</div></td>
+          <td>${esc(a.rank_tier)} • Lv.${a.duelist_level}</td>
+          <td style="font-size:.76rem;">DP: ${Number(a.duel_points).toLocaleString()} • SC: ${a.soul_crystals}<br/>Dust: ${a.card_dust} • Ess: ${a.shadow_essence}</td>
+          <td>VIP ${a.vip_level}${a.vip_expires_at ? `<div style="font-size:.7rem;color:var(--muted);">${new Date(a.vip_expires_at).toLocaleDateString()}</div>` : ''}</td>
+          <td class="${a.is_banned ? 'err' : 'ok'}">${a.is_banned ? 'BANIDO' : 'ATIVO'}</td>
+          <td class="row">
+            <button class="btn-cyan" data-wallet="${a.id}">💰 Saldo</button>
+            <button class="btn-gold" data-vip="${a.id}">👑 VIP</button>
+            <button class="${a.is_banned ? 'btn-gold' : 'btn-red'}" data-ban="${a.id}" data-next="${!a.is_banned}">${a.is_banned ? 'Desbanir' : 'Banir'}</button>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted);">Nenhuma conta encontrada.</td></tr>';
+
+      $('accountsBody').querySelectorAll('[data-ban]').forEach(b => {
+        b.onclick = async () => {
+          const banned = b.dataset.next === 'true';
+          const reason = prompt(banned ? 'Motivo do banimento:' : 'Motivo do desbanimento:', 'admin_action') ?? '';
+          await api('/accounts/' + b.dataset.ban + '/ban', 'POST', { banned, reason });
+          notify(banned ? 'Conta banida.' : 'Conta desbanida.');
+          refreshAll();
+        };
+      });
+      $('accountsBody').querySelectorAll('[data-wallet]').forEach(b => {
+        b.onclick = async () => {
+          const dp = parseInt(prompt('Delta DP (ex: 1000 ou -500):', '0') || '0', 10);
+          const sc = parseInt(prompt('Delta SC:', '0') || '0', 10);
+          const dust = parseInt(prompt('Delta Dust:', '0') || '0', 10);
+          const ess = parseInt(prompt('Delta Shadow Essence:', '0') || '0', 10);
+          await api('/accounts/' + b.dataset.wallet + '/wallet', 'POST', { duel_points: dp, soul_crystals: sc, card_dust: dust, shadow_essence: ess, reason: 'admin_panel' });
+          notify('Carteira atualizada!');
+          refreshAll();
+        };
+      });
+      $('accountsBody').querySelectorAll('[data-vip]').forEach(b => {
+        b.onclick = async () => {
+          const days = parseInt(prompt('Dias de VIP (0 para remover):', '30') || '0', 10);
+          const level = parseInt(prompt('Nível VIP (1-5):', '3') || '3', 10);
+          await api('/accounts/' + b.dataset.vip + '/vip', 'POST', { days, level });
+          notify('VIP atualizado!');
+          refreshAll();
+        };
+      });
+    }
+
+    async function refreshAll() {
+      await Promise.all([loadOverview(), loadLogs(), loadAccounts()]);
+    }
+
+    async function tryLogin(key) {
+      adminKey = key.trim();
+      $('loginErr').textContent = '';
+      try {
+        await api('/overview');
+        sessionStorage.setItem('dw_admin_key', adminKey);
+        $('loginView').classList.add('hidden');
+        $('appView').classList.remove('hidden');
+        await refreshAll();
+      } catch (e) {
+        $('loginErr').textContent = e.message;
+      }
+    }
+
+    $('loginBtn').onclick = () => tryLogin($('adminKeyInput').value);
+    $('adminKeyInput').onkeydown = (e) => { if (e.key === 'Enter') tryLogin($('adminKeyInput').value); };
+    $('logoutBtn').onclick = () => { sessionStorage.removeItem('dw_admin_key'); adminKey = ''; location.reload(); };
+    $('refreshAllBtn').onclick = refreshAll;
+    $('filterLogsBtn').onclick = loadLogs;
+    $('searchAcctBtn').onclick = loadAccounts;
+    $('autoLogRefresh').onchange = (e) => {
+      clearInterval(autoTimer);
+      if (e.target.checked) autoTimer = setInterval(() => { loadOverview(); loadLogs(); }, 5000);
+    };
+    $('sendBroadcastBtn').onclick = async () => {
+      const message = $('broadcastMsg').value.trim();
+      if (message.length < 3) return notify('Digite ao menos 3 caracteres.');
+      await api('/announcements', 'POST', { message });
+      $('broadcastMsg').value = '';
+      notify('Anúncio enviado ao feed!');
+      loadLogs();
+    };
+    document.querySelectorAll('.tab').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
+        btn.classList.add('active');
+        ['logs', 'accounts', 'broadcast'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab));
+      };
+    });
+
+    if (adminKey) tryLogin(adminKey);
+  </script>
+</body>
+</html>

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/duelworld/backend/internal/account"
+	"github.com/duelworld/backend/internal/admin"
 	"github.com/duelworld/backend/internal/auth"
 	"github.com/duelworld/backend/internal/battle"
 	"github.com/duelworld/backend/internal/cards"
@@ -65,6 +66,7 @@ func main() {
 	socialSvc  := social.NewService(pgPool)
 	tournSvc   := tournament.NewService(pgPool)
 	monSvc     := monetization.NewService(pgPool)
+	adminSvc   := admin.NewService(pgPool)
 
 	authH    := auth.NewHandler(authSvc)
 	accountH := account.NewHandler(accountSvc)
@@ -79,6 +81,7 @@ func main() {
 	socialH  := social.NewHandler(socialSvc, chatHub)
 	tournH   := tournament.NewHandler(tournSvc)
 	monH     := monetization.NewHandler(monSvc)
+	adminH   := admin.NewHandler(adminSvc)
 
 	app := fiber.New(fiber.Config{
 		AppName:      "Duel World API v1",
@@ -147,7 +150,20 @@ func main() {
 	// Serve playable web client
 	app.Static("/", cfg.WebDir)
 
+	// Global async server audit logger (never blocks gameplay, never stores passwords/tokens)
+	app.Use(adminSvc.AuditMiddleware())
+
 	api := app.Group("/api/v1")
+
+	// Secret-key protected Admin Control Panel API (fails closed if ADMIN_SECRET_KEY is unset)
+	adm := api.Group("/admin", admin.RequireAdminKey())
+	adm.Get("/overview", adminH.Overview)
+	adm.Get("/logs", adminH.ListLogs)
+	adm.Get("/accounts", adminH.ListAccounts)
+	adm.Post("/accounts/:id/ban", adminH.SetBan)
+	adm.Post("/accounts/:id/wallet", adminH.AdjustWallet)
+	adm.Post("/accounts/:id/vip", adminH.GrantVIP)
+	adm.Post("/announcements", adminH.Broadcast)
 
 	// Public Season Banlist & Format Rules endpoint
 	api.Get("/seasons/rules", cardH.GetSeasonRules)
@@ -155,9 +171,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221q",
+			"version":    "20261221r",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221r",
+					"date":    "2026-12-20",
+					"title":   "Server Audit Log & Secret-Key Admin Panel",
+					"items": []string{
+						"Added migration 027_admin_audit_logs and async AuditMiddleware logging every /api/v1/* action safely without secrets",
+						"Added full-power Admin API protected by constant-time X-Admin-Key verification (ADMIN_SECRET_KEY env var, fail-closed)",
+						"Added standalone Admin Dashboard at /admin.html with live server metrics, filterable logs, ban/unban, wallet adjustment, VIP grants & global announcements",
+					},
+				},
 				{
 					"version": "20261221q",
 					"date":    "2026-12-20",
