@@ -199,11 +199,13 @@ func main() {
 	p.Post("/pve/sweep",              battleH.QuickSweep)
 	p.Get("/pve/tower",               battleH.GetTower)
 	p.Post("/pve/tower/fight",        battleH.FightTower)
+	p.Post("/pve/tower/duel",         battleH.StartTowerDuel)
 	p.Post("/pve/tower/blessing",     battleH.ChooseTowerBlessing)
 	p.Get("/pve/puzzles",             battleH.ListPuzzles)
 	p.Post("/pve/puzzles/:id/start",  battleH.StartPuzzle)
 	p.Get("/pve/raid",                battleH.GetBossRaid)
 	p.Post("/pve/raid/attack",        battleH.AttackBossRaid)
+	p.Post("/pve/raid/duel",          battleH.StartRaidDuel)
 
 	// Phase 2: Ranked PvP, Casual Match, Live WebSocket Matchmaking & King of Games Ranking
 	livePvPHub := pvp.NewLiveHub(pvpSvc)

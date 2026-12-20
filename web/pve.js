@@ -191,13 +191,15 @@
 
   $('towerFightBtn')?.addEventListener('click', async () => {
     try {
-      playSFX('summon');
-      const { result } = await api('/pve/tower/fight', 'POST', {});
-      renderTower(result.tower);
-      $('towerLogBox').textContent = result.summary;
-      playSFX(result.won ? 'victory' : 'defeat');
-      toast(result.summary);
-      refreshHUD();
+      playSFX('turnChange');
+      const { duel } = await api('/pve/tower/duel', 'POST', {});
+      if (typeof switchTab === 'function') switchTab('farm');
+      document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+      const logEl = document.getElementById('duelLog');
+      if (logEl) logEl.textContent = '';
+      renderManualBoard(duel);
+      document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast(`🗼 Floor ${duel.tower_floor} duel started vs ${duel.opponent_name}!`);
     } catch (e) { playSFX('error'); toast(e.message); }
   });
 
@@ -284,17 +286,15 @@
   $('refreshRaidBtn')?.addEventListener('click', loadPveRaid);
   $('raidAttackBtn')?.addEventListener('click', async () => {
     try {
-      playSFX('directAttack');
-      const { result } = await api('/pve/raid/attack', 'POST', {});
-      renderRaid(result.raid);
-      let msg = `👹 Dealt ${result.damage_dealt.toLocaleString()} damage over ${result.turns_survived} turns (+${result.dp_awarded} DP)!`;
-      if (result.chests_opened && result.chests_opened.length) {
-        msg += ` 🎁 ${result.chests_opened.join(' | ')}`;
-        playSFX('victory');
-      }
-      $('raidLogBox').textContent = msg;
-      toast(msg);
-      refreshHUD();
+      playSFX('turnChange');
+      const { duel } = await api('/pve/raid/duel', 'POST', {});
+      if (typeof switchTab === 'function') switchTab('farm');
+      document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+      const logEl = document.getElementById('duelLog');
+      if (logEl) logEl.textContent = '';
+      renderManualBoard(duel);
+      document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      toast(`👹 Shadow Boss Raid duel started vs ${duel.opponent_name}! Deal max damage!`);
     } catch (e) { playSFX('error'); toast(e.message); }
   });
 

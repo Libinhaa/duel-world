@@ -42,6 +42,14 @@ func (h *Handler) FightTower(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"result": res})
 }
 
+func (h *Handler) StartTowerDuel(c *fiber.Ctx) error {
+	st, err := h.svc.StartTowerDuel(c.Context(), c.Locals("account_id").(string))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(fiber.Map{"duel": st})
+}
+
 func (h *Handler) ChooseTowerBlessing(c *fiber.Ctx) error {
 	var req struct {
 		Choice string `json:"choice"`
@@ -86,4 +94,12 @@ func (h *Handler) AttackBossRaid(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	return c.JSON(fiber.Map{"result": res})
+}
+
+func (h *Handler) StartRaidDuel(c *fiber.Ctx) error {
+	st, err := h.svc.StartRaidDuel(c.Context(), c.Locals("account_id").(string))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(fiber.Map{"duel": st})
 }

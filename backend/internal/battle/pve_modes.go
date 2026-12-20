@@ -716,6 +716,158 @@ func (s *Service) StartPuzzleDuel(ctx context.Context, accountID, puzzleID strin
 	return snap, nil
 }
 
+// StartTowerDuel launches a real turn-by-turn playmat duel for the player's current Millennium Tower floor.
+func (s *Service) StartTowerDuel(ctx context.Context, accountID string) (*ManualDuelState, error) {
+	tStatus, err := s.GetTowerStatus(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	if tStatus.PendingSanctuary {
+		return nil, fmt.Errorf("choose your Sanctuary Blessing before climbing to Floor %d", tStatus.CurrentFloor)
+	}
+	if tStatus.CurrentFloor > 50 {
+		return nil, fmt.Errorf("you conquered all 50 Floors! Reset your run to climb again")
+	}
+
+	rawDeck, _, err := s.loadPlayerDeck(ctx, accountID, "")
+	if err != nil {
+		return nil, err
+	}
+	rawExtra := s.loadPlayerExtraDeck(ctx, accountID, "")
+	extraDeck := make([]ManualCard, 0, len(rawExtra))
+	for _, ec := range rawExtra {
+		extraDeck = append(extraDeck, toManualCard(ec))
+	}
+	pDeck := make([]ManualCard, 0, len(rawDeck))
+	for _, c := range rawDeck {
+		mc := toManualCard(c)
+		if tStatus.ActiveBlessing == "atk_250" && tStatus.BlessingFloorsLeft > 0 && isMonsterCard(mc) {
+			mc.ATK += 250
+		}
+		pDeck = append(pDeck, mc)
+	}
+	rand.Shuffle(len(pDeck), func(i, j int) { pDeck[i], pDeck[j] = pDeck[j], pDeck[i] })
+
+	tier := (tStatus.CurrentFloor-1)/10 + 1
+	rawNPC := s.loadNPCDeck(ctx, "", tier)
+	npcPool := make([]ManualCard, 0, len(rawNPC))
+	for _, c := range rawNPC {
+		mc := toManualCard(c)
+		mc.ATK += tStatus.CurrentFloor * 20
+		npcPool = append(npcPool, mc)
+	}
+	rand.Shuffle(len(npcPool), func(i, j int) { npcPool[i], npcPool[j] = npcPool[j], npcPool[i] })
+
+	oppLP := 5500 + tStatus.CurrentFloor*150
+	st := &ManualDuelState{
+		DuelID:        uuid.New().String(),
+		AccountID:     accountID,
+		ZoneID:        1,
+		ZoneTier:      tier,
+		TowerFloor:    tStatus.CurrentFloor,
+		OpponentName:  tStatus.FloorBoss,
+		Turn:          1,
+		Phase:         "MAIN1",
+		CanAttackTurn: false,
+		PlayerLP:      tStatus.CurrentLP,
+		OpponentLP:    oppLP,
+		ExtraDeck:     extraDeck,
+		pDeck:         pDeck,
+		npcPool:       npcPool,
+		updated:       time.Now(),
+	}
+	st.draw(5)
+	st.LastEvents = []DuelEvent{{
+		Turn: 1, Actor: "system", Action: "system",
+		PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+		Details: fmt.Sprintf("🗼 MILLENNIUM TOWER F%d vs %s! Modifier: %s (Carry-over LP: %d).", tStatus.CurrentFloor, tStatus.FloorBoss, tStatus.FloorModifier, st.PlayerLP),
+	}}
+	st.allEvs = append(st.allEvs, st.LastEvents...)
+
+	manualMu.Lock()
+	for id, d := range manualDuels {
+		if time.Since(d.updated) > 30*time.Minute || d.AccountID == accountID {
+			delete(manualDuels, id)
+		}
+	}
+	manualDuels[st.DuelID] = st
+	snap := st.clone()
+	manualMu.Unlock()
+	return snap, nil
+}
+
+// StartRaidDuel launches a real turn-by-turn playmat duel against the active weekly Shadow Boss Raid.
+func (s *Service) StartRaidDuel(ctx context.Context, accountID string) (*ManualDuelState, error) {
+	status, err := s.GetBossRaidStatus(ctx, accountID)
+	if err != nil {
+		return nil, err
+	}
+	if status.KeysRemaining <= 0 {
+		return nil, fmt.Errorf("all 3 daily Raid Keys used — return tomorrow!")
+	}
+	rawDeck, _, err := s.loadPlayerDeck(ctx, accountID, "")
+	if err != nil {
+		return nil, err
+	}
+	rawExtra := s.loadPlayerExtraDeck(ctx, accountID, "")
+	extraDeck := make([]ManualCard, 0, len(rawExtra))
+	for _, ec := range rawExtra {
+		extraDeck = append(extraDeck, toManualCard(ec))
+	}
+	pDeck := make([]ManualCard, 0, len(rawDeck))
+	for _, c := range rawDeck {
+		pDeck = append(pDeck, toManualCard(c))
+	}
+	rand.Shuffle(len(pDeck), func(i, j int) { pDeck[i], pDeck[j] = pDeck[j], pDeck[i] })
+
+	rawNPC := s.loadNPCDeck(ctx, "", 3)
+	npcPool := make([]ManualCard, 0, len(rawNPC))
+	for _, c := range rawNPC {
+		mc := toManualCard(c)
+		mc.ATK += 250
+		npcPool = append(npcPool, mc)
+	}
+	rand.Shuffle(len(npcPool), func(i, j int) { npcPool[i], npcPool[j] = npcPool[j], npcPool[i] })
+
+	const bossStartLP = 50000
+	st := &ManualDuelState{
+		DuelID:        uuid.New().String(),
+		AccountID:     accountID,
+		ZoneID:        1,
+		ZoneTier:      3,
+		RaidID:        status.RaidID,
+		RaidStartLP:   bossStartLP,
+		OpponentName:  fmt.Sprintf("👹 %s", status.Name),
+		Turn:          1,
+		Phase:         "MAIN1",
+		CanAttackTurn: false,
+		PlayerLP:      8000,
+		OpponentLP:    bossStartLP,
+		ExtraDeck:     extraDeck,
+		pDeck:         pDeck,
+		npcPool:       npcPool,
+		updated:       time.Now(),
+	}
+	st.draw(5)
+	st.LastEvents = []DuelEvent{{
+		Turn: 1, Actor: "system", Action: "system",
+		PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
+		Details: fmt.Sprintf("👹 SHADOW BOSS RAID vs %s! Every LP of damage you inflict counts toward your personal & Guild Co-op chests!", status.Name),
+	}}
+	st.allEvs = append(st.allEvs, st.LastEvents...)
+
+	manualMu.Lock()
+	for id, d := range manualDuels {
+		if time.Since(d.updated) > 30*time.Minute || d.AccountID == accountID {
+			delete(manualDuels, id)
+		}
+	}
+	manualDuels[st.DuelID] = st
+	snap := st.clone()
+	manualMu.Unlock()
+	return snap, nil
+}
+
 // ==================== WEEKLY SHADOW BOSS RAIDS ====================
 
 type BossRaidLeader struct {

@@ -57,6 +57,9 @@ type ManualDuelState struct {
 	ZoneTier         int          `json:"zone_tier"`
 	Difficulty       string       `json:"difficulty,omitempty"`
 	PuzzleID         string       `json:"puzzle_id,omitempty"`
+	TowerFloor       int          `json:"tower_floor,omitempty"`
+	RaidID           string       `json:"raid_id,omitempty"`
+	RaidStartLP      int          `json:"raid_start_lp,omitempty"`
 	StarsEarned      int          `json:"stars_earned,omitempty"`
 	FirstClearBonus  bool         `json:"first_clear_bonus,omitempty"`
 	ShadowEssence    int64        `json:"shadow_essence,omitempty"`
@@ -748,6 +751,133 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 		st.XPAwarded = 0
 		st.DPAwarded = 0
 		return tx.Commit(ctx)
+	}
+
+	// If this was a real Millennium Tower duel, update floor progression & carry-over LP!
+	if st.TowerFloor > 0 {
+		var curFloor, bestFloor, blessLeft int
+		var blessing string
+		var pendingSanc bool
+		if err := tx.QueryRow(ctx, `
+			SELECT current_floor, best_floor, active_blessing, blessing_floors_left, pending_sanctuary
+			FROM pve_tower_runs WHERE account_id = $1 AND season = 1 FOR UPDATE`, st.AccountID,
+		).Scan(&curFloor, &bestFloor, &blessing, &blessLeft, &pendingSanc); err == nil {
+			var tDP, tEss int64
+			var tSC int
+			nextFloor := curFloor
+			nextLP := st.PlayerLP
+			if nextLP < 1 {
+				nextLP = 1
+			}
+			if st.PlayerWon {
+				tDP = int64(250 + st.TowerFloor*35)
+				if st.TowerFloor%5 == 0 {
+					tSC = 20
+					tEss = 2
+					pendingSanc = true
+				}
+				if st.TowerFloor > bestFloor {
+					bestFloor = st.TowerFloor
+				}
+				nextFloor = st.TowerFloor + 1
+				if blessLeft > 0 {
+					blessLeft--
+					if blessLeft == 0 {
+						blessing = ""
+					}
+				}
+				_, _ = tx.Exec(ctx, `
+					UPDATE account_wallets SET duel_points = duel_points + $1, soul_crystals = soul_crystals + $2, shadow_essence = shadow_essence + $3, updated_at = NOW()
+					WHERE account_id = $4`, tDP, tSC, tEss, st.AccountID)
+			} else {
+				tDP = 80
+				nextFloor = 1
+				nextLP = 8000
+				blessing = ""
+				blessLeft = 0
+				pendingSanc = false
+				_, _ = tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, tDP, st.AccountID)
+			}
+			_, _ = tx.Exec(ctx, `
+				UPDATE pve_tower_runs
+				SET current_floor = $1, best_floor = $2, current_lp = $3, active_blessing = $4, blessing_floors_left = $5, pending_sanctuary = $6, updated_at = NOW()
+				WHERE account_id = $7 AND season = 1`,
+				nextFloor, bestFloor, nextLP, blessing, blessLeft, pendingSanc, st.AccountID)
+			st.DPAwarded = tDP
+			st.ShadowEssence = tEss
+		}
+		if err := tx.Commit(ctx); err != nil {
+			return err
+		}
+		if st.PlayerWon && st.TowerFloor%5 == 0 {
+			_, _ = s.db.Exec(ctx, `
+				INSERT INTO social_activity_feed (account_id, username, guild_id, event_type, summary)
+				SELECT a.id, a.username, (SELECT guild_id FROM guild_members WHERE account_id = a.id LIMIT 1),
+				       'tower_boss', $2
+				FROM accounts a WHERE a.id = $1::uuid`,
+				st.AccountID, fmt.Sprintf("conquered Millennium Tower Boss Floor %d (%s)!", st.TowerFloor, st.OpponentName))
+		}
+		return nil
+	}
+
+	// If this was a real Shadow Boss Raid duel, record exact card damage dealt!
+	if st.RaidID != "" {
+		startLP := st.RaidStartLP
+		if startLP <= 0 {
+			startLP = 50000
+		}
+		dmgDealt := startLP - st.OpponentLP
+		if dmgDealt < 0 {
+			dmgDealt = 0
+		}
+		if dmgDealt == 0 && st.Turn > 1 {
+			dmgDealt = 250
+		}
+		rDP := int64(150 + dmgDealt/25)
+		_, _ = tx.Exec(ctx, `
+			INSERT INTO pve_boss_attempts (raid_id, account_id, damage_dealt, turns_survived, dp_awarded)
+			VALUES ($1, $2, $3, $4, $5)`, st.RaidID, st.AccountID, dmgDealt, st.Turn, rDP)
+		_, _ = tx.Exec(ctx, `
+			UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, rDP, st.AccountID)
+		var newTotal int
+		_ = tx.QueryRow(ctx, `SELECT COALESCE(SUM(damage_dealt), 0) FROM pve_boss_attempts WHERE raid_id = $1 AND account_id = $2`,
+			st.RaidID, st.AccountID).Scan(&newTotal)
+		milestones := []struct {
+			tier int
+			dmg  int
+			sc   int
+			ess  int64
+		}{
+			{1, 5000, 25, 2},
+			{2, 15000, 50, 5},
+			{3, 25000, 100, 10},
+		}
+		for _, m := range milestones {
+			if newTotal >= m.dmg {
+				tag, _ := tx.Exec(ctx, `
+					INSERT INTO pve_boss_chest_claims (raid_id, account_id, tier)
+					VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, st.RaidID, st.AccountID, m.tier)
+				if tag.RowsAffected() > 0 {
+					_, _ = tx.Exec(ctx, `
+						UPDATE account_wallets SET soul_crystals = soul_crystals + $1, shadow_essence = shadow_essence + $2, updated_at = NOW()
+						WHERE account_id = $3`, m.sc, m.ess, st.AccountID)
+					st.ShadowEssence += m.ess
+				}
+			}
+		}
+		st.DPAwarded = rDP
+		if err := tx.Commit(ctx); err != nil {
+			return err
+		}
+		if dmgDealt >= 2500 {
+			_, _ = s.db.Exec(ctx, `
+				INSERT INTO social_activity_feed (account_id, username, guild_id, event_type, summary)
+				SELECT a.id, a.username, (SELECT guild_id FROM guild_members WHERE account_id = a.id LIMIT 1),
+				       'raid_attack', $2
+				FROM accounts a WHERE a.id = $1::uuid`,
+				st.AccountID, fmt.Sprintf("dealt %d real duel damage to %s!", dmgDealt, st.OpponentName))
+		}
+		return nil
 	}
 
 	if _, err := tx.Exec(ctx, `
