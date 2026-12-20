@@ -17,6 +17,7 @@ import (
 	"github.com/duelworld/backend/internal/market"
 	"github.com/duelworld/backend/internal/monetization"
 	"github.com/duelworld/backend/internal/pvp"
+	"github.com/duelworld/backend/internal/social"
 	"github.com/duelworld/backend/internal/trade"
 	"github.com/duelworld/backend/pkg/config"
 	"github.com/duelworld/backend/pkg/middleware"
@@ -60,6 +61,7 @@ func main() {
 	battleSvc  := battle.NewService(pgPool)
 	pvpSvc     := pvp.NewService(pgPool, rdb)
 	guildSvc   := guild.NewService(pgPool)
+	socialSvc  := social.NewService(pgPool)
 	monSvc     := monetization.NewService(pgPool)
 
 	authH    := auth.NewHandler(authSvc)
@@ -71,6 +73,7 @@ func main() {
 	battleH  := battle.NewHandler(battleSvc)
 	pvpH     := pvp.NewHandler(pvpSvc)
 	guildH   := guild.NewHandler(guildSvc)
+	socialH  := social.NewHandler(socialSvc)
 	monH     := monetization.NewHandler(monSvc)
 
 	app := fiber.New(fiber.Config{
@@ -228,6 +231,17 @@ func main() {
 	p.Post("/guilds/war/battle",  guildH.PlayWarBattle)
 	p.Get("/guilds/chat",         guildH.ListChat)
 	p.Post("/guilds/chat",        guildH.PostChat)
+
+	// Social Phase 1: Friends, Presence, Public Duelist Profiles & Friendly Challenges
+	p.Get("/social/search",               socialH.Search)
+	p.Get("/social/profile/:id",          socialH.GetProfile)
+	p.Get("/social/friends",              socialH.ListFriends)
+	p.Post("/social/friends/request",     socialH.SendRequest)
+	p.Put("/social/friends/:id/accept",   socialH.AcceptRequest)
+	p.Delete("/social/friends/:id",       socialH.RemoveFriendship)
+	p.Get("/social/challenges",           socialH.ListChallenges)
+	p.Post("/social/challenges",          socialH.CreateChallenge)
+	p.Put("/social/challenges/:id/respond", socialH.RespondChallenge)
 
 	// Store, Duel Pass & VIP Center
 	p.Get("/store/catalog",        monH.GetCatalog)

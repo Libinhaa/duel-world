@@ -764,6 +764,31 @@
       'pt-BR': 'Invoque Black Luster Soldier por Invocação-Especial (banindo LUZ+TREVAS do Cemitério) e ataque duas vezes para vencer!',
       es: '¡Invoca de Modo Especial a Black Luster Soldier (desterrando LUZ+OSCURIDAD del Cementerio) y ataca dos veces para ganar!',
     },
+
+    // Social Phase 1: Friends, Presence, Profiles & Challenges
+    'Friends': { 'pt-BR': 'Amigos', es: 'Amigos' },
+    'YOUR FRIENDS': { 'pt-BR': 'SEUS AMIGOS', es: 'TUS AMIGOS' },
+    '👤 DUELIST PROFILE': { 'pt-BR': '👤 PERFIL DO DUELISTA', es: '👤 PERFIL DEL DUELISTA' },
+    '⚔️ FRIENDLY DUEL CHALLENGES': { 'pt-BR': '⚔️ DESAFIOS AMISTOSOS', es: '⚔️ DESAFÍOS AMISTOSOS' },
+    'Search duelist name or #ID (e.g. #42)': { 'pt-BR': 'Buscar nome do duelista ou #ID (ex.: #42)', es: 'Buscar nombre del duelista o #ID (ej.: #42)' },
+    '+ Add Friend': { 'pt-BR': '+ Adicionar', es: '+ Agregar' },
+    '⚔️ Challenge': { 'pt-BR': '⚔️ Desafiar', es: '⚔️ Desafiar' },
+    '🤝 Trade': { 'pt-BR': '🤝 Trocar', es: '🤝 Intercambiar' },
+    '🤝 Offer Trade': { 'pt-BR': '🤝 Propor Troca', es: '🤝 Ofrecer Intercambio' },
+    '✓ Friends': { 'pt-BR': '✓ Amigos', es: '✓ Amigos' },
+    'Request Pending': { 'pt-BR': 'Pedido Pendente', es: 'Solicitud Pendiente' },
+    'Your Profile': { 'pt-BR': 'Seu Perfil', es: 'Tu Perfil' },
+    'Online': { 'pt-BR': 'Online', es: 'En línea' },
+    'Away': { 'pt-BR': 'Ausente', es: 'Ausente' },
+    'Offline': { 'pt-BR': 'Offline', es: 'Desconectado' },
+    'No pending friend requests.': { 'pt-BR': 'Nenhum pedido de amizade pendente.', es: 'No hay solicitudes de amistad pendientes.' },
+    'No active friendly duel challenges.': { 'pt-BR': 'Nenhum desafio amistoso ativo.', es: 'No hay desafíos amistosos activos.' },
+    'No friends yet — search by Duelist name or #ID above!': {
+      'pt-BR': 'Nenhum amigo ainda — busque pelo nome ou #ID acima!',
+      es: '¡Aún no tienes amigos — busca por nombre o #ID arriba!',
+    },
+    'Completed': { 'pt-BR': 'Concluídas', es: 'Completados' },
+    'Unique Cards': { 'pt-BR': 'Cartas Únicas', es: 'Cartas Únicas' },
   };
 
   // Parameterized regex patterns: [RegExp, pt-BR replacement, es replacement]

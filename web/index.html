@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;800;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spectral+SC:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261220d" />
+  <link rel="stylesheet" href="styles.css?v=20261220e" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -343,6 +343,19 @@
             </svg>
           </span>
           <span class="sl">Guild Hall</span>
+          <span class="nav-indicator"></span>
+        </button>
+
+        <button class="side-btn" data-tab="friends" data-label="Friends &amp; Profiles" title="Friends, Profiles &amp; Challenges">
+          <span class="si icon-friends">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="9" cy="8" r="3.2"/>
+              <path d="M3 19c0-3.1 2.7-5.5 6-5.5s6 2.4 6 5.5"/>
+              <circle cx="17" cy="9" r="2.4"/>
+              <path d="M15.8 13.7c2.4.4 4.2 2.2 4.2 4.8"/>
+            </svg>
+          </span>
+          <span class="sl">Friends</span>
           <span class="nav-indicator"></span>
         </button>
 
@@ -1036,6 +1049,35 @@
           </div>
         </section>
 
+        <!-- TAB 6B: SOCIAL — FRIENDS, SEARCH, PROFILES & FRIENDLY CHALLENGES -->
+        <section id="tab-friends" class="tab-panel">
+          <div class="grid-2">
+            <div class="chamfer-panel">
+              <div class="row-between">
+                <h2 class="panel-title" style="margin:0;">👥 FRIENDS LIST (<span id="friendsCountBadge">0</span>)</h2>
+                <button class="btn-ghost sm" id="refreshSocialBtn">🔄 Refresh</button>
+              </div>
+              <div class="btn-row" style="margin-bottom:10px;">
+                <input id="socialSearchInput" type="text" placeholder="Search duelist name or #ID (e.g. #42)" style="flex:1;" />
+                <button class="btn-gold sm" id="socialSearchBtn">Search</button>
+              </div>
+              <div id="socialSearchResults" class="stack" style="margin-bottom:12px;"></div>
+              <h3 class="cinzel" style="font-size:0.86rem;color:var(--gold-bright);margin:6px 0;">YOUR FRIENDS</h3>
+              <div id="friendsListBox" class="stack"><div class="muted">Loading friends...</div></div>
+            </div>
+            <div class="stack">
+              <div class="chamfer-panel">
+                <h2 class="panel-title">📨 FRIEND REQUESTS (<span id="friendsReqCountBadge">0</span>)</h2>
+                <div id="friendRequestsBox" class="stack"><div class="muted">No pending friend requests.</div></div>
+              </div>
+              <div class="chamfer-panel">
+                <h2 class="panel-title">⚔️ FRIENDLY DUEL CHALLENGES</h2>
+                <div id="friendlyChallengesBox" class="stack"><div class="muted">No active friendly duel challenges.</div></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
         <!-- TAB 7: PLAYER MARKET & DIRECT ESCROW TRADE -->
         <section id="tab-market" class="tab-panel">
           <div class="grid-2">
@@ -1348,13 +1390,25 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=20261220d"></script>
-  <script src="fx.js?v=20261220d"></script>
-  <script src="app.js?v=20261220d"></script>
-  <script src="deckmgr.js?v=20261220d"></script>
-  <script src="pve.js?v=20261220d"></script>
-  <script src="vip.js?v=20261220d"></script>
-  <script src="livepvp.js?v=20261220d"></script>
-  <script src="timers.js?v=20261220d"></script>
+  <!-- PUBLIC DUELIST PROFILE MODAL -->
+  <div id="duelistProfileModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="duelistProfileTitle">
+    <div class="chamfer-panel dw-confirm-box" style="width:min(520px,94vw);">
+      <div class="row-between" style="margin-bottom:10px;">
+        <h3 id="duelistProfileTitle" class="panel-title" style="margin:0;">👤 DUELIST PROFILE</h3>
+        <button class="btn-ghost sm" id="closeProfileModalBtn">✕</button>
+      </div>
+      <div id="duelistProfileBody"><div class="muted">Loading duelist profile...</div></div>
+    </div>
+  </div>
+
+  <script src="i18n.js?v=20261220e"></script>
+  <script src="fx.js?v=20261220e"></script>
+  <script src="app.js?v=20261220e"></script>
+  <script src="deckmgr.js?v=20261220e"></script>
+  <script src="pve.js?v=20261220e"></script>
+  <script src="vip.js?v=20261220e"></script>
+  <script src="livepvp.js?v=20261220e"></script>
+  <script src="social.js?v=20261220e"></script>
+  <script src="timers.js?v=20261220e"></script>
 </body>
 </html>

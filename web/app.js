@@ -246,6 +246,7 @@ function switchTab(tabName) {
   if (tabName === 'cards') safeRun(() => loadCards(0));
   if (tabName === 'pvp') { safeRun(loadRank); safeRun(loadLeaderboard); safeRun(loadPvPHistory); }
   if (tabName === 'guilds') { safeRun(loadGuilds); safeRun(loadGuildChat); }
+  if (tabName === 'friends') { safeRun(() => window.SocialHub?.loadSocialHub()); }
   if (tabName === 'market') { safeRun(populateMarketCardPickers); safeRun(loadDPMarket); safeRun(loadTrades); }
   if (tabName === 'store') safeRun(loadStore);
 }
@@ -1960,7 +1961,10 @@ async function loadLeaderboard() {
   const medals = ['🥇', '🥈', '🥉'];
   document.getElementById('leaderboardList').innerHTML = (leaderboard || []).map((e, i) => {
     const badge = medals[i] || `#${e.position}`;
-    return `<div class="list-item ${i < 3 ? 'top-rank-row' : ''}"><span><strong style="color:var(--gold-bright);margin-right:6px;">${badge}</strong>${escapeHtml(e.username)}</span><span><span class="pve-pill" style="margin-right:6px;">${escapeHtml(e.rank_tier)}</span><strong>${e.rank_points} RP</strong></span></div>`;
+    const nameBtn = e.account_id
+      ? `<button type="button" class="duelist-link-btn" onclick="window.openDuelistProfile && window.openDuelistProfile('${escapeHtml(e.account_id)}')">${escapeHtml(e.username)}</button>`
+      : escapeHtml(e.username);
+    return `<div class="list-item ${i < 3 ? 'top-rank-row' : ''}"><span><strong style="color:var(--gold-bright);margin-right:6px;">${badge}</strong>${nameBtn}</span><span><span class="pve-pill" style="margin-right:6px;">${escapeHtml(e.rank_tier)}</span><strong>${e.rank_points} RP</strong></span></div>`;
   }).join('') || '<div class="muted">No ranked duelists yet.</div>';
 }
 
