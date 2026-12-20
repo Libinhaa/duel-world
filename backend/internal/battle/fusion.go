@@ -180,8 +180,8 @@ func removeIndices(slice []ManualCard, idxs []int) ([]ManualCard, []ManualCard) 
 
 // FusionSummon executes an official Fusion Summon from the Extra Deck using Polymerization or Fusion Gate.
 func (st *ManualDuelState) FusionSummon(extraIndex int) error {
-	if st.Phase == "BATTLE" {
-		return fmt.Errorf("cannot Fusion Summon during Battle Phase")
+	if st.Phase == "BATTLE" || st.Phase != "MAIN1" && st.Phase != "MAIN2" {
+		return fmt.Errorf("cannot Fusion Summon during %s Phase", st.Phase)
 	}
 	if extraIndex < 0 || extraIndex >= len(st.ExtraDeck) {
 		return fmt.Errorf("invalid Extra Deck slot")
@@ -209,7 +209,8 @@ func (st *ManualDuelState) performFusionSummon(extraIndex, polyIdx int, viaGate 
 
 	var usedNames []string
 	removeHand := append([]int(nil), hIdxs...)
-	if polyIdx >= 0 {
+	useGate := viaGate
+	if !useGate && polyIdx >= 0 {
 		removeHand = append(removeHand, polyIdx)
 	}
 	var removedHand, removedField []ManualCard
@@ -219,11 +220,19 @@ func (st *ManualDuelState) performFusionSummon(extraIndex, polyIdx int, viaGate 
 		if isMonsterCard(c) {
 			usedNames = append(usedNames, c.Name)
 		}
-		st.PlayerGY = append(st.PlayerGY, c)
+		if useGate && isMonsterCard(c) {
+			st.PlayerBanished++
+		} else {
+			st.PlayerGY = append(st.PlayerGY, c)
+		}
 	}
 	for _, c := range removedField {
 		usedNames = append(usedNames, c.Name)
-		st.PlayerGY = append(st.PlayerGY, c)
+		if useGate {
+			st.PlayerBanished++
+		} else {
+			st.PlayerGY = append(st.PlayerGY, c)
+		}
 	}
 	st.PlayerGYCount = len(st.PlayerGY)
 
@@ -235,11 +244,11 @@ func (st *ManualDuelState) performFusionSummon(extraIndex, polyIdx int, viaGate 
 	st.PlayerField = append(st.PlayerField, fusion)
 
 	viaLabel := "Polymerization"
-	if viaGate && polyIdx < 0 {
+	if useGate {
 		viaLabel = "Fusion Gate"
 	}
 	st.pushEvent(DuelEvent{
-		Turn: st.Turn, Actor: "player", Action: "tribute_summon",
+		Turn: st.Turn, Actor: "player", Action: "fusion_summon",
 		Card: fusion.Name, CardImage: fusion.ImageURL, CardATK: fusion.ATK + st.SpellBuffATK,
 		PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,
 		Details: fmt.Sprintf("🌀 FUSION SUMMON (%s)! Fused %s → %s (%d ATK / %d DEF)!",

@@ -111,10 +111,10 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 		SELECT COALESCE(SUM(quantity), 0) FROM player_cards WHERE account_id = $1`, accountID,
 	).Scan(&h.TotalCardsOwned)
 
-	// Unclaimed quests count
+	// Ready-to-claim quests count (aligns with frontend timer badge)
 	_ = s.db.QueryRow(ctx, `
 		SELECT COUNT(*) FROM daily_quests
-		WHERE account_id = $1 AND completed = FALSE AND expires_at > NOW()`, accountID,
+		WHERE account_id = $1 AND completed = FALSE AND progress >= target AND expires_at > NOW()`, accountID,
 	).Scan(&h.QuestsReadyCount)
 
 	return h, nil

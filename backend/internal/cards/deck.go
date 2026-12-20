@@ -46,7 +46,8 @@ func (s *Service) ListDecks(ctx context.Context, accountID string) ([]Deck, erro
 			SELECT dc.card_id, dc.zone, dc.quantity, dc.position,
 			       c.name, COALESCE(c.name_pt,''), COALESCE(c.name_es,''), c.card_type,
 			       COALESCE(c.description,''), COALESCE(c.description_pt,''), COALESCE(c.description_es,''),
-			       c.atk, c.def, c.level, COALESCE(c.race,''), c.attribute, c.archetype, c.image_url, c.image_url_small
+			       c.atk, c.def, c.level, COALESCE(c.race,''), c.attribute, c.archetype,
+			       COALESCE(c.ban_status,'unlimited'), c.image_url, c.image_url_small
 			FROM deck_cards dc
 			JOIN cards c ON c.id = dc.card_id
 			WHERE dc.deck_id = $1
@@ -62,7 +63,7 @@ func (s *Service) ListDecks(ctx context.Context, accountID string) ([]Deck, erro
 				&dc.Card.Name, &dc.Card.NamePT, &dc.Card.NameES, &dc.Card.CardType,
 				&dc.Card.Description, &dc.Card.DescPT, &dc.Card.DescES,
 				&dc.Card.ATK, &dc.Card.DEF, &dc.Card.Level, &dc.Card.Race,
-				&dc.Card.Attribute, &dc.Card.Archetype, &dc.Card.ImageURL, &dc.Card.ImageSmall,
+				&dc.Card.Attribute, &dc.Card.Archetype, &dc.Card.BanStatus, &dc.Card.ImageURL, &dc.Card.ImageSmall,
 			); err != nil {
 				dcRows.Close()
 				return nil, err
@@ -255,7 +256,8 @@ func (s *Service) DeleteDeck(ctx context.Context, accountID, deckID string) erro
 	defer tx.Rollback(ctx)
 
 	var owner string
-	if err := tx.QueryRow(ctx, `SELECT account_id::text FROM player_decks WHERE id = $1 FOR UPDATE`, deckID).Scan(&owner); err != nil || owner != accountID {
+	var wasActive bool
+	if err := tx.QueryRow(ctx, `SELECT account_id::text, is_active FROM player_decks WHERE id = $1 FOR UPDATE`, deckID).Scan(&owner, &wasActive); err != nil || owner != accountID {
 		return fmt.Errorf("deck not found or unauthorized")
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM deck_cards WHERE deck_id = $1`, deckID); err != nil {
@@ -263,6 +265,18 @@ func (s *Service) DeleteDeck(ctx context.Context, accountID, deckID string) erro
 	}
 	if _, err := tx.Exec(ctx, `DELETE FROM player_decks WHERE id = $1 AND account_id = $2`, deckID, accountID); err != nil {
 		return err
+	}
+	if wasActive {
+		// Auto-promote another remaining deck so the account is not left without an active deck
+		var nextDeckID string
+		if err := tx.QueryRow(ctx, `
+			SELECT id::text FROM player_decks
+			WHERE account_id = $1
+			ORDER BY slot_index ASC, updated_at DESC LIMIT 1`, accountID).Scan(&nextDeckID); err == nil && nextDeckID != "" {
+			if _, err := tx.Exec(ctx, `UPDATE player_decks SET is_active = TRUE, updated_at = NOW() WHERE id = $1`, nextDeckID); err != nil {
+				return err
+			}
+		}
 	}
 	return tx.Commit(ctx)
 }
@@ -278,6 +292,13 @@ func (s *Service) ActivateDeck(ctx context.Context, accountID, deckID string) er
 	var owner string
 	if err := tx.QueryRow(ctx, `SELECT account_id::text FROM player_decks WHERE id = $1 FOR UPDATE`, deckID).Scan(&owner); err != nil || owner != accountID {
 		return fmt.Errorf("deck not found or unauthorized")
+	}
+	var mainCount int
+	if err := tx.QueryRow(ctx, `SELECT COALESCE(SUM(quantity), 0) FROM deck_cards WHERE deck_id = $1 AND zone = 'main'`, deckID).Scan(&mainCount); err != nil {
+		return err
+	}
+	if mainCount < 40 || mainCount > 60 {
+		return fmt.Errorf("cannot activate deck: Main Deck must have 40-60 cards (has %d)", mainCount)
 	}
 	if _, err := tx.Exec(ctx, `UPDATE player_decks SET is_active = FALSE WHERE account_id = $1`, accountID); err != nil {
 		return err

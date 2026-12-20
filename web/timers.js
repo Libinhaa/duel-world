@@ -279,7 +279,7 @@
     }
     notifiedThisSession.delete('_test');
     settings._test = true;
-    pushFloatingNotification('_test', '🔔', 'Content Ready Alert!', 'You will receive alerts like this whenever content timers finish.', 'farm');
+    pushFloatingNotification('_test', '🔔', 'Content Ready Alert!', 'You will receive alerts like this whenever content timers finish.', 'idlefarm');
     delete settings._test;
   });
 

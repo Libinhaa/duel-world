@@ -122,6 +122,16 @@ function resetClientState() {
   if (typeof setAutoDuelMode === 'function') setAutoDuelMode(false, true);
   if (typeof setManualAutoMode === 'function') setManualAutoMode(false, true);
   hudFarmStart = null;
+  if (typeof farmStatusCache !== 'undefined') farmStatusCache = null;
+  if (typeof farmActiveZoneId !== 'undefined') farmActiveZoneId = null;
+  if (typeof farmActiveSubZoneId !== 'undefined') farmActiveSubZoneId = null;
+  if (typeof farmCollecting !== 'undefined') farmCollecting = false;
+  if (typeof lastHudDuelistLevel !== 'undefined') lastHudDuelistLevel = 0;
+  if (typeof hudFarmSpeed !== 'undefined') hudFarmSpeed = 1;
+  if (typeof hudFarmCapHrs !== 'undefined') hudFarmCapHrs = 8;
+  if (typeof selectedSubZoneByZone !== 'undefined' && selectedSubZoneByZone && typeof selectedSubZoneByZone === 'object') {
+    Object.keys(selectedSubZoneByZone).forEach(k => delete selectedSubZoneByZone[k]);
+  }
   activityFeed.length = 0;
   window.DeckMgr?.reset();
   window.VIPHub?.stopLoop();
@@ -1264,7 +1274,7 @@ function renderManualBoard(st, playFX = true) {
     const slotEl = document.getElementById(YOU_MON_SLOTS[idx]);
     if (!slotEl) return;
     const isDef = m.position === 'DEF';
-    const liveATK = m.effective_atk || (m.atk + (st.spell_buff_atk || 0));
+    const liveATK = m.effective_atk ?? (m.atk + (st.spell_buff_atk || 0));
     const statVal = isDef ? `DEF ${m.def}` : `ATK ${liveATK}`;
     const canAtt = st.can_attack_turn && !isDef && !m.has_attacked && !st.finished;
     const canPos = st.phase !== 'BATTLE' && m.summoned_on_turn !== st.turn && m.changed_pos_turn !== st.turn && !m.has_attacked && !st.finished;
@@ -1319,7 +1329,7 @@ function renderManualBoard(st, playFX = true) {
     if (!slotEl) return;
     const isDef = m.position === 'DEF';
     const isFD = !!m.face_down;
-    const liveOppATK = m.effective_atk || m.atk;
+    const liveOppATK = m.effective_atk ?? m.atk;
     const statVal = isFD ? 'SET' : (isDef ? `DEF ${m.def}` : `ATK ${liveOppATK}`);
     const imgSrc = escapeHtml(isFD ? 'assets/card-back.jpg?v=ygo' : (m.image_url_small || 'assets/card-back.jpg?v=ygo'));
     const tip = isFD ? 'Click to target' : `Click to Target ${escapeHtml(m.name)} • 🔍 to Zoom`;
@@ -1417,8 +1427,26 @@ function renderManualBoard(st, playFX = true) {
     const outEl = document.getElementById('duelOutcomeOverlay');
     outEl.className = `duel-outcome ${st.player_won ? '' : 'defeat'}`;
     document.getElementById('outcomeTitle').textContent = st.player_won ? 'VICTORY' : 'DEFEAT';
-    const dropTxt = st.card_dropped ? ` • 🎁 CARD DROP: ${st.card_dropped.name}!` : '';
-    document.getElementById('outcomeSub').textContent = `+${st.dp_awarded} DP • +${st.xp_awarded} XP • Lv.${st.new_duelist_level}${dropTxt}`;
+    let outcomeSub = '';
+    if (st.puzzle_id) {
+      outcomeSub = st.player_won
+        ? (st.first_clear_bonus ? '🧩 Puzzle Solved! +50 SC • +100 Card Dust' : '🧩 Puzzle Solved! (Replay Complete)')
+        : '🧩 Puzzle Failed — try again!';
+    } else if (st.tower_floor > 0) {
+      const essTxt = st.shadow_essence > 0 ? ` • +${st.shadow_essence} Shadow Essence` : '';
+      outcomeSub = st.player_won
+        ? `🗼 Floor ${st.tower_floor} Cleared! +${st.dp_awarded} DP${essTxt}`
+        : `🗼 Defeated on Floor ${st.tower_floor} • +${st.dp_awarded} DP`;
+    } else if (st.raid_id) {
+      const dealt = Math.max(0, (st.raid_start_lp || 50000) - (st.opponent_lp || 0));
+      const essTxt = st.shadow_essence > 0 ? ` • +${st.shadow_essence} Shadow Essence` : '';
+      outcomeSub = `👹 Dealt ${dealt.toLocaleString()} DMG • +${st.dp_awarded} DP${essTxt}`;
+    } else {
+      const dropTxt = st.card_dropped ? ` • 🎁 CARD DROP: ${st.card_dropped.name}!` : '';
+      outcomeSub = `+${st.dp_awarded} DP • +${st.xp_awarded} XP • Lv.${st.new_duelist_level}${dropTxt}`;
+    }
+    const subEl = document.getElementById('outcomeSub');
+    if (subEl) subEl.textContent = outcomeSub;
     if (playFX) {
       playSFX(st.player_won ? 'victory' : 'defeat');
       if (st.card_dropped) toast(`🎁 Manual Duel Drop: ${st.card_dropped.name}!`);

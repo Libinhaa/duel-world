@@ -836,32 +836,42 @@ func (s *Service) recordLivePvPResult(ctx context.Context, accountID, oppName st
 			promotedTo = newTier
 			promoSC = PromotionSCBonus(newTier)
 		}
-		_, _ = tx.Exec(ctx, `
+		if _, err := tx.Exec(ctx, `
 			UPDATE account_progression
 			SET rank_points = $1, rank_tier = $2, rank_division = $3, peak_rank_tier = $4,
 			    pvp_win_streak = $5, pvp_best_streak = $6,
 			    total_wins = total_wins + $7, total_losses = total_losses + $8, updated_at = NOW()
 			WHERE account_id = $9`,
-			newRP, newTier, newDiv, newPeak, myStreak, myBest, wInc, lInc, accountID)
-		_, _ = tx.Exec(ctx, `
+			newRP, newTier, newDiv, newPeak, myStreak, myBest, wInc, lInc, accountID); err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, `
 			UPDATE account_wallets SET duel_points = duel_points + $1, soul_crystals = soul_crystals + $2, updated_at = NOW()
-			WHERE account_id = $3`, dp, promoSC, accountID)
+			WHERE account_id = $3`, dp, promoSC, accountID); err != nil {
+			return nil, err
+		}
 	} else {
 		if playerWon {
 			dp, xp = casualWinDP, casualWinXP
 		} else {
 			dp, xp = casualLossDP, casualLossXP
 		}
-		_, _ = tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, dp, accountID)
-		_, _ = tx.Exec(ctx, `UPDATE account_progression SET duelist_xp = duelist_xp + $1, updated_at = NOW() WHERE account_id = $2`, xp, accountID)
+		if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, dp, accountID); err != nil {
+			return nil, err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE account_progression SET duelist_xp = duelist_xp + $1, updated_at = NOW() WHERE account_id = $2`, xp, accountID); err != nil {
+			return nil, err
+		}
 	}
 
 	duelID := uuid.New().String()
 	summary, _ := json.Marshal([]map[string]interface{}{{"mode": dbMode, "live_pvp": true, "opponent": oppName}})
-	_, _ = tx.Exec(ctx, `
+	if _, err := tx.Exec(ctx, `
 		INSERT INTO duel_logs (id, account_id, opponent_name, mode, player_won, turns_played, player_lp_left, opponent_lp_left, xp_awarded, dp_awarded, replay_events)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-		duelID, accountID, oppName, dbMode, playerWon, turns, pLP, oLP, xp, dp, summary)
+		duelID, accountID, oppName, dbMode, playerWon, turns, pLP, oLP, xp, dp, summary); err != nil {
+		return nil, err
+	}
 
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
@@ -937,8 +947,9 @@ func (s *Service) loadFallbackAIDeck(ctx context.Context) []LiveCard {
 }
 
 func resolveLiveQueueKey(mode, room string) (matchMode, queueKey string, isPrivateRoom bool) {
-	if mode == "friendly" && len(room) > 0 && len(room) <= 64 {
-		return "casual", "friendly:" + room, true
+	cleanRoom := strings.TrimSpace(room)
+	if mode == "friendly" && len(cleanRoom) > 0 && len(cleanRoom) <= 64 {
+		return "casual", "friendly:" + cleanRoom, true
 	}
 	if mode == "casual" {
 		return "casual", "casual", false
@@ -989,7 +1000,12 @@ func (h *LiveHub) HandleWS(c *websocket.Conn, accountID, mode, room string) {
 		oppEntry := q[matchIdx]
 		oppEntry.Matched = true
 		close(oppEntry.CancelCh)
-		h.queues[queueKey] = append(q[:matchIdx], q[matchIdx+1:]...)
+		rem := append(q[:matchIdx], q[matchIdx+1:]...)
+		if len(rem) == 0 && isPrivateRoom {
+			delete(h.queues, queueKey)
+		} else {
+			h.queues[queueKey] = rem
+		}
 		h.mu.Unlock()
 
 		activeMatch = h.createMatch(matchMode, oppEntry.Player, me)
@@ -1037,7 +1053,7 @@ func (h *LiveHub) HandleWS(c *websocket.Conn, accountID, mode, room string) {
 		if msg.Action == "cancel_queue" {
 			break
 		}
-		if msg.Action == "match_ai_now" && myEntry != nil {
+		if msg.Action == "match_ai_now" && myEntry != nil && !isPrivateRoom {
 			h.pairWithAI(myEntry)
 			continue
 		}
@@ -1071,7 +1087,12 @@ func (h *LiveHub) HandleWS(c *websocket.Conn, accountID, mode, room string) {
 			q := h.queues[queueKey]
 			for i, qe := range q {
 				if qe == myEntry {
-					h.queues[queueKey] = append(q[:i], q[i+1:]...)
+					rem := append(q[:i], q[i+1:]...)
+					if len(rem) == 0 && isPrivateRoom {
+						delete(h.queues, queueKey)
+					} else {
+						h.queues[queueKey] = rem
+					}
 					break
 				}
 			}

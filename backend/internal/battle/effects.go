@@ -2148,6 +2148,7 @@ func (st *ManualDuelState) ActivateMonsterIgnitionEffect(slotIdx int) error {
 		st.OpponentField = append(st.OpponentField[:hi], st.OpponentField[hi+1:]...)
 		st.OpponentBanished++
 		m.HasAttacked = true
+		m.AttacksThisTurn = st.MaxAttacksPerTurn(*m)
 		st.pushEvent(DuelEvent{
 			Turn: st.Turn, Actor: "player", Action: "spell", Card: mName, CardImage: mImg,
 			PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP,

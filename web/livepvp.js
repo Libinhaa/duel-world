@@ -198,6 +198,8 @@
       ? 'Waiting for your friend to join the private room...'
       : 'Connecting to Live Duel Server...';
     $('pvpQueueTimer').textContent = mode === 'friendly' ? '1v1' : '0:15';
+    const aiBtn = $('pvpQueueAINowBtn');
+    if (aiBtn) aiBtn.style.display = mode === 'friendly' ? 'none' : '';
     $('pvpQueueModal')?.classList.remove('hidden');
 
     ws = new WebSocket(url);
@@ -245,6 +247,14 @@
     ws.onerror = () => {
       toast('Live PvP WebSocket connection failed.');
       closeSocket(false);
+    };
+    ws.onclose = () => {
+      clearQueueTimer();
+      $('pvpQueueModal')?.classList.add('hidden');
+      if (activeLiveState && !activeLiveState.finished) {
+        toast('🔌 Disconnected from Live PvP server.');
+      }
+      ws = null;
     };
   }
 

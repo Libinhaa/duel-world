@@ -182,6 +182,9 @@ func (s *Service) GetFarmStatus(ctx context.Context, accountID string) (*FarmSta
 		&sess.StartedAt, &sess.LastCollected, &sess.OfflineCapHours, &sess.SpeedMultiplier, &sess.BoostExpiresAt, &sess.IsActive,
 	)
 	if err != nil {
+		if err != pgx.ErrNoRows {
+			return nil, err
+		}
 		return &FarmStatus{
 			Active:            false,
 			MinCollectSeconds: minCollectSeconds,
@@ -473,7 +476,9 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 				curXP -= need
 				curLvl++
 			}
-			_, _ = tx.Exec(ctx, `UPDATE account_progression SET duelist_level = $1, duelist_xp = $2 WHERE account_id = $3`, curLvl, curXP, accountID)
+			if _, err := tx.Exec(ctx, `UPDATE account_progression SET duelist_level = $1, duelist_xp = $2 WHERE account_id = $3`, curLvl, curXP, accountID); err != nil {
+				return nil, err
+			}
 			if curLvl > startLvl {
 				reward.LeveledUp = true
 				reward.NewDuelistLevel = curLvl
@@ -494,10 +499,15 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 			tag, err := tx.Exec(ctx, `
 				UPDATE player_cards SET quantity = quantity + 1
 				WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, dc.ID)
-			if err == nil && tag.RowsAffected() == 0 {
-				_, _ = tx.Exec(ctx, `
+			if err != nil {
+				return nil, err
+			}
+			if tag.RowsAffected() == 0 {
+				if _, err := tx.Exec(ctx, `
 					INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable)
-					VALUES ($1, $2, 1, TRUE)`, accountID, dc.ID)
+					VALUES ($1, $2, 1, TRUE)`, accountID, dc.ID); err != nil {
+					return nil, err
+				}
 			}
 		}
 		reward.CardsDropped = realIDs

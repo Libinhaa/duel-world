@@ -1,6 +1,6 @@
 // ==================== AUTO-UPDATE DETECTOR, HARD REFRESH & FLOATING CHANGELOG ====================
 (function () {
-  const CLIENT_VERSION = '20261220r';
+  const CLIENT_VERSION = '20261220s';
   const $ = (id) => document.getElementById(id);
 
   let changelogCache = [];

@@ -161,16 +161,23 @@ func (s *Service) LeaveGuild(ctx context.Context, accountID string) error {
 	}
 	if role == "leader" {
 		var memberCount int
-		_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM guild_members WHERE guild_id = $1`, guildID).Scan(&memberCount)
+		if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM guild_members WHERE guild_id = $1`, guildID).Scan(&memberCount); err != nil {
+			return err
+		}
 		if memberCount > 1 {
 			// Auto-promote the oldest remaining member so leaders are never trapped
 			var nextLeader string
 			if err := tx.QueryRow(ctx, `
 				SELECT account_id::text FROM guild_members
 				WHERE guild_id = $1 AND account_id != $2
-				ORDER BY joined_at ASC LIMIT 1`, guildID, accountID).Scan(&nextLeader); err == nil && nextLeader != "" {
-				_, _ = tx.Exec(ctx, `UPDATE guild_members SET role = 'leader' WHERE guild_id = $1 AND account_id = $2`, guildID, nextLeader)
-				_, _ = tx.Exec(ctx, `UPDATE guilds SET leader_id = $1 WHERE id = $2`, nextLeader, guildID)
+				ORDER BY joined_at ASC LIMIT 1`, guildID, accountID).Scan(&nextLeader); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE guild_members SET role = 'leader' WHERE guild_id = $1 AND account_id = $2`, guildID, nextLeader); err != nil {
+				return err
+			}
+			if _, err := tx.Exec(ctx, `UPDATE guilds SET leader_id = $1 WHERE id = $2`, nextLeader, guildID); err != nil {
+				return err
 			}
 			_, err = tx.Exec(ctx, `DELETE FROM guild_members WHERE account_id = $1`, accountID)
 			if err != nil {
@@ -208,7 +215,10 @@ func (s *Service) DonateVault(ctx context.Context, accountID string, amountDP in
 	tag, err := tx.Exec(ctx, `
 		UPDATE account_wallets SET duel_points = duel_points - $1, updated_at = NOW()
 		WHERE account_id = $2 AND duel_points >= $1`, amountDP, accountID)
-	if err != nil || tag.RowsAffected() == 0 {
+	if err != nil {
+		return err
+	}
+	if tag.RowsAffected() == 0 {
 		return fmt.Errorf("insufficient Duel Points")
 	}
 
@@ -235,7 +245,10 @@ func (s *Service) PlayWarBattle(ctx context.Context, accountID string) (*WarBatt
 	if err := tx.QueryRow(ctx, `
 		SELECT COUNT(*) FROM guild_war_battles
 		WHERE account_id = $1 AND fought_at >= NOW() - INTERVAL '24 hours'`, accountID,
-	).Scan(&todayBattles); err == nil && todayBattles >= 5 {
+	).Scan(&todayBattles); err != nil {
+		return nil, err
+	}
+	if todayBattles >= 5 {
 		return nil, fmt.Errorf("daily Guild War battle limit reached (5/5) — return tomorrow")
 	}
 

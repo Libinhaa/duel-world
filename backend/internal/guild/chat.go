@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v2"
 )
@@ -52,7 +53,8 @@ func (s *Service) ListChat(ctx context.Context, accountID string) ([]ChatMessage
 
 func (s *Service) PostChat(ctx context.Context, accountID, text string) (*ChatMessage, error) {
 	text = strings.TrimSpace(text)
-	if len(text) == 0 || len(text) > 500 {
+	rc := utf8.RuneCountInString(text)
+	if rc == 0 || rc > 500 {
 		return nil, fmt.Errorf("message must be 1-500 characters")
 	}
 	var guildID, username string

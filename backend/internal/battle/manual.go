@@ -360,10 +360,18 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 
 		switch {
 		case strings.Contains(card.CardType, "Spell"):
+			if st.Phase == "BATTLE" && !strings.Contains(card.CardType, "Quick-Play") {
+				manualMu.Unlock()
+				return nil, fmt.Errorf("official rule: only Quick-Play Spells can be activated during Battle Phase")
+			}
 			st.Hand = append(st.Hand[:req.HandIndex], st.Hand[req.HandIndex+1:]...)
 			st.ResolveSpellEffect(card)
 
 		case strings.Contains(card.CardType, "Trap"):
+			if st.Phase == "BATTLE" {
+				manualMu.Unlock()
+				return nil, fmt.Errorf("official rule: cannot Set Traps during Battle Phase")
+			}
 			if len(st.PlayerTraps)+len(st.PlayerContinuous) >= maxSpellTrapZones {
 				manualMu.Unlock()
 				return nil, fmt.Errorf("spell/trap zones full (max %d)", maxSpellTrapZones)
@@ -395,6 +403,7 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 					Card: card.Name, CardImage: card.ImageURL, CardATK: st.computeMonsterEffectiveATK(card, true),
 					PlayerLP: st.PlayerLP, OpponentLP: st.OpponentLP, Details: ssMsg,
 				})
+				st.TriggerOnSummonEffect(card)
 				break
 			}
 			if strings.Contains(card.CardType, "Fusion") || strings.Contains(card.CardType, "Synchro") ||
@@ -641,6 +650,17 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			st.PlayerGYCount = len(st.PlayerGY)
 		}
 
+		// In a 1-Turn Lethal Puzzle, ending the turn means failing the 1-turn challenge
+		if st.PuzzleID != "" {
+			st.PlayerLP = 0
+			st.pushEvent(DuelEvent{
+				Turn: st.Turn, Actor: "system", Action: "system",
+				PlayerLP: 0, OpponentLP: st.OpponentLP,
+				Details: "🧩 PUZZLE FAILED: You ended the turn without winning in 1 turn! Try again.",
+			})
+			break
+		}
+
 		// Tactical, difficulty-aware Opponent Turn AI (Summons, Tributes, DEF Walls, Multi-Attack Lethal)
 		RunOpponentTurnAI(st)
 
@@ -702,6 +722,12 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 
 	if finished {
 		if err := s.finalizeManualRewards(ctx, snap); err != nil {
+			// Revert Finished flag so the player can retry finalizing rewards safely
+			manualMu.Lock()
+			if cur, ok := manualDuels[duelID]; ok {
+				cur.Finished = false
+			}
+			manualMu.Unlock()
 			return snap, err
 		}
 		manualMu.Lock()
@@ -738,13 +764,18 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 	// If this was a 1-Turn Lethal Puzzle, award one-time +50 SC & +100 Card Dust!
 	if st.PuzzleID != "" {
 		if st.PlayerWon {
-			tag, _ := tx.Exec(ctx, `
+			tag, err := tx.Exec(ctx, `
 				INSERT INTO player_puzzle_clears (account_id, puzzle_id) VALUES ($1, $2) ON CONFLICT DO NOTHING`,
 				st.AccountID, st.PuzzleID)
+			if err != nil {
+				return err
+			}
 			if tag.RowsAffected() > 0 {
-				_, _ = tx.Exec(ctx, `
+				if _, err := tx.Exec(ctx, `
 					UPDATE account_wallets SET soul_crystals = soul_crystals + 50, card_dust = card_dust + 100, updated_at = NOW()
-					WHERE account_id = $1`, st.AccountID)
+					WHERE account_id = $1`, st.AccountID); err != nil {
+					return err
+				}
 				st.FirstClearBonus = true
 			}
 		}
@@ -761,7 +792,7 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 		if err := tx.QueryRow(ctx, `
 			SELECT current_floor, best_floor, active_blessing, blessing_floors_left, pending_sanctuary
 			FROM pve_tower_runs WHERE account_id = $1 AND season = 1 FOR UPDATE`, st.AccountID,
-		).Scan(&curFloor, &bestFloor, &blessing, &blessLeft, &pendingSanc); err == nil {
+		).Scan(&curFloor, &bestFloor, &blessing, &blessLeft, &pendingSanc); err == nil && curFloor == st.TowerFloor {
 			var tDP, tEss int64
 			var tSC int
 			nextFloor := curFloor
@@ -786,9 +817,11 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 						blessing = ""
 					}
 				}
-				_, _ = tx.Exec(ctx, `
+				if _, err := tx.Exec(ctx, `
 					UPDATE account_wallets SET duel_points = duel_points + $1, soul_crystals = soul_crystals + $2, shadow_essence = shadow_essence + $3, updated_at = NOW()
-					WHERE account_id = $4`, tDP, tSC, tEss, st.AccountID)
+					WHERE account_id = $4`, tDP, tSC, tEss, st.AccountID); err != nil {
+					return err
+				}
 			} else {
 				tDP = 80
 				nextFloor = 1
@@ -796,13 +829,17 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 				blessing = ""
 				blessLeft = 0
 				pendingSanc = false
-				_, _ = tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, tDP, st.AccountID)
+				if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, tDP, st.AccountID); err != nil {
+					return err
+				}
 			}
-			_, _ = tx.Exec(ctx, `
+			if _, err := tx.Exec(ctx, `
 				UPDATE pve_tower_runs
 				SET current_floor = $1, best_floor = $2, current_lp = $3, active_blessing = $4, blessing_floors_left = $5, pending_sanctuary = $6, updated_at = NOW()
 				WHERE account_id = $7 AND season = 1`,
-				nextFloor, bestFloor, nextLP, blessing, blessLeft, pendingSanc, st.AccountID)
+				nextFloor, bestFloor, nextLP, blessing, blessLeft, pendingSanc, st.AccountID); err != nil {
+				return err
+			}
 			st.DPAwarded = tDP
 			st.ShadowEssence = tEss
 		}
@@ -822,6 +859,20 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 
 	// If this was a real Shadow Boss Raid duel, record exact card damage dealt!
 	if st.RaidID != "" {
+		// Serialize daily 3-key check per account inside the transaction
+		if _, err := tx.Exec(ctx, `SELECT id FROM accounts WHERE id = $1 FOR UPDATE`, st.AccountID); err != nil {
+			return err
+		}
+		var todayAttempts int
+		if err := tx.QueryRow(ctx, `
+			SELECT COUNT(*) FROM pve_boss_attempts
+			WHERE raid_id = $1 AND account_id = $2 AND created_at >= CURRENT_DATE`,
+			st.RaidID, st.AccountID).Scan(&todayAttempts); err != nil {
+			return err
+		}
+		if todayAttempts >= 3 {
+			return fmt.Errorf("all 3 daily Raid Keys already used")
+		}
 		startLP := st.RaidStartLP
 		if startLP <= 0 {
 			startLP = 50000
@@ -834,14 +885,20 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 			dmgDealt = 250
 		}
 		rDP := int64(150 + dmgDealt/25)
-		_, _ = tx.Exec(ctx, `
+		if _, err := tx.Exec(ctx, `
 			INSERT INTO pve_boss_attempts (raid_id, account_id, damage_dealt, turns_survived, dp_awarded)
-			VALUES ($1, $2, $3, $4, $5)`, st.RaidID, st.AccountID, dmgDealt, st.Turn, rDP)
-		_, _ = tx.Exec(ctx, `
-			UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, rDP, st.AccountID)
+			VALUES ($1, $2, $3, $4, $5)`, st.RaidID, st.AccountID, dmgDealt, st.Turn, rDP); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, rDP, st.AccountID); err != nil {
+			return err
+		}
 		var newTotal int
-		_ = tx.QueryRow(ctx, `SELECT COALESCE(SUM(damage_dealt), 0) FROM pve_boss_attempts WHERE raid_id = $1 AND account_id = $2`,
-			st.RaidID, st.AccountID).Scan(&newTotal)
+		if err := tx.QueryRow(ctx, `SELECT COALESCE(SUM(damage_dealt), 0) FROM pve_boss_attempts WHERE raid_id = $1 AND account_id = $2`,
+			st.RaidID, st.AccountID).Scan(&newTotal); err != nil {
+			return err
+		}
 		milestones := []struct {
 			tier int
 			dmg  int
@@ -854,13 +911,18 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 		}
 		for _, m := range milestones {
 			if newTotal >= m.dmg {
-				tag, _ := tx.Exec(ctx, `
+				tag, err := tx.Exec(ctx, `
 					INSERT INTO pve_boss_chest_claims (raid_id, account_id, tier)
 					VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, st.RaidID, st.AccountID, m.tier)
+				if err != nil {
+					return err
+				}
 				if tag.RowsAffected() > 0 {
-					_, _ = tx.Exec(ctx, `
+					if _, err := tx.Exec(ctx, `
 						UPDATE account_wallets SET soul_crystals = soul_crystals + $1, shadow_essence = shadow_essence + $2, updated_at = NOW()
-						WHERE account_id = $3`, m.sc, m.ess, st.AccountID)
+						WHERE account_id = $3`, m.sc, m.ess, st.AccountID); err != nil {
+						return err
+					}
 					st.ShadowEssence += m.ess
 				}
 			}

@@ -214,12 +214,16 @@ func (s *Service) Join(ctx context.Context, accountID, tournamentID string) (*To
 	}
 
 	var curCount int
-	_ = tx.QueryRow(ctx, `SELECT COUNT(*) FROM tournament_participants WHERE tournament_id = $1::uuid`, tournamentID).Scan(&curCount)
+	if err := tx.QueryRow(ctx, `SELECT COUNT(*) FROM tournament_participants WHERE tournament_id = $1::uuid`, tournamentID).Scan(&curCount); err != nil {
+		return nil, err
+	}
 	if curCount >= maxP {
 		return nil, fmt.Errorf("tournament is full")
 	}
 	var already bool
-	_ = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM tournament_participants WHERE tournament_id = $1::uuid AND account_id = $2::uuid)`, tournamentID, accountID).Scan(&already)
+	if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM tournament_participants WHERE tournament_id = $1::uuid AND account_id = $2::uuid)`, tournamentID, accountID).Scan(&already); err != nil {
+		return nil, err
+	}
 	if already {
 		return nil, fmt.Errorf("already joined this tournament")
 	}
@@ -243,7 +247,9 @@ func (s *Service) Join(ctx context.Context, accountID, tournamentID string) (*To
 	}
 	pool += fee
 	curCount++
-	_, _ = tx.Exec(ctx, `UPDATE tournaments SET prize_pool_dp = $1 WHERE id = $2::uuid`, pool, tournamentID)
+	if _, err := tx.Exec(ctx, `UPDATE tournaments SET prize_pool_dp = $1 WHERE id = $2::uuid`, pool, tournamentID); err != nil {
+		return nil, err
+	}
 
 	var champ *Participant
 	if curCount == maxP {
@@ -321,10 +327,14 @@ func runBracketTx(ctx context.Context, tx pgx.Tx, tid, tName string, poolDP int6
 	champ := entrants[0]
 	champDP, runnerDP := calculatePrizes(poolDP)
 	if champDP > 0 {
-		_, _ = tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2::uuid`, champDP, champ.AccountID)
+		if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2::uuid`, champDP, champ.AccountID); err != nil {
+			return nil, err
+		}
 	}
 	if runnerDP > 0 && runnerUp.AccountID != "" {
-		_, _ = tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2::uuid`, runnerDP, runnerUp.AccountID)
+		if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2::uuid`, runnerDP, runnerUp.AccountID); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := tx.Exec(ctx, `
 		UPDATE tournaments SET status = 'completed', winner_id = $1::uuid, winner_name = $2, completed_at = NOW()

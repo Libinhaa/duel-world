@@ -248,12 +248,12 @@
     const msBox = $('raidMilestonesRow');
     if (msBox) {
       const tiers = [
-        { dmg: 5000, title: 'Bronze Shadow Chest', reward: '+300 DP • +15 SC' },
-        { dmg: 15000, title: 'Silver Shadow Chest', reward: '+600 DP • +30 SC • +20 Essence' },
-        { dmg: 25000, title: 'Millennium Boss Chest', reward: '+1,200 DP • +60 SC • +50 Essence' },
+        { tier: 1, dmg: 5000, title: 'Bronze Shadow Chest', reward: '+25 SC • +2 Shadow Essence' },
+        { tier: 2, dmg: 15000, title: 'Silver Shadow Chest', reward: '+50 SC • +5 Shadow Essence' },
+        { tier: 3, dmg: 25000, title: 'Millennium Boss Chest', reward: '+100 SC • +10 Shadow Essence' },
       ];
       msBox.innerHTML = tiers.map(m => {
-        const done = claimed.has(m.dmg) || r.my_total_damage >= m.dmg;
+        const done = claimed.has(m.tier) || r.my_total_damage >= m.dmg;
         return `
           <div class="raid-milestone-card ${done ? 'claimed' : ''}">
             <div class="row-between">
@@ -332,7 +332,8 @@
             playSFX('turnChange');
             if (typeof switchTab === 'function') switchTab('farm');
             document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
-            document.getElementById('duelLog').textContent = '';
+            const dl = document.getElementById('duelLog');
+            if (dl) dl.textContent = '';
             const { duel } = await api(`/pve/puzzles/${p.id}/start`, 'POST', {});
             renderManualBoard(duel);
             document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });

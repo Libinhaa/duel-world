@@ -142,9 +142,24 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220r",
+			"version":    "20261220s",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261220s",
+					"date":    "2026-12-20",
+					"title":   "All-Mode Bug Fixes & Anti-Exploit Pass",
+					"items": []string{
+						"Fixed Millennium Tower infinite Sanctuary blessing exploit & added floor match guard",
+						"Serialized Shadow Boss Raid daily 3-key checks inside DB transactions & aligned chest reward UI",
+						"Fixed Campaign first-clear double-reward race condition via atomic RETURNING check",
+						"Fixed Arena Battle Phase rules, BLS-Envoy banish/double-attack, Special Summon triggers, Fusion Gate banishing & 1-turn Puzzle End Turn failure",
+						"Fixed Live PvP private room cleanup, blocked match_ai_now in friendly rooms & added ws.onclose recovery",
+						"Checked previously ignored DB errors across PvP, Tournaments, Guilds, Farm & PvE transactions",
+						"Validated Deck activation (40-60 Main Deck), included ban_status in ListDecks & auto-promoted deck on delete",
+						"Fixed logout farm timer leak, quest badge mismatch & test notification tab target",
+					},
+				},
 				{
 					"version": "20261220r",
 					"date":    "2026-12-20",

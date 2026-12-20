@@ -60,7 +60,7 @@ func (s *Service) RecordSubZoneProgress(ctx context.Context, tx pgx.Tx, accountI
 
 	var prevStars, prevBest, prevPity int
 	var prevClaimed bool
-	err := tx.QueryRow(ctx, `
+	prevErr := tx.QueryRow(ctx, `
 		SELECT stars, best_turns, first_clear_claimed, pity_counter
 		FROM player_subzone_progress
 		WHERE account_id = $1 AND subzone_id = $2 AND difficulty = $3 FOR UPDATE`,
@@ -72,7 +72,7 @@ func (s *Service) RecordSubZoneProgress(ctx context.Context, tx pgx.Tx, accountI
 		newStars = prevStars
 	}
 	newBest := turns
-	if err == nil && prevBest > 0 && prevBest < newBest {
+	if prevErr == nil && prevBest > 0 && prevBest < newBest {
 		newBest = prevBest
 	}
 	newPity := prevPity + 1
@@ -80,11 +80,8 @@ func (s *Service) RecordSubZoneProgress(ctx context.Context, tx pgx.Tx, accountI
 		pityTriggered = true
 		newPity = 0
 	}
-	if err != nil || !prevClaimed {
-		firstClear = true
-	}
-
-	_, _ = tx.Exec(ctx, `
+	var claimedNow bool
+	if err := tx.QueryRow(ctx, `
 		INSERT INTO player_subzone_progress (account_id, subzone_id, difficulty, stars, best_turns, wins, first_clear_claimed, pity_counter, updated_at)
 		VALUES ($1, $2, $3, $4, $5, 1, TRUE, $6, NOW())
 		ON CONFLICT (account_id, subzone_id, difficulty) DO UPDATE SET
@@ -93,13 +90,18 @@ func (s *Service) RecordSubZoneProgress(ctx context.Context, tx pgx.Tx, accountI
 			wins = player_subzone_progress.wins + 1,
 			first_clear_claimed = TRUE,
 			pity_counter = EXCLUDED.pity_counter,
-			updated_at = NOW()`,
-		accountID, subZoneID, diff, newStars, newBest, newPity)
-
-	if firstClear {
-		_, _ = tx.Exec(ctx, `
+			updated_at = NOW()
+		RETURNING (xmax = 0) AS inserted`,
+		accountID, subZoneID, diff, newStars, newBest, newPity).Scan(&claimedNow); err != nil {
+		return 0, false, false
+	}
+	if claimedNow || (prevErr == nil && !prevClaimed) {
+		firstClear = true
+		if _, err := tx.Exec(ctx, `
 			UPDATE account_wallets SET duel_points = duel_points + 500, soul_crystals = soul_crystals + 25, updated_at = NOW()
-			WHERE account_id = $1`, accountID)
+			WHERE account_id = $1`, accountID); err != nil {
+			return stars, false, pityTriggered
+		}
 	}
 	return stars, firstClear, pityTriggered
 }
@@ -218,8 +220,10 @@ func (s *Service) QuickSweepSubZone(ctx context.Context, accountID string, subZo
 			curXP -= xpForNextLevel(curLvl)
 			curLvl++
 		}
-		_, _ = tx.Exec(ctx, `UPDATE account_progression SET duelist_level = $1, duelist_xp = $2, total_wins = total_wins + $3, updated_at = NOW() WHERE account_id = $4`,
-			curLvl, curXP, runs, accountID)
+		if _, err := tx.Exec(ctx, `UPDATE account_progression SET duelist_level = $1, duelist_xp = $2, total_wins = total_wins + $3, updated_at = NOW() WHERE account_id = $4`,
+			curLvl, curXP, runs, accountID); err != nil {
+			return nil, err
+		}
 	}
 
 	var drops []DroppedCard
@@ -233,9 +237,14 @@ func (s *Service) QuickSweepSubZone(ctx context.Context, accountID string, subZo
 				WHERE e.is_unlocked = TRUE AND e.farm_zone_tier <= $1
 				ORDER BY RANDOM() LIMIT 1`, zoneTier,
 			).Scan(&drop.ID, &drop.Name, &drop.CardType, &drop.Image); err == nil && drop.ID > 0 {
-				tag, _ := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, drop.ID)
+				tag, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, drop.ID)
+				if err != nil {
+					return nil, err
+				}
 				if tag.RowsAffected() == 0 {
-					_, _ = tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, 1, TRUE)`, accountID, drop.ID)
+					if _, err := tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, 1, TRUE)`, accountID, drop.ID); err != nil {
+						return nil, err
+					}
 				}
 				drops = append(drops, drop)
 			}
@@ -267,6 +276,9 @@ type TowerStatus struct {
 }
 
 func TowerFloorModifier(floor int) string {
+	if floor < 1 {
+		floor = 1
+	}
 	mods := []string{
 		"Standard Duel",
 		"Spellcaster Surge (+500 ATK to Spellcasters)",
@@ -449,18 +461,24 @@ func (s *Service) FightTowerFloor(ctx context.Context, accountID string) (*Tower
 func (s *Service) ChooseTowerBlessing(ctx context.Context, accountID, choice string) (*TowerStatus, error) {
 	switch choice {
 	case "heal":
-		_, err := s.db.Exec(ctx, `
+		tag, err := s.db.Exec(ctx, `
 			UPDATE pve_tower_runs SET current_lp = LEAST(8000, current_lp + 3000), pending_sanctuary = FALSE, updated_at = NOW()
-			WHERE account_id = $1 AND season = 1`, accountID)
+			WHERE account_id = $1 AND season = 1 AND pending_sanctuary = TRUE`, accountID)
 		if err != nil {
 			return nil, err
 		}
+		if tag.RowsAffected() == 0 {
+			return nil, fmt.Errorf("no Sanctuary blessing available — defeat a Tower Boss floor first")
+		}
 	case "atk_250":
-		_, err := s.db.Exec(ctx, `
+		tag, err := s.db.Exec(ctx, `
 			UPDATE pve_tower_runs SET active_blessing = 'atk_250', blessing_floors_left = 3, pending_sanctuary = FALSE, updated_at = NOW()
-			WHERE account_id = $1 AND season = 1`, accountID)
+			WHERE account_id = $1 AND season = 1 AND pending_sanctuary = TRUE`, accountID)
 		if err != nil {
 			return nil, err
+		}
+		if tag.RowsAffected() == 0 {
+			return nil, fmt.Errorf("no Sanctuary blessing available — defeat a Tower Boss floor first")
 		}
 	case "reset":
 		_, err := s.db.Exec(ctx, `
@@ -994,16 +1012,33 @@ func (s *Service) AttackBossRaid(ctx context.Context, accountID string) (*BossRa
 	}
 	defer tx.Rollback(ctx)
 
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO pve_boss_attempts (raid_id, account_id, damage_dealt, turns_survived)
-		VALUES ($1, $2, $3, $4)`, status.RaidID, accountID, totalDmg, turns); err != nil {
+	// Serialize daily 3-key check per account inside the transaction to prevent concurrent bypass
+	if _, err := tx.Exec(ctx, `SELECT id FROM accounts WHERE id = $1 FOR UPDATE`, accountID); err != nil {
 		return nil, err
 	}
+	var todayAttempts int
+	if err := tx.QueryRow(ctx, `
+		SELECT COUNT(*) FROM pve_boss_attempts
+		WHERE raid_id = $1 AND account_id = $2 AND created_at >= CURRENT_DATE`,
+		status.RaidID, accountID).Scan(&todayAttempts); err != nil {
+		return nil, err
+	}
+	if todayAttempts >= 3 {
+		return nil, fmt.Errorf("all 3 daily Raid Keys used — return tomorrow!")
+	}
+
 	dp := int64(totalDmg / 10)
 	if dp < 200 {
 		dp = 200
 	}
-	_, _ = tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, dp, accountID)
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO pve_boss_attempts (raid_id, account_id, damage_dealt, turns_survived, dp_awarded)
+		VALUES ($1, $2, $3, $4, $5)`, status.RaidID, accountID, totalDmg, turns, dp); err != nil {
+		return nil, err
+	}
+	if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, dp, accountID); err != nil {
+		return nil, err
+	}
 
 	// Automatically open damage-tier milestone chests (5k, 15k, 25k total damage)
 	newTotal := status.MyTotalDamage + int64(totalDmg)
@@ -1021,13 +1056,18 @@ func (s *Service) AttackBossRaid(ctx context.Context, accountID string) (*BossRa
 	}
 	for _, m := range milestones {
 		if newTotal >= m.dmg {
-			tag, _ := tx.Exec(ctx, `
+			tag, err := tx.Exec(ctx, `
 				INSERT INTO pve_boss_chest_claims (raid_id, account_id, tier)
 				VALUES ($1, $2, $3) ON CONFLICT DO NOTHING`, status.RaidID, accountID, m.tier)
+			if err != nil {
+				return nil, err
+			}
 			if tag.RowsAffected() > 0 {
-				_, _ = tx.Exec(ctx, `
+				if _, err := tx.Exec(ctx, `
 					UPDATE account_wallets SET soul_crystals = soul_crystals + $1, shadow_essence = shadow_essence + $2, updated_at = NOW()
-					WHERE account_id = $3`, m.sc, m.ess, accountID)
+					WHERE account_id = $3`, m.sc, m.ess, accountID); err != nil {
+					return nil, err
+				}
 				opened = append(opened, m.lbl)
 			}
 		}
