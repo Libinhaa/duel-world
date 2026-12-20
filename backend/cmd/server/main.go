@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221w",
+			"version":    "20261221x",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221x",
+					"date":    "2026-12-20",
+					"title":   "Official Duel World Game Icon",
+					"items": []string{
+						"Added the new official winged golden pyramid app icon (web/assets/app-icon.jpg) as favicon and apple-touch-icon on both the game client and Admin Console",
+					},
+				},
 				{
 					"version": "20261221w",
 					"date":    "2026-12-20",
