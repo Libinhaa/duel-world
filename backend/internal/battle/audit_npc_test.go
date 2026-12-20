@@ -34,6 +34,9 @@ func TestAuditAllNPCDecksAgainstSeason1Rules(t *testing.T) {
 				t.Errorf("EDITION LOCKED %s: requires locked edition %s", d.Name, ed)
 			}
 		}
+		if len(d.Deck) != 40 {
+			t.Errorf("SIZE %s: expected 40 cards, got %d", d.Name, len(d.Deck))
+		}
 		t.Logf("%2d. %-26s T%d Lv.%2d | %2d cards | %s | Ace: %s",
 			count, d.Name, d.Tier, d.UnlockLevel, len(d.Deck), strings.Join(d.RequiredEditions, ","), d.AceCard)
 	}
