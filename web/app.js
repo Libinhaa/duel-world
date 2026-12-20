@@ -1364,6 +1364,33 @@ function renderManualBoard(st, playFX = true) {
     handEl.appendChild(el);
   });
 
+  // Render Extra Deck (Fusion Monsters) when present
+  const extraTray = document.getElementById('manualExtraDeckTray');
+  const extraEl = document.getElementById('manualExtraDeckCards');
+  const extraCountEl = document.getElementById('manualExtraDeckCount');
+  const extraList = st.extra_deck || [];
+  if (extraTray && extraEl) {
+    extraTray.classList.toggle('hidden', extraList.length === 0);
+    if (extraCountEl) extraCountEl.textContent = String(extraList.length);
+    extraEl.innerHTML = '';
+    extraList.forEach((fc, idx) => {
+      const fEl = document.createElement('div');
+      fEl.className = `hand-card fusion-card ${st.finished || st.phase === 'BATTLE' ? 'disabled-hand' : ''}`;
+      fEl.innerHTML = `
+        <button class="zoom-btn-card" title="Zoom Card">🔍</button>
+        <img src="${escapeHtml(fc.image_url_small || 'assets/card-back.jpg?v=ygo')}" alt="${escapeHtml(fc.name)}" />
+        <div class="hc-name">${escapeHtml(fc.name)}</div>
+        <div class="hc-stat">Lv.${fc.level} • ${fc.atk}/${fc.def}</div>
+        <div class="hc-tag fusion-tag">🌀 FUSION</div>
+      `;
+      bindCardZoom(fEl, fc, fEl.querySelector('.zoom-btn-card'));
+      if (!st.finished && st.phase !== 'BATTLE') {
+        fEl.onclick = () => sendManualAction({ action: 'fusion_summon', slot_index: idx });
+      }
+      extraEl.appendChild(fEl);
+    });
+  }
+
   // Play ONLY FX/SFX/logs when new events arrive (staggered & tracked so timers never leak across duels!)
   if (playFX) {
     manualFxTimers.forEach(id => clearTimeout(id));

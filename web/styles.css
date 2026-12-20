@@ -3414,3 +3414,31 @@ html, body {
     height: 55vh;
   }
 }
+
+
+/* ---------- EXTRA DECK & FUSION SUMMON TRAY ---------- */
+.extra-deck-tray {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(180, 105, 255, 0.45);
+}
+.extra-deck-label {
+  font-family: var(--font-display);
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #d8b4fe;
+  letter-spacing: 0.08em;
+  margin-bottom: 6px;
+}
+.hand-card.fusion-card {
+  border-color: rgba(168, 85, 247, 0.75) !important;
+  background: linear-gradient(180deg, rgba(59, 28, 92, 0.92), rgba(24, 14, 38, 0.96)) !important;
+}
+.hand-card.fusion-card:hover:not(.disabled-hand) {
+  border-color: #e9d5ff !important;
+  box-shadow: 0 0 14px rgba(168, 85, 247, 0.55) !important;
+}
+.hc-tag.fusion-tag {
+  background: linear-gradient(90deg, #6b21a8, #9333ea) !important;
+  color: #f3e8ff !important;
+}

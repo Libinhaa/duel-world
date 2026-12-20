@@ -956,7 +956,19 @@ func (st *ManualDuelState) ResolveSpellEffect(card ManualCard) {
 		if card.Name == "Ancient Telescope" {
 			msg = "🔭 Activated Ancient Telescope! Scouted the top 5 cards of your opponent's Deck."
 		} else if card.Name == "Polymerization" {
-			msg = "🌀 Activated Polymerization! (Fusion Summon requires matching Fusion Materials & Extra Deck Fusion Monster.)"
+			// Auto-execute a valid Fusion Summon if matching materials are already in Hand/Field!
+			fused := false
+			for ei := range st.ExtraDeck {
+				if err := st.performFusionSummon(ei, -1, false); err == nil {
+					fused = true
+					break
+				}
+			}
+			if fused {
+				st.sendPlayerSpellToGY(card)
+				return
+			}
+			msg = "🌀 Activated Polymerization! (Add a Fusion Monster to your Extra Deck & gather its Fusion Materials in Hand/Field.)"
 		} else if card.Name == "Eternal Rest" {
 			msg = "✨ Activated Eternal Rest! (No equipped monsters on the field to destroy.)"
 		}

@@ -73,6 +73,7 @@ type ManualDuelState struct {
 	PlayerTraps      []ManualCard `json:"player_traps"`
 	PlayerContinuous []ManualCard `json:"player_continuous,omitempty"`
 	PlayerFieldSpell *ManualCard  `json:"player_field_spell,omitempty"`
+	ExtraDeck        []ManualCard `json:"extra_deck,omitempty"`
 	OpponentField    []ManualCard `json:"opponent_field"`
 	DeckRemaining    int          `json:"deck_remaining"`
 	PlayerGYCount    int          `json:"player_gy_count"`
@@ -122,6 +123,7 @@ func (st *ManualDuelState) clone() *ManualDuelState {
 	}
 	cp.PlayerTraps = append([]ManualCard(nil), st.PlayerTraps...)
 	cp.PlayerContinuous = append([]ManualCard(nil), st.PlayerContinuous...)
+	cp.ExtraDeck = append([]ManualCard(nil), st.ExtraDeck...)
 	if st.PlayerFieldSpell != nil {
 		fs := *st.PlayerFieldSpell
 		cp.PlayerFieldSpell = &fs
@@ -259,6 +261,11 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 	if err != nil {
 		return nil, err
 	}
+	rawExtra := s.loadPlayerExtraDeck(ctx, accountID, req.DeckID)
+	extraDeck := make([]ManualCard, 0, len(rawExtra))
+	for _, ec := range rawExtra {
+		extraDeck = append(extraDeck, toManualCard(ec))
+	}
 
 	pDeck := make([]ManualCard, 0, len(rawDeck))
 	for _, c := range rawDeck {
@@ -287,6 +294,7 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 		CanAttackTurn: false, // Official Rule: Turn 1 player has NO Battle Phase
 		PlayerLP:      startingLP,
 		OpponentLP:    startingLP,
+		ExtraDeck:     extraDeck,
 		pDeck:         pDeck,
 		npcPool:       npcPool,
 		updated:       time.Now(),
@@ -508,6 +516,12 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 
 	case "activate_trap":
 		if err := st.ActivateSetTrapManually(req.SlotIndex); err != nil {
+			manualMu.Unlock()
+			return nil, err
+		}
+
+	case "fusion_summon":
+		if err := st.FusionSummon(req.SlotIndex); err != nil {
 			manualMu.Unlock()
 			return nil, err
 		}
