@@ -183,9 +183,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221s",
+			"version":    "20261221t",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221t",
+					"date":    "2026-12-20",
+					"title":   "Removed Duelists Entry from Sidebar",
+					"items": []string{
+						"Removed the Duelists button from the left sidebar menu to keep the interface focused on playable modes",
+					},
+				},
 				{
 					"version": "20261221s",
 					"date":    "2026-12-20",
