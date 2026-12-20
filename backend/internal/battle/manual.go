@@ -213,6 +213,10 @@ func toManualCard(c duelCard) ManualCard {
 }
 
 func (s *Service) StartManualPvE(ctx context.Context, accountID string, req StartDuelRequest) (*ManualDuelState, error) {
+	return s.startManualPvEWithSlot(ctx, accountID, req, "interactive", false)
+}
+
+func (s *Service) startManualPvEWithSlot(ctx context.Context, accountID string, req StartDuelRequest, slot string, autoMode bool) (*ManualDuelState, error) {
 	var npcName, archetypeFocus string
 	var zoneTier int
 	var rawNPC []duelCard
@@ -313,7 +317,12 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 
 	manualMu.Lock()
 	for id, d := range manualDuels {
-		if time.Since(d.updated) > 30*time.Minute || d.AccountID == accountID {
+		if time.Since(d.updated) > 30*time.Minute {
+			delete(manualDuels, id)
+		}
+		// Only replace previous interactive duel when starting another interactive duel;
+		// keep background Arena AUTO running cleanly in parallel!
+		if slot == "interactive" && d.AccountID == accountID && !s.isDuelAutoMode(id) {
 			delete(manualDuels, id)
 		}
 	}
@@ -321,9 +330,12 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 	snap := st.clone()
 	manualMu.Unlock()
 
-	// Replace any older unfinished duel for this account and persist to Postgres immediately
-	s.deleteAccountActiveDuels(ctx, accountID)
-	s.saveActiveDuel(ctx, snap, s.isDuelAutoMode(snap.DuelID))
+	if autoMode {
+		s.setDuelAutoModeLocal(snap.DuelID, true)
+	}
+	// Replace only older duels in the same slot so Arena AUTO & other modes run in parallel!
+	s.deleteAccountActiveDuelsBySlot(ctx, accountID, slot)
+	s.saveActiveDuelWithSlot(ctx, snap, autoMode || s.isDuelAutoMode(snap.DuelID), slot)
 
 	return snap, nil
 }

@@ -285,6 +285,27 @@ document.getElementById('dockCardsBtn').onclick = () => switchTab('collection');
 document.getElementById('dockQuestsBtn').onclick = () => switchTab('missions');
 document.getElementById('dockAutoText')?.addEventListener('click', () => switchTab('arena'));
 document.getElementById('dockAutoBtn')?.addEventListener('click', () => switchTab('arena'));
+document.getElementById('dockAutoToggleBtn')?.addEventListener('click', async () => {
+  try {
+    if (bgArenaAuto.running) {
+      const res = await api('/duels/pve/arena-auto/stop', 'POST', {});
+      bgArenaAuto = res?.arena_auto || { running: false };
+      toast('⏸ Arena AUTO (background) parado.');
+    } else {
+      const zoneSel = document.getElementById('zoneSelect');
+      const zone_id = parseInt(zoneSel?.value || '1', 10) || 1;
+      const duelist_id = activeDuelistId || '';
+      const diff = (typeof activeDifficulty !== 'undefined' && activeDifficulty) ? activeDifficulty : 'normal';
+      const res = await api('/duels/pve/arena-auto/start', 'POST', { zone_id, duelist_id, difficulty: diff });
+      bgArenaAuto = res?.arena_auto || { running: true };
+      toast('🤖 Arena AUTO iniciado em segundo plano! Você pode duelar em outros modos normalmente.');
+      startBgArenaAutoPoll();
+    }
+    window.syncArenaFarmBar();
+  } catch (e) {
+    toast(e.message);
+  }
+});
 
 // ==================== MILLENNIUM HUD + LIVE AFK FARM ENGINE ====================
 const rankIcons = { 'Rookie': '🛡️', 'Bronze': '🥉', 'Silver': '🥈', 'Gold': '🥇', 'Platinum': '💠', 'Diamond': '💎', 'King of Games': '👑' };
@@ -463,6 +484,7 @@ async function enterApp() {
     window.PvEHub?.loadAnimeDuelists?.();
     window.VIPHub?.loadVIP();
     window.ContentTimers?.start();
+    if (typeof pollBgArenaAuto === 'function') pollBgArenaAuto();
     if (!h.active_deck_name && typeof window.openStarterDeckPicker === 'function') {
       window.openStarterDeckPicker(true);
     } else if (typeof checkResumeActiveDuel === 'function') {
@@ -3049,53 +3071,91 @@ window.setupDuelOutcomeActions = function (st, isLivePvP = false) {
   };
 };
 
-// ==================== ARENA CONTINUOUS AUTO-DUEL FARM SESSION STATS ====================
+// ==================== PARALLEL BACKGROUND ARENA AUTO & SESSION STATS ====================
+let bgArenaAuto = { running: false, wins: 0, losses: 0, dp_earned: 0, xp_earned: 0, drops: 0, current_opponent: '', current_turn: 0 };
+let bgArenaAutoTimer = null;
+
+function startBgArenaAutoPoll() {
+  if (bgArenaAutoTimer) clearInterval(bgArenaAutoTimer);
+  bgArenaAutoTimer = setInterval(() => {
+    if (!document.hidden && token) pollBgArenaAuto();
+  }, 4000);
+}
+
+async function pollBgArenaAuto() {
+  try {
+    const res = await api('/duels/pve/arena-auto/status');
+    if (res && res.arena_auto) {
+      bgArenaAuto = res.arena_auto;
+      window.syncArenaFarmBar();
+      if (bgArenaAuto.running && !bgArenaAutoTimer) startBgArenaAutoPoll();
+      if (!bgArenaAuto.running && bgArenaAutoTimer) {
+        clearInterval(bgArenaAutoTimer);
+        bgArenaAutoTimer = null;
+      }
+    }
+  } catch (_) {}
+}
+
 const arenaFarmStats = { wins: 0, losses: 0, dp: 0, xp: 0, drops: 0 };
 window.syncArenaFarmBar = function () {
   const bar = document.getElementById('arenaFarmSessionBar');
-  if (!bar) return;
-  const total = arenaFarmStats.wins + arenaFarmStats.losses;
-  bar.classList.toggle('hidden', !manualAutoOn && total === 0);
-  const pill = document.getElementById('afbStatusPill');
-  if (pill) {
-    const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
-    const isPT = lang.startsWith('pt');
-    const isES = lang.startsWith('es');
-    pill.textContent = manualAutoOn
-      ? (isPT ? '🤖 FARMANDO' : (isES ? '🤖 FARMEANDO' : '🤖 FARMING'))
-      : (isPT ? '⏸ PAUSADO' : (isES ? '⏸ PAUSADO' : '⏸ PAUSED'));
-    pill.className = `pve-pill ${manualAutoOn ? 'ok' : ''}`;
-  }
-  const rec = document.getElementById('afbRecord');
-  const dpEl = document.getElementById('afbDP');
-  const xpEl = document.getElementById('afbXP');
-  const drEl = document.getElementById('afbDrops');
-  if (rec) rec.textContent = `${arenaFarmStats.wins}W / ${arenaFarmStats.losses}L`;
-  if (dpEl) dpEl.textContent = `+${arenaFarmStats.dp.toLocaleString()} DP`;
-  if (xpEl) xpEl.textContent = `+${arenaFarmStats.xp.toLocaleString()} XP`;
-  if (drEl) drEl.textContent = `🎁 ${arenaFarmStats.drops}`;
+  const isBg = !!bgArenaAuto.running;
+  const totalW = arenaFarmStats.wins + Number(bgArenaAuto.wins || 0);
+  const totalL = arenaFarmStats.losses + Number(bgArenaAuto.losses || 0);
+  const totalDP = arenaFarmStats.dp + Number(bgArenaAuto.dp_earned || 0);
+  const totalXP = arenaFarmStats.xp + Number(bgArenaAuto.xp_earned || 0);
+  const totalDrops = arenaFarmStats.drops + Number(bgArenaAuto.drops || 0);
+  const activeAny = manualAutoOn || isBg;
+  const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+  const isPT = lang.startsWith('pt');
+  const isES = lang.startsWith('es');
 
-  // Keep persistent bottom dock synced with live Arena AUTO session stats
+  if (bar) {
+    bar.classList.toggle('hidden', !activeAny && (totalW + totalL) === 0);
+    const pill = document.getElementById('afbStatusPill');
+    if (pill) {
+      pill.textContent = activeAny
+        ? (isPT ? '🤖 FARMANDO' : (isES ? '🤖 FARMEANDO' : '🤖 FARMING'))
+        : (isPT ? '⏸ PAUSADO' : (isES ? '⏸ PAUSADO' : '⏸ PAUSED'));
+      pill.className = `pve-pill ${activeAny ? 'ok' : ''}`;
+    }
+    const rec = document.getElementById('afbRecord');
+    const dpEl = document.getElementById('afbDP');
+    const xpEl = document.getElementById('afbXP');
+    const drEl = document.getElementById('afbDrops');
+    if (rec) rec.textContent = `${totalW}W / ${totalL}L`;
+    if (dpEl) dpEl.textContent = `+${totalDP.toLocaleString()} DP`;
+    if (xpEl) xpEl.textContent = `+${totalXP.toLocaleString()} XP`;
+    if (drEl) drEl.textContent = `🎁 ${totalDrops}`;
+  }
+
+  // Keep persistent bottom dock synced with background Arena AUTO (parallel with any mode!)
   const dockText = document.getElementById('dockAutoText');
   const dockRec = document.getElementById('dockAutoRecord');
   const dockDP = document.getElementById('dockAutoDP');
   const dockDot = document.getElementById('dockAutoDot');
-  if (dockText || dockRec || dockDP) {
-    const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
-    const isPT = lang.startsWith('pt');
-    const isES = lang.startsWith('es');
-    if (dockText) {
-      dockText.textContent = manualAutoOn
-        ? (isPT ? '🤖 Arena AUTO: ATIVO' : (isES ? '🤖 Arena AUTO: ACTIVO' : '🤖 Arena AUTO: ON'))
-        : (isPT ? '⏸ Arena AUTO: Inativo' : (isES ? '⏸ Arena AUTO: Inactivo' : '⏸ Arena AUTO: OFF'));
+  const dockToggle = document.getElementById('dockAutoToggleBtn');
+  if (dockText) {
+    if (isBg) {
+      const opp = bgArenaAuto.current_opponent ? ` • ${bgArenaAuto.current_opponent} (T${bgArenaAuto.current_turn || 1})` : '';
+      dockText.textContent = (isPT ? '🤖 AUTO BG: ATIVO' : (isES ? '🤖 AUTO BG: ACTIVO' : '🤖 AUTO BG: ON')) + opp;
+    } else if (manualAutoOn) {
+      dockText.textContent = isPT ? '🤖 Arena AUTO: ATIVO' : (isES ? '🤖 Arena AUTO: ACTIVO' : '🤖 Arena AUTO: ON');
+    } else {
+      dockText.textContent = isPT ? '⏸ Arena AUTO: Inativo' : (isES ? '⏸ Arena AUTO: Inactivo' : '⏸ Arena AUTO: OFF');
     }
-    if (dockRec) {
-      dockRec.textContent = isPT
-        ? `${arenaFarmStats.wins}V / ${arenaFarmStats.losses}D`
-        : `${arenaFarmStats.wins}W / ${arenaFarmStats.losses}L`;
-    }
-    if (dockDP) dockDP.textContent = `+${arenaFarmStats.dp.toLocaleString()} DP`;
-    if (dockDot) dockDot.style.background = manualAutoOn ? '#4ade80' : '#a99f8b';
+  }
+  if (dockRec) {
+    dockRec.textContent = isPT ? `${totalW}V / ${totalL}D` : `${totalW}W / ${totalL}L`;
+  }
+  if (dockDP) dockDP.textContent = `+${totalDP.toLocaleString()} DP`;
+  if (dockDot) dockDot.style.background = activeAny ? '#4ade80' : '#a99f8b';
+  if (dockToggle) {
+    dockToggle.textContent = isBg
+      ? (isPT ? '⏹ PARAR AUTO' : (isES ? '⏹ PARAR AUTO' : '⏹ STOP AUTO'))
+      : (isPT ? '▶ AUTO BG' : (isES ? '▶ AUTO BG' : '▶ AUTO BG'));
+    dockToggle.className = isBg ? 'btn-red sm' : 'btn-gold sm';
   }
 };
 window.recordArenaFarmDuel = function (st) {

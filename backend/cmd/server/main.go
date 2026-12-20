@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221y",
+			"version":    "20261221z",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221z",
+					"date":    "2026-12-20",
+					"title":   "Parallel Background Arena AUTO",
+					"items": []string{
+						"Arena AUTO now runs in its own independent server-side slot (migration 029_arena_auto_slot), so you can duel in Story, Tower, Raid, Puzzles, or PvP while Arena AUTO keeps farming",
+						"Added Start/Stop AUTO toggle directly in the persistent bottom bar with live W/L, +DP, and current opponent/turn status",
+					},
+				},
 				{
 					"version": "20261221y",
 					"date":    "2026-12-20",
@@ -654,6 +663,9 @@ func main() {
 	p.Put("/trades/:id/cancel",   tradeH.CancelTrade)
 
 	p.Post("/duels/pve",              battleH.StartPvEDuel)
+	p.Get("/duels/pve/arena-auto/status", battleH.GetArenaAutoStatus)
+	p.Post("/duels/pve/arena-auto/start", battleH.StartArenaAuto)
+	p.Post("/duels/pve/arena-auto/stop", battleH.StopArenaAuto)
 	p.Get("/duels/pve/manual/active", battleH.GetActiveManualDuel)
 	p.Post("/duels/pve/manual/start", battleH.StartManualPvE)
 	p.Post("/duels/pve/manual/:id/auto-mode", battleH.SetManualAutoMode)

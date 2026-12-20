@@ -39,9 +39,12 @@ func (s *Service) setDuelAutoModeLocal(duelID string, autoMode bool) {
 	manualAutoMu.Unlock()
 }
 
-func (s *Service) saveActiveDuel(ctx context.Context, st *ManualDuelState, autoMode bool) {
+func (s *Service) saveActiveDuelWithSlot(ctx context.Context, st *ManualDuelState, autoMode bool, slot string) {
 	if s == nil || s.db == nil || st == nil || st.DuelID == "" || st.AccountID == "" || st.Finished {
 		return
+	}
+	if slot == "" {
+		slot = "interactive"
 	}
 	env := persistedDuelEnvelope{
 		State:      st,
@@ -60,16 +63,20 @@ func (s *Service) saveActiveDuel(ctx context.Context, st *ManualDuelState, autoM
 	saveCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
 	_, err = s.db.Exec(saveCtx, `
-		INSERT INTO active_manual_duels (duel_id, account_id, auto_mode, state_json, updated_at)
-		VALUES ($1::uuid, $2::uuid, $3, $4::jsonb, NOW())
+		INSERT INTO active_manual_duels (duel_id, account_id, auto_mode, slot, state_json, updated_at)
+		VALUES ($1::uuid, $2::uuid, $3, $4, $5::jsonb, NOW())
 		ON CONFLICT (duel_id) DO UPDATE SET
 			auto_mode = EXCLUDED.auto_mode,
 			state_json = EXCLUDED.state_json,
 			updated_at = NOW()`,
-		st.DuelID, st.AccountID, autoMode, raw)
+		st.DuelID, st.AccountID, autoMode, slot, raw)
 	if err != nil {
 		log.Printf("[duel-persist] save failed duel=%s err=%v", st.DuelID, err)
 	}
+}
+
+func (s *Service) saveActiveDuel(ctx context.Context, st *ManualDuelState, autoMode bool) {
+	s.saveActiveDuelWithSlot(ctx, st, autoMode, "interactive")
 }
 
 func (s *Service) deleteActiveDuel(ctx context.Context, duelID string) {
@@ -84,13 +91,20 @@ func (s *Service) deleteActiveDuel(ctx context.Context, duelID string) {
 	_, _ = s.db.Exec(delCtx, `DELETE FROM active_manual_duels WHERE duel_id = $1::uuid`, duelID)
 }
 
-func (s *Service) deleteAccountActiveDuels(ctx context.Context, accountID string) {
+func (s *Service) deleteAccountActiveDuelsBySlot(ctx context.Context, accountID, slot string) {
 	if s == nil || s.db == nil || accountID == "" {
 		return
 	}
+	if slot == "" {
+		slot = "interactive"
+	}
 	delCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	_, _ = s.db.Exec(delCtx, `DELETE FROM active_manual_duels WHERE account_id = $1::uuid`, accountID)
+	_, _ = s.db.Exec(delCtx, `DELETE FROM active_manual_duels WHERE account_id = $1::uuid AND slot = $2`, accountID, slot)
+}
+
+func (s *Service) deleteAccountActiveDuels(ctx context.Context, accountID string) {
+	s.deleteAccountActiveDuelsBySlot(ctx, accountID, "interactive")
 }
 
 func restoreEnvelope(raw []byte) (*ManualDuelState, error) {
@@ -157,7 +171,7 @@ func (s *Service) GetLatestActiveDuel(ctx context.Context, accountID string) (*M
 	err := s.db.QueryRow(loadCtx, `
 		SELECT state_json, auto_mode
 		FROM active_manual_duels
-		WHERE account_id = $1::uuid
+		WHERE account_id = $1::uuid AND slot = 'interactive'
 		ORDER BY updated_at DESC
 		LIMIT 1`, accountID).Scan(&raw, &autoMode)
 	if err != nil {

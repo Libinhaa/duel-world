@@ -1,0 +1,219 @@
+package battle
+
+import (
+	"context"
+	"log"
+	"sync"
+	"time"
+
+	"github.com/gofiber/fiber/v2"
+)
+
+// ArenaAutoStatus describes a player's independent background Arena AUTO farm loop.
+// It runs in parallel with any interactive duel (Story, Tower, Raid, Puzzles).
+type ArenaAutoStatus struct {
+	Running         bool   `json:"running"`
+	ZoneID          int    `json:"zone_id"`
+	DuelistID       string `json:"duelist_id,omitempty"`
+	Difficulty      string `json:"difficulty,omitempty"`
+	Wins            int    `json:"wins"`
+	Losses          int    `json:"losses"`
+	DPEarned        int64  `json:"dp_earned"`
+	XPEarned        int64  `json:"xp_earned"`
+	Drops           int    `json:"drops"`
+	CurrentDuelID   string `json:"current_duel_id,omitempty"`
+	CurrentOpponent string `json:"current_opponent,omitempty"`
+	CurrentTurn     int    `json:"current_turn,omitempty"`
+	CurrentPlayerLP int    `json:"current_player_lp,omitempty"`
+	CurrentOppLP    int    `json:"current_opp_lp,omitempty"`
+	LastOpponent    string `json:"last_opponent,omitempty"`
+	LastWon         bool   `json:"last_won,omitempty"`
+	StartedAt       int64  `json:"started_at,omitempty"`
+}
+
+type arenaAutoWorker struct {
+	mu     sync.Mutex
+	status ArenaAutoStatus
+	cancel context.CancelFunc
+}
+
+var (
+	arenaAutoMu      sync.Mutex
+	arenaAutoWorkers = map[string]*arenaAutoWorker{}
+)
+
+func (s *Service) StartArenaAuto(ctx context.Context, accountID string, req StartDuelRequest) (ArenaAutoStatus, error) {
+	if req.ZoneID <= 0 {
+		req.ZoneID = 1
+	}
+	// Ensure Arena AUTO is always a standard farmable Arena duel (never Story/Tower/Raid/Puzzle)
+	req.SubZoneID = 0
+
+	// Verify we can actually start a duel before spawning the background worker
+	firstDuel, err := s.startManualPvEWithSlot(ctx, accountID, req, "arena_auto", true)
+	if err != nil {
+		return ArenaAutoStatus{}, err
+	}
+
+	arenaAutoMu.Lock()
+	if old, ok := arenaAutoWorkers[accountID]; ok && old.cancel != nil {
+		old.cancel()
+	}
+	wCtx, cancel := context.WithCancel(context.Background())
+	w := &arenaAutoWorker{
+		cancel: cancel,
+		status: ArenaAutoStatus{
+			Running:         true,
+			ZoneID:          req.ZoneID,
+			DuelistID:       req.DuelistID,
+			Difficulty:      req.Difficulty,
+			CurrentDuelID:   firstDuel.DuelID,
+			CurrentOpponent: firstDuel.OpponentName,
+			CurrentTurn:     firstDuel.Turn,
+			CurrentPlayerLP: firstDuel.PlayerLP,
+			CurrentOppLP:    firstDuel.OpponentLP,
+			StartedAt:       time.Now().Unix(),
+		},
+	}
+	arenaAutoWorkers[accountID] = w
+	snap := w.status
+	arenaAutoMu.Unlock()
+
+	go s.runArenaAutoLoop(wCtx, accountID, w, req, firstDuel.DuelID)
+	return snap, nil
+}
+
+func (s *Service) runArenaAutoLoop(ctx context.Context, accountID string, w *arenaAutoWorker, req StartDuelRequest, initialDuelID string) {
+	duelID := initialDuelID
+	const maxStepsPerDuel = 250
+	for {
+		if ctx.Err() != nil {
+			return
+		}
+		if duelID == "" {
+			st, err := s.startManualPvEWithSlot(ctx, accountID, req, "arena_auto", true)
+			if err != nil {
+				log.Printf("[arena-auto] start failed acct=%s err=%v", accountID, err)
+				w.mu.Lock()
+				w.status.Running = false
+				w.mu.Unlock()
+				return
+			}
+			duelID = st.DuelID
+			w.mu.Lock()
+			w.status.CurrentDuelID = st.DuelID
+			w.status.CurrentOpponent = st.OpponentName
+			w.status.CurrentTurn = st.Turn
+			w.status.CurrentPlayerLP = st.PlayerLP
+			w.status.CurrentOppLP = st.OpponentLP
+			w.mu.Unlock()
+		}
+
+		for step := 0; step < maxStepsPerDuel; step++ {
+			if ctx.Err() != nil {
+				return
+			}
+			st, _, err := s.RunAutoDuelStep(ctx, accountID, duelID)
+			if err != nil {
+				log.Printf("[arena-auto] step failed acct=%s duel=%s err=%v", accountID, duelID, err)
+				duelID = ""
+				break
+			}
+			w.mu.Lock()
+			w.status.CurrentDuelID = st.DuelID
+			w.status.CurrentOpponent = st.OpponentName
+			w.status.CurrentTurn = st.Turn
+			w.status.CurrentPlayerLP = st.PlayerLP
+			w.status.CurrentOppLP = st.OpponentLP
+			if st.Finished {
+				w.status.LastOpponent = st.OpponentName
+				w.status.LastWon = st.PlayerWon
+				if st.PlayerWon {
+					w.status.Wins++
+				} else {
+					w.status.Losses++
+				}
+				w.status.DPEarned += st.DPAwarded
+				w.status.XPEarned += st.XPAwarded
+				if st.CardDropped != nil {
+					w.status.Drops++
+				}
+				w.status.CurrentDuelID = ""
+				w.mu.Unlock()
+				duelID = ""
+				break
+			}
+			w.mu.Unlock()
+
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(850 * time.Millisecond):
+			}
+		}
+
+		// Short breather between Arena AUTO matches
+		select {
+		case <-ctx.Done():
+			return
+		case <-time.After(1800 * time.Millisecond):
+		}
+	}
+}
+
+func (s *Service) StopArenaAuto(ctx context.Context, accountID string) ArenaAutoStatus {
+	arenaAutoMu.Lock()
+	w, ok := arenaAutoWorkers[accountID]
+	if ok {
+		if w.cancel != nil {
+			w.cancel()
+		}
+		w.mu.Lock()
+		w.status.Running = false
+		w.status.CurrentDuelID = ""
+		snap := w.status
+		w.mu.Unlock()
+		delete(arenaAutoWorkers, accountID)
+		arenaAutoMu.Unlock()
+		s.deleteAccountActiveDuelsBySlot(ctx, accountID, "arena_auto")
+		return snap
+	}
+	arenaAutoMu.Unlock()
+	s.deleteAccountActiveDuelsBySlot(ctx, accountID, "arena_auto")
+	return ArenaAutoStatus{Running: false}
+}
+
+func (s *Service) GetArenaAutoStatus(accountID string) ArenaAutoStatus {
+	arenaAutoMu.Lock()
+	w, ok := arenaAutoWorkers[accountID]
+	arenaAutoMu.Unlock()
+	if !ok {
+		return ArenaAutoStatus{Running: false}
+	}
+	w.mu.Lock()
+	snap := w.status
+	w.mu.Unlock()
+	return snap
+}
+
+func (h *Handler) GetArenaAutoStatus(c *fiber.Ctx) error {
+	accountID := c.Locals("account_id").(string)
+	return c.JSON(fiber.Map{"arena_auto": h.svc.GetArenaAutoStatus(accountID)})
+}
+
+func (h *Handler) StartArenaAuto(c *fiber.Ctx) error {
+	var req StartDuelRequest
+	_ = c.BodyParser(&req)
+	accountID := c.Locals("account_id").(string)
+	st, err := h.svc.StartArenaAuto(c.Context(), accountID, req)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(fiber.Map{"arena_auto": st})
+}
+
+func (h *Handler) StopArenaAuto(c *fiber.Ctx) error {
+	accountID := c.Locals("account_id").(string)
+	st := h.svc.StopArenaAuto(c.Context(), accountID)
+	return c.JSON(fiber.Map{"arena_auto": st})
+}
