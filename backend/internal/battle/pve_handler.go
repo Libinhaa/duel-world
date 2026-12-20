@@ -34,6 +34,15 @@ func (h *Handler) GetTower(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{"tower": st})
 }
 
+func (h *Handler) GetTowerLeaderboard(c *fiber.Ctx) error {
+	limit := c.QueryInt("limit", 50)
+	list, me, err := h.svc.GetTowerLeaderboard(c.Context(), c.Locals("account_id").(string), limit)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	return c.JSON(fiber.Map{"leaderboard": list, "my_rank": me, "season": 1})
+}
+
 func (h *Handler) FightTower(c *fiber.Ctx) error {
 	res, err := h.svc.FightTowerFloor(c.Context(), c.Locals("account_id").(string))
 	if err != nil {

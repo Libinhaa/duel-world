@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222h",
+			"version":    "20261222i",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222i",
+					"date":    "2026-12-20",
+					"title":   "Millennium Tower Competitive Leaderboard",
+					"items": []string{
+						"Added GET /api/v1/pve/tower/leaderboard ranking all active players by Best Floor, Current Floor, LP, and earliest clear time",
+						"Added Tower Ranking panel inside the Millennium Tower tab with Season 1 badge, personal position highlight, medals, and refresh button (ready for future reward campaigns)",
+					},
+				},
 				{
 					"version": "20261222h",
 					"date":    "2026-12-20",
@@ -748,6 +757,7 @@ func main() {
 	p.Get("/pve/duelists",            battleH.ListAnimeDuelists)
 	p.Post("/pve/sweep",              battleH.QuickSweep)
 	p.Get("/pve/tower",               battleH.GetTower)
+	p.Get("/pve/tower/leaderboard",   battleH.GetTowerLeaderboard)
 	p.Post("/pve/tower/fight",        battleH.FightTower)
 	p.Post("/pve/tower/duel",         battleH.StartTowerDuel)
 	p.Post("/pve/tower/blessing",     battleH.ChooseTowerBlessing)

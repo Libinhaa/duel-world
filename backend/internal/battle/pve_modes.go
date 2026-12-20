@@ -297,6 +297,93 @@ func TowerFloorOpponent(floor int) string {
 	return fmt.Sprintf("Millennium Sentinel F%d", floor)
 }
 
+// TowerLeaderboardEntry represents a player's competitive standing in the Millennium Tower.
+type TowerLeaderboardEntry struct {
+	Rank         int       `json:"rank"`
+	AccountID    string    `json:"account_id"`
+	Username     string    `json:"username"`
+	DuelistLevel int       `json:"duelist_level"`
+	RankTier     string    `json:"rank_tier"`
+	BestFloor    int       `json:"best_floor"`
+	CurrentFloor int       `json:"current_floor"`
+	CurrentLP    int       `json:"current_lp"`
+	UpdatedAt    time.Time `json:"updated_at"`
+}
+
+func (s *Service) GetTowerLeaderboard(ctx context.Context, accountID string, limit int) ([]TowerLeaderboardEntry, *TowerLeaderboardEntry, error) {
+	if limit < 1 || limit > 100 {
+		limit = 50
+	}
+	rows, err := s.db.Query(ctx, `
+		WITH ranked AS (
+			SELECT
+				ROW_NUMBER() OVER (ORDER BY tr.best_floor DESC, tr.current_floor DESC, tr.current_lp DESC, tr.updated_at ASC)::int AS rank,
+				a.id::text AS account_id,
+				a.username,
+				COALESCE(ap.duelist_level, 1) AS duelist_level,
+				COALESCE(ap.rank_tier, 'Rookie') AS rank_tier,
+				tr.best_floor,
+				tr.current_floor,
+				tr.current_lp,
+				tr.updated_at
+			FROM pve_tower_runs tr
+			JOIN accounts a ON a.id = tr.account_id
+			LEFT JOIN account_progression ap ON ap.account_id = a.id
+			WHERE tr.season = 1 AND a.is_banned = FALSE
+		)
+		SELECT rank, account_id, username, duelist_level, rank_tier, best_floor, current_floor, current_lp, updated_at
+		FROM ranked
+		ORDER BY rank ASC
+		LIMIT $1`, limit)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer rows.Close()
+
+	list := make([]TowerLeaderboardEntry, 0, limit)
+	var me *TowerLeaderboardEntry
+	for rows.Next() {
+		var e TowerLeaderboardEntry
+		if rows.Scan(&e.Rank, &e.AccountID, &e.Username, &e.DuelistLevel, &e.RankTier, &e.BestFloor, &e.CurrentFloor, &e.CurrentLP, &e.UpdatedAt) == nil {
+			list = append(list, e)
+			if e.AccountID == accountID {
+				cp := e
+				me = &cp
+			}
+		}
+	}
+
+	if me == nil && accountID != "" {
+		var e TowerLeaderboardEntry
+		err := s.db.QueryRow(ctx, `
+			WITH ranked AS (
+				SELECT
+					ROW_NUMBER() OVER (ORDER BY tr.best_floor DESC, tr.current_floor DESC, tr.current_lp DESC, tr.updated_at ASC)::int AS rank,
+					a.id::text AS account_id,
+					a.username,
+					COALESCE(ap.duelist_level, 1) AS duelist_level,
+					COALESCE(ap.rank_tier, 'Rookie') AS rank_tier,
+					tr.best_floor,
+					tr.current_floor,
+					tr.current_lp,
+					tr.updated_at
+				FROM pve_tower_runs tr
+				JOIN accounts a ON a.id = tr.account_id
+				LEFT JOIN account_progression ap ON ap.account_id = a.id
+				WHERE tr.season = 1 AND a.is_banned = FALSE
+			)
+			SELECT rank, account_id, username, duelist_level, rank_tier, best_floor, current_floor, current_lp, updated_at
+			FROM ranked
+			WHERE account_id = $1`, accountID).Scan(
+			&e.Rank, &e.AccountID, &e.Username, &e.DuelistLevel, &e.RankTier, &e.BestFloor, &e.CurrentFloor, &e.CurrentLP, &e.UpdatedAt,
+		)
+		if err == nil {
+			me = &e
+		}
+	}
+	return list, me, nil
+}
+
 func (s *Service) GetTowerStatus(ctx context.Context, accountID string) (*TowerStatus, error) {
 	_, _ = s.db.Exec(ctx, `INSERT INTO pve_tower_runs (account_id, season) VALUES ($1, 1) ON CONFLICT DO NOTHING`, accountID)
 	var st TowerStatus

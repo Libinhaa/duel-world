@@ -191,10 +191,65 @@
     }
   }
 
+  async function loadTowerLeaderboard() {
+    const box = $('towerLeaderboardBox');
+    const pill = $('towerMyRankPill');
+    if (!box) return;
+    try {
+      const { leaderboard, my_rank } = await api('/pve/tower/leaderboard?limit=50');
+      const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+      const isPT = lang.startsWith('pt');
+      const isES = lang.startsWith('es');
+      const tr = (en, pt, es) => isPT ? pt : (isES ? es : en);
+
+      if (pill) {
+        pill.textContent = my_rank
+          ? `${tr('Your Rank:', 'Sua posição:', 'Tu puesto:')} #${my_rank.rank} (F${my_rank.best_floor})`
+          : `${tr('Your Rank:', 'Sua posição:', 'Tu puesto:')} —`;
+      }
+      if (!leaderboard || !leaderboard.length) {
+        box.innerHTML = `<div class="muted" style="font-size:0.84rem;">${tr('No players on the Tower leaderboard yet.', 'Nenhum jogador no ranking da Torre ainda.', 'Aún no hay jugadores en el ranking de la Torre.')}</div>`;
+        return;
+      }
+      const medal = (r) => r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : `#${r}`;
+      const meId = (typeof currentAccountId !== 'undefined') ? currentAccountId : '';
+      box.innerHTML = `
+        <table style="width:100%;border-collapse:collapse;font-size:0.84rem;">
+          <thead>
+            <tr style="text-align:left;color:var(--gold);border-bottom:1px solid rgba(244,210,122,0.28);">
+              <th style="padding:8px 6px;">#</th>
+              <th style="padding:8px 6px;">${tr('Duelist', 'Duelista', 'Duelista')}</th>
+              <th style="padding:8px 6px;">${tr('Best Floor', 'Recorde', 'Récord')}</th>
+              <th style="padding:8px 6px;">${tr('Current', 'Atual', 'Actual')}</th>
+              <th style="padding:8px 6px;">LP</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${leaderboard.map(row => {
+              const isMe = meId && row.account_id === meId;
+              return `<tr style="border-bottom:1px solid rgba(255,255,255,0.06);${isMe ? 'background:rgba(244,210,122,0.12);' : ''}">
+                <td style="padding:8px 6px;font-weight:800;color:${row.rank <= 3 ? 'var(--gold-bright)' : 'inherit'};">${medal(row.rank)}</td>
+                <td style="padding:8px 6px;"><strong>${escapeHtml(row.username)}</strong>${isMe ? ' <span class="pve-pill hot" style="font-size:0.65rem;">VOCÊ</span>' : ''}<div class="muted" style="font-size:0.72rem;">${escapeHtml(row.rank_tier)} • Lv.${row.duelist_level}</div></td>
+                <td style="padding:8px 6px;font-weight:800;color:var(--cyan);">F${row.best_floor}</td>
+                <td style="padding:8px 6px;">F${row.current_floor}</td>
+                <td style="padding:8px 6px;color:var(--green);">${Number(row.current_lp || 0).toLocaleString()}</td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      `;
+    } catch (e) {
+      box.innerHTML = `<div class="muted" style="font-size:0.84rem;">${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+  $('towerLeaderboardRefreshBtn')?.addEventListener('click', loadTowerLeaderboard);
+
   async function loadPveTower() {
     try {
       const { tower } = await api('/pve/tower');
       renderTower(tower);
+      loadTowerLeaderboard();
     } catch (e) { toast(e.message); }
   }
 
