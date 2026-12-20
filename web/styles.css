@@ -2621,3 +2621,278 @@ button:disabled {
     animation: none !important;
   }
 }
+
+
+/* ============================================================================
+   AUTHENTIC TCG HUD OVERHAUL — ANTIQUE BRONZE, WARM STONE & REAL ART TEXTURES
+   Replaces generic neon/cyan "AI dashboard" look with grounded game materials,
+   tighter layout density, and real artwork from web/assets/.
+   ============================================================================ */
+:root {
+  --bg: #0f0d0a;
+  --obsidian: rgba(20, 17, 13, 0.92);
+  --steel: rgba(31, 26, 20, 0.95);
+  --armor-hi: rgba(45, 37, 27, 0.95);
+  --border-gold: rgba(205, 162, 74, 0.55);
+  --border-cyan: rgba(168, 139, 88, 0.42);
+  --border-shadow: rgba(132, 96, 152, 0.45);
+  --border: rgba(145, 120, 78, 0.34);
+  --text: #f3ecdd;
+  --muted: #a69982;
+  --gold: #cfa146;
+  --gold-bright: #f2cf78;
+  --gold-deep: #7f5d1e;
+  --cyan: #d6b66f;
+  --cyan-deep: #8f6e2d;
+  --green: #16a34a;
+  --red: #dc2626;
+  --purple: #9b6fd1;
+}
+
+/* Let the real arena artwork breathe instead of burying it under black/cyan */
+.arena-backdrop {
+  background:
+    linear-gradient(180deg, rgba(12, 10, 7, 0.48) 0%, rgba(12, 10, 7, 0.62) 55%, rgba(10, 8, 6, 0.86) 100%),
+    url('assets/bg-arena.jpg') center/cover no-repeat !important;
+  filter: saturate(1.08) contrast(1.06) brightness(0.88) !important;
+}
+
+/* Kill distracting "AI glow" animations */
+.hud-topbar.ygo-hud::before,
+.hud-millennium-eye svg,
+.hud-crest-wrap::before,
+.hud-rank-plate::after,
+.cur-plate::after,
+.lp-fill::after,
+.lp-fill.opp::after {
+  animation: none !important;
+}
+.hud-crest-wrap::before,
+.hud-holo-line {
+  display: none !important;
+}
+
+/* ---------- TOP BAR: Compact Carved Bronze Header with Custom Art Texture ---------- */
+.hud-topbar.ygo-hud {
+  padding: 6px 14px !important;
+  gap: 8px !important;
+  background:
+    linear-gradient(90deg, rgba(16, 12, 8, 0.72) 0%, rgba(20, 16, 11, 0.56) 50%, rgba(16, 12, 8, 0.72) 100%),
+    url('assets/hud-banner-bg.jpg') center/cover no-repeat !important;
+  border-bottom: 2px solid #8a6727 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(242, 207, 120, 0.28),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.8),
+    0 6px 18px rgba(0, 0, 0, 0.72) !important;
+}
+.hud-topbar.ygo-hud::before {
+  height: 1px !important;
+  background: linear-gradient(90deg, transparent, #d4a84f 50%, transparent) !important;
+  opacity: 0.65 !important;
+}
+
+/* Duelist Avatar Crest — grounded brass frame */
+.hud-crest-wrap {
+  width: 42px !important;
+  height: 42px !important;
+  filter: none !important;
+}
+.hud-avatar-img {
+  inset: 4px !important;
+  width: 34px !important;
+  height: 34px !important;
+  border: 2px solid #cfa146 !important;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.75) !important;
+}
+.xp-ring-bg { stroke: rgba(243, 236, 221, 0.14) !important; stroke-width: 2.8 !important; }
+.xp-ring-fg { stroke: #e3b959 !important; stroke-width: 2.8 !important; filter: none !important; }
+.hud-lvl-tag {
+  background: linear-gradient(180deg, #f2cf78, #9e7121) !important;
+  color: #1a1204 !important;
+  border: 1px solid #fae4a6 !important;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.7) !important;
+}
+.hud-username {
+  color: #faf3e3 !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9) !important;
+}
+.hud-id-tag {
+  color: #bfb095 !important;
+  background: rgba(15, 12, 8, 0.75) !important;
+  border: 1px solid rgba(168, 139, 88, 0.3) !important;
+}
+.xp-bar-bg {
+  height: 5px !important;
+  background: #0d0a07 !important;
+  border: 1px solid rgba(168, 139, 88, 0.38) !important;
+}
+.xp-bar-fill {
+  background: linear-gradient(90deg, #9b6f1e, #f2cf78) !important;
+  box-shadow: none !important;
+}
+
+/* Rank Plate — compact carved emblem */
+.hud-rank-plate {
+  padding: 4px 12px !important;
+  background: linear-gradient(180deg, rgba(44, 34, 21, 0.92), rgba(22, 17, 11, 0.96)) !important;
+  border: 1px solid #a88234 !important;
+  border-radius: 4px !important;
+  clip-path: none !important;
+  box-shadow: inset 0 1px 0 rgba(242, 207, 120, 0.22), 0 2px 8px rgba(0, 0, 0, 0.55) !important;
+}
+.rank-title {
+  color: #f2cf78 !important;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85) !important;
+}
+
+/* Currency Plates — tight metallic chips */
+.hud-currencies { gap: 5px !important; }
+.cur-plate {
+  padding: 3px 9px 3px 7px !important;
+  background: linear-gradient(180deg, rgba(35, 28, 20, 0.94), rgba(18, 14, 10, 0.96)) !important;
+  border: 1px solid rgba(168, 139, 88, 0.4) !important;
+  border-radius: 4px !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.1), 0 2px 5px rgba(0, 0, 0, 0.5) !important;
+}
+.cur-plate::before { width: 2px !important; }
+.cur-plate.dp { border-color: rgba(212, 168, 79, 0.55) !important; color: #fce8b2 !important; }
+.cur-plate.sc { border-color: rgba(125, 179, 214, 0.52) !important; color: #dceefa !important; }
+.cur-plate.sc::before { background: #6ea8cf !important; }
+.cur-plate.dust { border-color: rgba(205, 152, 74, 0.5) !important; color: #f6e0b3 !important; }
+.cur-plate.ess { border-color: rgba(155, 111, 209, 0.5) !important; color: #e9ddf8 !important; }
+.cur-plate.ess::before { background: #9b6fd1 !important; }
+
+.vip-hud-badge {
+  background: linear-gradient(180deg, #5a4218, #33240b) !important;
+  border: 1px solid #cfa146 !important;
+  color: #f7dc8c !important;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 163, 0.25) !important;
+}
+.pass-badge {
+  background: linear-gradient(180deg, #4b2d6d, #2b1842) !important;
+  border: 1px solid #9b6fd1 !important;
+  color: #f0e6fb !important;
+  box-shadow: none !important;
+}
+.icon-btn {
+  width: 31px !important;
+  height: 31px !important;
+  border-radius: 5px !important;
+  background: linear-gradient(180deg, #2d251b, #17130d) !important;
+  border: 1px solid rgba(168, 139, 88, 0.42) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 200, 0.08) !important;
+}
+.icon-btn:hover {
+  border-color: #f2cf78 !important;
+  box-shadow: none !important;
+}
+
+/* ---------- SIDEBAR: Tighter, Wood/Stone Game Rail ---------- */
+.sidebar {
+  width: 204px !important;
+  padding: 10px 8px 64px !important;
+  gap: 2px !important;
+  background:
+    linear-gradient(180deg, rgba(20, 16, 12, 0.94) 0%, rgba(12, 9, 7, 0.96) 100%) !important;
+  border-right: 1px solid rgba(168, 139, 88, 0.32) !important;
+  box-shadow: 4px 0 18px rgba(0, 0, 0, 0.5) !important;
+}
+.sidebar-head {
+  padding: 2px 6px 7px !important;
+  border-bottom: 1px solid rgba(168, 139, 88, 0.25) !important;
+}
+.sidebar-brand { color: #d4a84f !important; }
+.nav-group-label {
+  color: #8f8069 !important;
+  padding: 6px 6px 2px !important;
+  border-top: 1px solid rgba(168, 139, 88, 0.14) !important;
+}
+.side-btn {
+  padding: 7px 9px !important;
+  border-radius: 4px !important;
+}
+.side-btn:hover {
+  background: rgba(207, 161, 70, 0.12) !important;
+  border-color: rgba(207, 161, 70, 0.28) !important;
+  color: #fff6e0 !important;
+}
+.side-btn.active {
+  background: linear-gradient(90deg, rgba(207, 161, 70, 0.26), rgba(45, 34, 20, 0.72)) !important;
+  border-color: rgba(212, 168, 79, 0.58) !important;
+  color: #f7dc8c !important;
+  box-shadow: inset 3px 0 0 #f2cf78 !important;
+}
+.side-btn.active .si { color: #f2cf78 !important; filter: none !important; }
+
+/* ---------- PANELS & MAIN VIEWPORT: Tighter Spacing, Zero Dead Space ---------- */
+.main-viewport {
+  padding: 12px 14px !important;
+}
+.chamfer-panel {
+  padding: 12px 14px !important;
+  clip-path: none !important;
+  border-radius: 6px !important;
+  background:
+    linear-gradient(180deg, rgba(20, 16, 12, 0.84) 0%, rgba(12, 10, 8, 0.92) 100%),
+    url('assets/hud-banner-bg.jpg') center top/cover no-repeat !important;
+  border: 1px solid rgba(168, 139, 88, 0.38) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(242, 207, 120, 0.12),
+    0 8px 24px rgba(0, 0, 0, 0.55) !important;
+}
+.chamfer-panel::before {
+  left: 0 !important;
+  height: 2px !important;
+  background: linear-gradient(90deg, #b88b35 0%, #f2cf78 45%, rgba(184, 139, 53, 0.18) 100%) !important;
+  opacity: 0.75 !important;
+}
+.panel-title {
+  color: #f2cf78 !important;
+  margin: 0 0 10px !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85) !important;
+}
+
+/* Primary Buttons — embossed brass & slate */
+.btn-gold {
+  background: linear-gradient(180deg, #f2cf78 0%, #c89635 55%, #8f6418 100%) !important;
+  color: #171003 !important;
+  border: 1px solid #fae4a6 !important;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 224, 0.5), 0 3px 8px rgba(0, 0, 0, 0.45) !important;
+}
+.btn-cyan {
+  background: linear-gradient(180deg, #4b6e87 0%, #2f4b61 55%, #1d3142 100%) !important;
+  color: #f0f6fa !important;
+  border: 1px solid #7ea6c4 !important;
+  box-shadow: inset 0 1px 0 rgba(220, 238, 250, 0.25), 0 3px 8px rgba(0, 0, 0, 0.45) !important;
+}
+
+/* Duel Stage — rich real artwork backdrop directly inside the arena */
+.duel-stage {
+  background:
+    linear-gradient(180deg, rgba(12, 10, 8, 0.55) 0%, rgba(14, 11, 8, 0.42) 50%, rgba(10, 8, 6, 0.72) 100%),
+    url('assets/bg-arena.jpg') center/cover no-repeat !important;
+  border: 1px solid rgba(190, 148, 68, 0.55) !important;
+  box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.7), 0 10px 30px rgba(0, 0, 0, 0.65) !important;
+}
+.lp-gauge {
+  background: #0d0a07 !important;
+  border: 1px solid #9e7932 !important;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.85) !important;
+}
+.lp-fill {
+  background: linear-gradient(180deg, #22c55e, #15803d) !important;
+  box-shadow: none !important;
+}
+.lp-fill.opp {
+  background: linear-gradient(180deg, #ef4444, #991b1b) !important;
+  box-shadow: none !important;
+}
+.duel-log {
+  background: rgba(12, 10, 7, 0.92) !important;
+  border: 1px solid rgba(168, 139, 88, 0.35) !important;
+}
+
+/* Dense grid spacing to remove empty gaps */
+.grid-2 { gap: 12px !important; }
+.stack { gap: 8px !important; }
+.btn-row { gap: 6px !important; }
