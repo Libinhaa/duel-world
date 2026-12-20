@@ -139,12 +139,25 @@ func main() {
 
 	api := app.Group("/api/v1")
 
+	// Public Season Banlist & Format Rules endpoint
+	api.Get("/seasons/rules", cardH.GetSeasonRules)
+
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220y",
+			"version":    "20261220z",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261220z",
+					"date":    "2026-12-20",
+					"title":   "Season-Based Banlist Rules & Starter Deck Fix",
+					"items": []string{
+						"Replaced modern TCG Forbidden checks with a Season-based format ruleset (Season 1 Duel Monsters, Season 2 GX, Season 3 5D's)",
+						"Fixed all 4 original Starter Decks (Yugi SDY, Kaiba SDK, Joey SDJ, Pegasus SDP) so Change of Heart, Graceful Charity & classic staples are legally playable at 1 copy in Season 1",
+						"Added public GET /api/v1/seasons/rules endpoint & synced effective ban_status across Deck Save, ListDecks & Card Codex",
+					},
+				},
 				{
 					"version": "20261220y",
 					"date":    "2026-12-20",

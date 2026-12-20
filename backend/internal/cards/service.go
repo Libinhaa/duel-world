@@ -62,6 +62,7 @@ func (s *Service) ListCards(ctx context.Context, archetype, attribute, cardType,
 		return nil, 0, err
 	}
 	defer rows.Close()
+	activeSeason := s.GetActiveSeason(ctx)
 	var out []Card
 	for rows.Next() {
 		var c Card
@@ -71,6 +72,7 @@ func (s *Service) ListCards(ctx context.Context, archetype, attribute, cardType,
 			&c.ImageURL, &c.ImageSmall, &c.ImageArt, &c.IsInPool, &c.SeasonAdded, &c.SyncedAt); err != nil {
 			return nil, 0, err
 		}
+		c.BanStatus = EffectiveBanStatus(activeSeason, c.Name, c.BanStatus)
 		out = append(out, c)
 	}
 	if err := rows.Err(); err != nil {

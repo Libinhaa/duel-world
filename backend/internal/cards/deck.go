@@ -41,6 +41,7 @@ func (s *Service) ListDecks(ctx context.Context, accountID string) ([]Deck, erro
 		decks = append(decks, d)
 	}
 
+	activeSeason := s.GetActiveSeason(ctx)
 	for i := range decks {
 		dcRows, err := s.db.Query(ctx, `
 			SELECT dc.card_id, dc.zone, dc.quantity, dc.position,
@@ -69,6 +70,7 @@ func (s *Service) ListDecks(ctx context.Context, accountID string) ([]Deck, erro
 				return nil, err
 			}
 			dc.Card.ID = dc.CardID
+			dc.Card.BanStatus = EffectiveBanStatus(activeSeason, dc.Card.Name, dc.Card.BanStatus)
 			decks[i].Cards = append(decks[i].Cards, dc)
 		}
 		dcRows.Close()
@@ -134,35 +136,37 @@ func (s *Service) SaveDeck(ctx context.Context, accountID string, deckID string,
 		return nil, fmt.Errorf("side deck max is 15 cards (got %d)", sideCount)
 	}
 
-	// Verify ownership, Extra Deck segregation, and ban list status for every card
+	// Verify ownership, Extra Deck segregation, and Season-based ban list status for every card
+	activeSeason := s.GetActiveSeason(ctx)
 	cardTypes := make(map[int64]string, len(totalByCard))
 	for cardID, needed := range totalByCard {
 		var owned int
-		var banStatus, cardType string
+		var cardName, banStatus, cardType string
 		err := s.db.QueryRow(ctx, `
-			SELECT COALESCE(SUM(pc.quantity), 0), c.ban_status, c.card_type
+			SELECT COALESCE(SUM(pc.quantity), 0), c.name, c.ban_status, c.card_type
 			FROM cards c
 			LEFT JOIN player_cards pc ON pc.card_id = c.id AND pc.account_id = $1
 			WHERE c.id = $2
-			GROUP BY c.ban_status, c.card_type`, accountID, cardID,
-		).Scan(&owned, &banStatus, &cardType)
+			GROUP BY c.name, c.ban_status, c.card_type`, accountID, cardID,
+		).Scan(&owned, &cardName, &banStatus, &cardType)
 		if err != nil {
 			return nil, fmt.Errorf("card %d not found", cardID)
 		}
 		cardTypes[cardID] = cardType
 		if owned < needed {
-			return nil, fmt.Errorf("insufficient copies of card %d (own %d, need %d)", cardID, owned, needed)
+			return nil, fmt.Errorf("insufficient copies of %s (own %d, need %d)", cardName, owned, needed)
 		}
-		switch banStatus {
+		effStatus := EffectiveBanStatus(activeSeason, cardName, banStatus)
+		switch effStatus {
 		case "Forbidden":
-			return nil, fmt.Errorf("card %d is Forbidden", cardID)
+			return nil, fmt.Errorf("%s is Forbidden in Season %d", cardName, activeSeason)
 		case "Limited":
 			if needed > 1 {
-				return nil, fmt.Errorf("card %d is Limited to 1 copy", cardID)
+				return nil, fmt.Errorf("%s is Limited to 1 copy in Season %d", cardName, activeSeason)
 			}
 		case "Semi-Limited":
 			if needed > 2 {
-				return nil, fmt.Errorf("card %d is Semi-Limited to 2 copies", cardID)
+				return nil, fmt.Errorf("%s is Semi-Limited to 2 copies in Season %d", cardName, activeSeason)
 			}
 		}
 	}

@@ -141,6 +141,15 @@ func (h *Handler) ClaimStarterDeck(c *fiber.Ctx) error {
 	return c.Status(fiber.StatusCreated).JSON(fiber.Map{"deck": deck})
 }
 
+func (h *Handler) GetSeasonRules(c *fiber.Ctx) error {
+	activeSeason := h.svc.GetActiveSeason(c.Context())
+	return c.JSON(fiber.Map{
+		"active_season": activeSeason,
+		"active_rules":  FindSeasonRuleset(activeSeason),
+		"seasons":       SeasonRulesCatalog,
+	})
+}
+
 func (h *Handler) DeleteDeck(c *fiber.Ctx) error {
 	if err := h.svc.DeleteDeck(c.Context(), c.Locals("account_id").(string), c.Params("id")); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
