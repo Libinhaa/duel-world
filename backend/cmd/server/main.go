@@ -155,9 +155,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221m",
+			"version":    "20261221n",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221n",
+					"date":    "2026-12-20",
+					"title":   "Offline Farm Timed-VIP Integration & UI Polish",
+					"items": []string{
+						"Enforced time-based VIP expiry (vip_expires_at) inside farming.GetFarmStatus so offline speed, cap & DP bonuses accurately reflect active VIP",
+						"Added live VIP Bonus pill in the Expedition hero (one-click link to Shop for Free players)",
+						"Cleaned up Expedition copy & fixed legacy CP -> Dust label",
+					},
+				},
 				{
 					"version": "20261221m",
 					"date":    "2026-12-20",

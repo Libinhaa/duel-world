@@ -191,8 +191,15 @@ func (s *Service) GetFarmStatus(ctx context.Context, accountID string) (*FarmSta
 		}, nil
 	}
 
-	var vipLvl int
-	_ = s.db.QueryRow(ctx, `SELECT vip_level FROM player_vip WHERE account_id = $1`, accountID).Scan(&vipLvl)
+	var vipLvl, vipPts int
+	var vipExp *time.Time
+	_ = s.db.QueryRow(ctx, `SELECT vip_level, vip_points, vip_expires_at FROM player_vip WHERE account_id = $1`, accountID).Scan(&vipLvl, &vipPts, &vipExp)
+	// Enforce time-based VIP expiry (legacy accounts without expiry keep points-based tier)
+	if vipExp != nil && time.Now().After(*vipExp) {
+		vipLvl = 0
+	} else if vipExp == nil && vipPts < 100 {
+		vipLvl = 0
+	}
 	vipSpeed, vipCap, _, dpPct := vipProfile(vipLvl)
 
 	// Respect expired boost while honoring live VIP speed & cap upgrades

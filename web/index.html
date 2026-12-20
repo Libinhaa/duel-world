@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;800;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spectral+SC:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261221m" />
+  <link rel="stylesheet" href="styles.css?v=20261221n" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -576,9 +576,10 @@
                 <div class="mode-kicker">DUELIST KINGDOM</div>
                 <div class="row-between" style="flex-wrap:wrap;gap:8px;margin:4px 0 6px;">
                   <h2 class="panel-title" id="farmHeroTitle" style="margin:0;font-size:1.35rem;">🏰 DUELIST KINGDOM EXPEDITION</h2>
-                  <span id="farmSpotlightBadge" class="pve-pill hot hidden">🔥 WEEKLY 2x SPOTLIGHT (+50% DP &amp; 2x DROPS)</span>
+                  <span id="farmSpotlightBadge" class="pve-pill hot hidden">🔥 2x SPOTLIGHT</span>
+                  <span id="farmVipBonusPill" class="pve-pill ok hidden"></span>
                 </div>
-                <div id="farmStatusBox" class="muted" style="font-size:0.86rem;">No active Expedition — deploy to a Duelist Kingdom Act below to earn DP, Card Dust, Shadow Essence, XP &amp; Cards while offline.</div>
+                <div id="farmStatusBox" class="muted" style="font-size:0.86rem;">No active Expedition — deploy to a region below to earn DP, Dust, Essence, XP &amp; Cards offline.</div>
               </div>
               <div class="btn-row" style="flex-wrap:wrap;align-items:center;">
                 <button type="button" class="btn-gold" id="collectFarmBtn">🌾 COLLECT REWARDS</button>
@@ -606,7 +607,7 @@
                 </div>
                 <div class="farm-loot-tile dust">
                   <span class="flt-lbl">CARD DUST</span>
-                  <strong id="farmPendDust">+0 CP</strong>
+                  <strong id="farmPendDust">+0 Dust</strong>
                   <small id="farmRateDust">0 /hr</small>
                 </div>
                 <div class="farm-loot-tile ess">
@@ -642,10 +643,10 @@
           <div class="chamfer-panel" style="margin-top:16px;">
             <div class="row-between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
               <div>
-                <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:1rem;">🗺️ DUELIST KINGDOM SAGA — EXPEDITION ACTS (I–V)</h3>
-                <div class="muted" style="font-size:0.76rem;margin-top:2px;">Explore Pegasus's island from the S.S. Duelist voyage to the Castle Sanctum. Switching regions automatically collects your accrued loot!</div>
+                <h3 class="cinzel" style="margin:0;color:var(--gold-bright);font-size:1rem;">🗺️ DUELIST KINGDOM — ACTS I–V</h3>
+                <div class="muted" style="font-size:0.76rem;margin-top:2px;">Collect every 30 min • Switching regions auto-collects pending loot.</div>
               </div>
-              <span class="pve-pill hot">🔥 Weekly Spotlight: +50% DP &amp; 2x Card Drops</span>
+              <span class="pve-pill hot">🔥 Spotlight: +50% DP &amp; 2x Drops</span>
             </div>
             <div id="zonesList" class="idle-zones-grid"></div>
           </div>
@@ -1553,7 +1554,7 @@
       <div class="row-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:8px;">
           <h3 id="changelogTitle" class="panel-title" style="margin:0;">📜 PATCH NOTES &amp; CHANGELOG</h3>
-          <span class="pve-pill hot" id="changelogVerBadge">v20261221m</span>
+          <span class="pve-pill hot" id="changelogVerBadge">v20261221n</span>
         </div>
         <div class="btn-row" style="gap:6px;">
           <button type="button" class="btn-gold sm" id="changelogHardRefreshBtn">🔄 Hard Refresh</button>
@@ -1564,18 +1565,18 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=20261221m"></script>
-  <script src="fx.js?v=20261221m"></script>
-  <script src="app.js?v=20261221m"></script>
-  <script src="deckmgr.js?v=20261221m"></script>
-  <script src="pve.js?v=20261221m"></script>
-  <script src="vip.js?v=20261221m"></script>
-  <script src="livepvp.js?v=20261221m"></script>
-  <script src="social.js?v=20261221m"></script>
-  <script src="tournaments.js?v=20261221m"></script>
-  <script src="updates.js?v=20261221m"></script>
-  <script src="tutorial.js?v=20261221m"></script>
-  <script src="arena_controls.js?v=20261221m"></script>
-  <script src="timers.js?v=20261221m"></script>
+  <script src="i18n.js?v=20261221n"></script>
+  <script src="fx.js?v=20261221n"></script>
+  <script src="app.js?v=20261221n"></script>
+  <script src="deckmgr.js?v=20261221n"></script>
+  <script src="pve.js?v=20261221n"></script>
+  <script src="vip.js?v=20261221n"></script>
+  <script src="livepvp.js?v=20261221n"></script>
+  <script src="social.js?v=20261221n"></script>
+  <script src="tournaments.js?v=20261221n"></script>
+  <script src="updates.js?v=20261221n"></script>
+  <script src="tutorial.js?v=20261221n"></script>
+  <script src="arena_controls.js?v=20261221n"></script>
+  <script src="timers.js?v=20261221n"></script>
 </body>
 </html>

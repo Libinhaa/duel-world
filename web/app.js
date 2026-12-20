@@ -376,7 +376,7 @@ function tickFarmDock() {
 
   const setText = (id, txt) => setStableText(document.getElementById(id), txt);
   setText('farmPendDP', `+${pendDP.toLocaleString()} DP`);
-  setText('farmPendDust', `+${pendDust.toLocaleString()} CP`);
+  setText('farmPendDust', `+${pendDust.toLocaleString()} Dust`);
   setText('farmPendEss', `+${pendEss.toLocaleString()} ESS`);
   setText('farmPendXP', `+${pendXP.toLocaleString()} XP`);
   setText('farmPendCards', `${guarCards} (${nextCardPct}%)`);
@@ -385,6 +385,21 @@ function tickFarmDock() {
   setText('farmRateEss', `${essPerHr} /hr`);
   setText('farmRateXP', `${xpPerHr.toLocaleString()} /hr`);
   setText('farmRateCards', `${cardsPerHr} /hr`);
+
+  const vipPill = document.getElementById('farmVipBonusPill');
+  if (vipPill) {
+    const vl = st?.session?.vip_level || 0;
+    vipPill.classList.remove('hidden');
+    if (vl > 0) {
+      setStableText(vipPill, `👑 VIP ${vl}: +${st?.session?.vip_dp_bonus_pct || 0}% DP`);
+      vipPill.onclick = null;
+      vipPill.style.cursor = 'default';
+    } else {
+      setStableText(vipPill, '👑 VIP Bonus');
+      vipPill.style.cursor = 'pointer';
+      vipPill.onclick = () => switchTab('store');
+    }
+  }
 }
 setInterval(tickFarmDock, 1000);
 
