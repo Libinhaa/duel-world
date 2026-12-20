@@ -155,9 +155,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221o",
+			"version":    "20261221p",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221p",
+					"date":    "2026-12-20",
+					"title":   "Removed Farm Sidebar Entry",
+					"items": []string{
+						"Removed the standalone Farm entry from the left sidebar menu now that continuous auto-farming runs directly inside the Duel Arena",
+					},
+				},
 				{
 					"version": "20261221o",
 					"date":    "2026-12-20",
