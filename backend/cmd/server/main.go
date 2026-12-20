@@ -142,9 +142,20 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220s",
+			"version":    "20261220t",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261220t",
+					"date":    "2026-12-20",
+					"title":   "Tournament Refunds, Private Room Security & Tower Polish",
+					"items": []string{
+						"Added Leave and Cancel endpoints for open Community Mini-Tournaments with full atomic DP refunds",
+						"Added double-submit guard on Tournament creation and refund buttons inside the bracket modal",
+						"Verified participant membership on private 1v1 Friendly rooms to prevent room sniping",
+						"Disabled Millennium Tower Fight button above floor 50 & replaced whole-page scroll hijack with container scroll",
+					},
+				},
 				{
 					"version": "20261220s",
 					"date":    "2026-12-20",
@@ -403,10 +414,12 @@ func main() {
 	p.Get("/social/notifications",     socialH.GetNotifications)
 
 	// Community Mini-Tournaments (4 or 8 players, DP prize pools)
-	p.Get("/tournaments",          tournH.List)
-	p.Get("/tournaments/:id",      tournH.Get)
-	p.Post("/tournaments",         tournH.Create)
-	p.Post("/tournaments/:id/join", tournH.Join)
+	p.Get("/tournaments",            tournH.List)
+	p.Get("/tournaments/:id",        tournH.Get)
+	p.Post("/tournaments",           tournH.Create)
+	p.Post("/tournaments/:id/join",   tournH.Join)
+	p.Post("/tournaments/:id/leave",  tournH.Leave)
+	p.Post("/tournaments/:id/cancel", tournH.Cancel)
 
 	// Store, Duel Pass & VIP Center
 	p.Get("/store/catalog",        monH.GetCatalog)

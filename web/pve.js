@@ -157,7 +157,7 @@
     }
     const sancBox = $('towerSanctuaryBox');
     if (sancBox) sancBox.classList.toggle('hidden', !t.pending_sanctuary);
-    if ($('towerFightBtn')) $('towerFightBtn').disabled = !!t.pending_sanctuary;
+    if ($('towerFightBtn')) $('towerFightBtn').disabled = !!t.pending_sanctuary || t.current_floor > 50;
 
     // Render 50-Floor Ascent Roadmap
     const mapBox = $('towerRoadmapList');
@@ -178,7 +178,9 @@
       }
       mapBox.innerHTML = html;
       const curEl = mapBox.querySelector('.tower-floor-node.current');
-      if (curEl) curEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      if (curEl) {
+        mapBox.scrollTop = Math.max(0, curEl.offsetTop - mapBox.clientHeight / 2 + curEl.offsetHeight / 2);
+      }
     }
   }
 

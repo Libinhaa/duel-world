@@ -962,6 +962,23 @@ func (h *LiveHub) HandleWS(c *websocket.Conn, accountID, mode, room string) {
 	matchMode, queueKey, isPrivateRoom := resolveLiveQueueKey(mode, room)
 	ctx := context.Background()
 
+	// Prevent private 1v1 room sniping: if room matches a friendly_challenges UUID, verify caller is a participant
+	if isPrivateRoom {
+		cleanRoom := strings.TrimSpace(room)
+		if _, parseErr := uuid.Parse(cleanRoom); parseErr == nil {
+			var challengerID, opponentID string
+			if err := h.svc.db.QueryRow(ctx, `
+				SELECT challenger_id::text, opponent_id::text
+				FROM friendly_challenges WHERE id = $1::uuid`, cleanRoom,
+			).Scan(&challengerID, &opponentID); err == nil {
+				if accountID != challengerID && accountID != opponentID {
+					_ = c.WriteJSON(map[string]interface{}{"type": "error", "error": "you are not invited to this private 1v1 room"})
+					return
+				}
+			}
+		}
+	}
+
 	var username, rankTier string
 	var rp int
 	if err := h.svc.db.QueryRow(ctx, `

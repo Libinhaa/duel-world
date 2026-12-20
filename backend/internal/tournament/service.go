@@ -343,3 +343,96 @@ func runBracketTx(ctx context.Context, tx pgx.Tx, tid, tName string, poolDP int6
 	}
 	return &champ, nil
 }
+
+// Leave lets a joined player exit an open tournament and receive a full DP refund.
+func (s *Service) Leave(ctx context.Context, accountID, tournamentID string) (*TournamentDetail, error) {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+
+	var status, creatorID string
+	var fee, pool int64
+	if err := tx.QueryRow(ctx, `
+		SELECT status, creator_id::text, entry_fee_dp, prize_pool_dp
+		FROM tournaments WHERE id = $1::uuid FOR UPDATE`, tournamentID).Scan(&status, &creatorID, &fee, &pool); err != nil {
+		return nil, fmt.Errorf("tournament not found")
+	}
+	if status != "open" {
+		return nil, fmt.Errorf("cannot leave a %s tournament", status)
+	}
+	if creatorID == accountID {
+		return nil, fmt.Errorf("creators must cancel the tournament instead of leaving")
+	}
+	tag, err := tx.Exec(ctx, `
+		DELETE FROM tournament_participants WHERE tournament_id = $1::uuid AND account_id = $2::uuid`, tournamentID, accountID)
+	if err != nil {
+		return nil, err
+	}
+	if tag.RowsAffected() == 0 {
+		return nil, fmt.Errorf("you are not registered in this tournament")
+	}
+	if fee > 0 {
+		if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2::uuid`, fee, accountID); err != nil {
+			return nil, err
+		}
+		newPool := pool - fee
+		if newPool < 0 {
+			newPool = 0
+		}
+		if _, err := tx.Exec(ctx, `UPDATE tournaments SET prize_pool_dp = $1 WHERE id = $2::uuid`, newPool, tournamentID); err != nil {
+			return nil, err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	return s.GetDetail(ctx, accountID, tournamentID)
+}
+
+// Cancel lets the creator cancel an open tournament and atomically refunds all entrants.
+func (s *Service) Cancel(ctx context.Context, accountID, tournamentID string) error {
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+
+	var status, creatorID string
+	var fee int64
+	if err := tx.QueryRow(ctx, `
+		SELECT status, creator_id::text, entry_fee_dp
+		FROM tournaments WHERE id = $1::uuid FOR UPDATE`, tournamentID).Scan(&status, &creatorID, &fee); err != nil {
+		return fmt.Errorf("tournament not found")
+	}
+	if status != "open" {
+		return fmt.Errorf("cannot cancel a %s tournament", status)
+	}
+	if creatorID != accountID {
+		return fmt.Errorf("only the tournament creator can cancel it")
+	}
+	if fee > 0 {
+		rows, err := tx.Query(ctx, `SELECT account_id::text FROM tournament_participants WHERE tournament_id = $1::uuid`, tournamentID)
+		if err != nil {
+			return err
+		}
+		var ids []string
+		for rows.Next() {
+			var id string
+			if rows.Scan(&id) == nil {
+				ids = append(ids, id)
+			}
+		}
+		rows.Close()
+		for _, id := range ids {
+			if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2::uuid`, fee, id); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := tx.Exec(ctx, `UPDATE tournaments SET status = 'cancelled', prize_pool_dp = 0, completed_at = NOW() WHERE id = $1::uuid`, tournamentID); err != nil {
+		return err
+	}
+	return tx.Commit(ctx)
+}

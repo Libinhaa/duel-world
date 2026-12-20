@@ -91,6 +91,12 @@
           `).join('')
         : '<div class="muted" style="margin-top:8px;">Bracket runs automatically once all slots are filled!</div>';
 
+      const actionHtml = t.status === 'open' && t.joined
+        ? (t.is_creator
+            ? `<div style="margin-top:10px;text-align:right;"><button class="btn-outline sm" id="cancelTournBtn" style="border-color:var(--red);color:#fca5a5;">✕ Cancel & Refund All</button></div>`
+            : `<div style="margin-top:10px;text-align:right;"><button class="btn-outline sm" id="leaveTournBtn">↩ Leave & Refund DP</button></div>`)
+        : '';
+
       body.innerHTML = `
         <div class="status-box" style="margin-bottom:10px;">
           <strong class="cinzel" style="color:var(--gold-bright);">${escapeHtml(t.name)}</strong>
@@ -101,17 +107,41 @@
         </div>
         <div class="muted" style="font-size:0.74rem;margin-bottom:4px;">Entrants: ${(participants || []).map(p => escapeHtml(p.username)).join(', ') || 'None'}</div>
         ${matchesHtml}
+        ${actionHtml}
       `;
+      $('cancelTournBtn')?.addEventListener('click', async () => {
+        try {
+          await api(`/tournaments/${t.id}/cancel`, 'POST', {});
+          playSFX('click');
+          toast('↩ Tournament cancelled and entry fees refunded!');
+          $('tournamentBracketModal')?.classList.add('hidden');
+          refreshHUD();
+          loadTournaments();
+        } catch (e) { playSFX('error'); toast(e.message); }
+      });
+      $('leaveTournBtn')?.addEventListener('click', async () => {
+        try {
+          await api(`/tournaments/${t.id}/leave`, 'POST', {});
+          playSFX('click');
+          toast('↩ Left tournament and refunded entry fee!');
+          $('tournamentBracketModal')?.classList.add('hidden');
+          refreshHUD();
+          loadTournaments();
+        } catch (e) { playSFX('error'); toast(e.message); }
+      });
     } catch (e) {
       body.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`;
     }
   }
 
   $('createTournamentBtn')?.addEventListener('click', async () => {
+    const btn = $('createTournamentBtn');
+    if (btn?.disabled) return;
     const name = ($('tournNameInput')?.value || '').trim();
     const max_players = parseInt($('tournSizeSelect')?.value || '4', 10);
     const entry_fee_dp = Math.max(0, parseInt($('tournFeeInput')?.value || '0', 10) || 0);
     if (name.length < 3) { toast('Enter a tournament name (3+ chars).'); return; }
+    if (btn) btn.disabled = true;
     try {
       await api('/tournaments', 'POST', { name, max_players, entry_fee_dp });
       playSFX('summon');
@@ -120,6 +150,7 @@
       refreshHUD();
       loadTournaments();
     } catch (e) { playSFX('error'); toast(e.message); }
+    finally { if (btn) btn.disabled = false; }
   });
 
   $('refreshTournamentsBtn')?.addEventListener('click', loadTournaments);

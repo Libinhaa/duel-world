@@ -49,3 +49,20 @@ func (h *Handler) Join(c *fiber.Ctx) error {
 	}
 	return c.JSON(d)
 }
+
+func (h *Handler) Leave(c *fiber.Ctx) error {
+	callerID := c.Locals("account_id").(string)
+	d, err := h.svc.Leave(c.Context(), callerID, c.Params("id"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(d)
+}
+
+func (h *Handler) Cancel(c *fiber.Ctx) error {
+	callerID := c.Locals("account_id").(string)
+	if err := h.svc.Cancel(c.Context(), callerID, c.Params("id")); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(fiber.Map{"ok": true, "cancelled": true})
+}
