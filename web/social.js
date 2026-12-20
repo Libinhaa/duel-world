@@ -407,6 +407,10 @@
         if (!chatMessagesCache.some(x => x.id === m.id)) {
           chatMessagesCache.push(m);
           if (chatMessagesCache.length > 60) chatMessagesCache.shift();
+          if (!isChatWindowOpen()) {
+            chatUnread++;
+            updateChatUnreadDots();
+          }
           renderChatMessages();
         }
       };
@@ -431,9 +435,157 @@
     loadChatHistory();
   }
 
+  // ==================== FLOATING, DRAGGABLE, RESIZABLE CHAT WINDOW ====================
+  const CHAT_STATE_KEY = 'dw_floating_chat_v1';
+  let chatUnread = 0;
+
+  function loadChatWinState() {
+    try { return JSON.parse(localStorage.getItem(CHAT_STATE_KEY) || '{}') || {}; }
+    catch (_) { return {}; }
+  }
+  function saveChatWinState(patch) {
+    try {
+      const next = { ...loadChatWinState(), ...patch };
+      localStorage.setItem(CHAT_STATE_KEY, JSON.stringify(next));
+    } catch (_) {}
+  }
+
+  function updateChatUnreadDots() {
+    const show = chatUnread > 0;
+    $('hudChatUnreadDot')?.classList.toggle('hidden', !show);
+    $('floatingChatUnreadDot')?.classList.toggle('hidden', !show);
+    const lbl = $('floatingChatFabLabel');
+    if (lbl) lbl.textContent = show ? `Chat (${chatUnread})` : 'Chat';
+  }
+
+  function isChatWindowOpen() {
+    const w = $('floatingChatWindow');
+    return !!(w && !w.classList.contains('hidden'));
+  }
+
+  function openFloatingChat() {
+    const w = $('floatingChatWindow');
+    const fab = $('floatingChatRestoreFab');
+    if (!w) return;
+    w.classList.remove('hidden');
+    fab?.classList.add('hidden');
+    chatUnread = 0;
+    updateChatUnreadDots();
+    saveChatWinState({ mode: w.classList.contains('maximized') ? 'max' : 'open' });
+    populateChatCardPicker();
+    connectChatWS();
+    loadChatHistory();
+  }
+
+  function minimizeFloatingChat() {
+    const w = $('floatingChatWindow');
+    const fab = $('floatingChatRestoreFab');
+    if (!w) return;
+    w.classList.add('hidden');
+    fab?.classList.remove('hidden');
+    saveChatWinState({ mode: 'min' });
+  }
+
+  function closeFloatingChat() {
+    $('floatingChatWindow')?.classList.add('hidden');
+    $('floatingChatRestoreFab')?.classList.add('hidden');
+    saveChatWinState({ mode: 'closed' });
+  }
+
+  function toggleMaximizeFloatingChat() {
+    const w = $('floatingChatWindow');
+    if (!w) return;
+    const isMax = w.classList.toggle('maximized');
+    saveChatWinState({ mode: isMax ? 'max' : 'open' });
+  }
+
+  function initFloatingChatControls() {
+    const win = $('floatingChatWindow');
+    const header = $('floatingChatHeader');
+    if (!win || !header) return;
+
+    // Restore saved position / size / mode
+    const st = loadChatWinState();
+    if (st.width && st.width >= 300) win.style.width = `${Math.min(st.width, window.innerWidth - 24)}px`;
+    if (st.height && st.height >= 250) win.style.height = `${Math.min(st.height, window.innerHeight - 90)}px`;
+    if (typeof st.left === 'number' && typeof st.top === 'number') {
+      win.style.left = `${Math.max(0, Math.min(st.left, window.innerWidth - 180))}px`;
+      win.style.top = `${Math.max(0, Math.min(st.top, window.innerHeight - 80))}px`;
+      win.style.right = 'auto';
+      win.style.bottom = 'auto';
+    }
+    if (st.mode === 'max') win.classList.add('maximized');
+    if (st.mode === 'min') $('floatingChatRestoreFab')?.classList.remove('hidden');
+
+    // Dragging by header (mouse + touch)
+    let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+    const onStart = (clientX, clientY, target) => {
+      if (target.closest('button') || win.classList.contains('maximized')) return;
+      dragging = true;
+      const rect = win.getBoundingClientRect();
+      startX = clientX; startY = clientY;
+      origLeft = rect.left; origTop = rect.top;
+      win.style.left = `${origLeft}px`;
+      win.style.top = `${origTop}px`;
+      win.style.right = 'auto';
+      win.style.bottom = 'auto';
+    };
+    const onMove = (clientX, clientY) => {
+      if (!dragging) return;
+      const nextL = Math.max(0, Math.min(window.innerWidth - 120, origLeft + (clientX - startX)));
+      const nextT = Math.max(0, Math.min(window.innerHeight - 60, origTop + (clientY - startY)));
+      win.style.left = `${nextL}px`;
+      win.style.top = `${nextT}px`;
+    };
+    const onEnd = () => {
+      if (!dragging) return;
+      dragging = false;
+      const rect = win.getBoundingClientRect();
+      saveChatWinState({ left: Math.round(rect.left), top: Math.round(rect.top) });
+    };
+    header.addEventListener('mousedown', (e) => onStart(e.clientX, e.clientY, e.target));
+    document.addEventListener('mousemove', (e) => onMove(e.clientX, e.clientY));
+    document.addEventListener('mouseup', onEnd);
+    header.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      if (t) onStart(t.clientX, t.clientY, e.target);
+    }, { passive: true });
+    document.addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      if (t) onMove(t.clientX, t.clientY);
+    }, { passive: true });
+    document.addEventListener('touchend', onEnd);
+
+    // Double-click header to maximize/restore
+    header.addEventListener('dblclick', (e) => {
+      if (!e.target.closest('button')) toggleMaximizeFloatingChat();
+    });
+
+    // Save custom resize dimensions cleanly
+    if (typeof ResizeObserver === 'function') {
+      const ro = new ResizeObserver(() => {
+        if (win.classList.contains('hidden') || win.classList.contains('maximized')) return;
+        const r = win.getBoundingClientRect();
+        if (r.width >= 300 && r.height >= 250) {
+          saveChatWinState({ width: Math.round(r.width), height: Math.round(r.height) });
+        }
+      });
+      ro.observe(win);
+    }
+
+    $('hudChatToggleBtn')?.addEventListener('click', () => {
+      playSFX('click');
+      if (isChatWindowOpen()) minimizeFloatingChat();
+      else openFloatingChat();
+    });
+    $('floatingChatRestoreFab')?.addEventListener('click', () => { playSFX('click'); openFloatingChat(); });
+    $('chatWinMinBtn')?.addEventListener('click', () => { playSFX('click'); minimizeFloatingChat(); });
+    $('chatWinMaxBtn')?.addEventListener('click', () => { playSFX('click'); toggleMaximizeFloatingChat(); });
+    $('chatWinCloseBtn')?.addEventListener('click', () => { playSFX('click'); closeFloatingChat(); });
+  }
+
   function openDirectMessage(accountId, username) {
     $('duelistProfileModal')?.classList.add('hidden');
-    if (typeof switchTab === 'function') switchTab('friends');
     chatPeerId = accountId;
     const sel = $('chatDmPeerSelect');
     if (sel) {
@@ -445,6 +597,7 @@
       }
       sel.value = accountId;
     }
+    openFloatingChat();
     switchChatChannel('dm');
     $('socialChatInput')?.focus();
   }
@@ -504,8 +657,10 @@
     await origLoadSocialHub();
     populateChatCardPicker();
     connectChatWS();
-    loadChatHistory();
+    if (isChatWindowOpen()) loadChatHistory();
   };
+
+  initFloatingChatControls();
 
   $('socialSearchBtn')?.addEventListener('click', runSearch);
   $('socialSearchInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') runSearch(); });

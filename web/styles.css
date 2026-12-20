@@ -3275,3 +3275,142 @@ html, body {
   object-fit: cover;
   border-radius: 2px;
 }
+
+
+/* ---------- INDEPENDENT FLOATING CHAT WINDOW (DRAG, RESIZE, MIN, MAX) ---------- */
+.floating-chat-win {
+  position: fixed;
+  right: 18px;
+  bottom: 58px;
+  width: 390px;
+  height: 430px;
+  min-width: 300px;
+  min-height: 250px;
+  max-width: 96vw;
+  max-height: 88vh;
+  z-index: 95;
+  display: flex;
+  flex-direction: column;
+  resize: both;
+  overflow: hidden;
+  border-radius: 5px;
+  border: 2px solid #9d7329;
+  outline: 1px solid rgba(12, 9, 5, 0.95);
+  outline-offset: -3px;
+  background:
+    linear-gradient(180deg, rgba(22, 17, 12, 0.96) 0%, rgba(12, 9, 7, 0.98) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(247, 220, 140, 0.22),
+    0 16px 42px rgba(0, 0, 0, 0.82);
+}
+.floating-chat-win.maximized {
+  top: 64px !important;
+  left: 20px !important;
+  right: 20px !important;
+  bottom: 56px !important;
+  width: auto !important;
+  height: auto !important;
+  max-width: none !important;
+  max-height: none !important;
+  resize: none !important;
+}
+.floating-chat-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  cursor: move;
+  user-select: none;
+  background:
+    linear-gradient(90deg, rgba(22, 16, 10, 0.88), rgba(34, 25, 14, 0.84), rgba(22, 16, 10, 0.88)),
+    url('assets/hud-banner-bg.jpg') center/cover no-repeat;
+  border-bottom: 1px solid #8a6727;
+}
+.fch-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-display);
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: var(--gold-bright);
+  letter-spacing: 0.06em;
+}
+.fch-status {
+  font-family: var(--font-tactical);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.fch-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.fch-btn {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  border-radius: 3px;
+  border: 1px solid rgba(168, 139, 88, 0.45);
+  background: rgba(24, 19, 13, 0.9);
+  color: #f3ecdd;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.fch-btn:hover { border-color: #f2cf78; color: #fff; }
+.fch-btn.danger:hover { border-color: #ef4444; color: #fca5a5; }
+.floating-chat-body {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 10px;
+  gap: 6px;
+}
+.fch-toolbar { margin-bottom: 2px; }
+.floating-chat-feed {
+  flex: 1;
+  min-height: 110px;
+  height: auto !important;
+}
+.fch-composer { margin-top: 2px; }
+
+.floating-chat-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 58px;
+  z-index: 94;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: 4px;
+  border: 1px solid #cfa146;
+  background: linear-gradient(180deg, #3a2c17, #1c140a);
+  color: #f7dc8c;
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.84rem;
+  cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.72);
+}
+.floating-chat-fab:hover {
+  border-color: #ffe27a;
+  color: #fff;
+}
+@media (max-width: 640px) {
+  .floating-chat-win {
+    right: 6px;
+    left: 6px;
+    bottom: 54px;
+    width: auto !important;
+    min-width: 0;
+    height: 55vh;
+  }
+}
