@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222a",
+			"version":    "20261222b",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222b",
+					"date":    "2026-12-20",
+					"title":   "Automatic Arena AUTO Background Handoff",
+					"items": []string{
+						"Starting a Tower, Story, Raid, or Puzzle duel while Arena AUTO is active now automatically moves Arena AUTO into the independent background server loop so neither duel interrupts the other",
+					},
+				},
 				{
 					"version": "20261222a",
 					"date":    "2026-12-20",

@@ -77,8 +77,9 @@
         </div>
       `;
 
-      div.querySelector('.duel-now-btn').onclick = () => {
+      div.querySelector('.duel-now-btn').onclick = async () => {
         playSFX('click');
+        if (typeof window.handoffArenaAutoToBg === 'function') await window.handoffArenaAutoToBg();
         if (typeof activeZoneId !== 'undefined') activeZoneId = sz.zone_id;
         if (typeof activeDuelistId !== 'undefined') activeDuelistId = '';
         if (typeof populateRivalsForZone === 'function') populateRivalsForZone(sz.zone_id);
@@ -200,6 +201,7 @@
   $('towerFightBtn')?.addEventListener('click', async () => {
     try {
       playSFX('turnChange');
+      if (typeof window.handoffArenaAutoToBg === 'function') await window.handoffArenaAutoToBg();
       const { duel } = await api('/pve/tower/duel', 'POST', {});
       if (typeof switchTab === 'function') switchTab('farm');
       document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
@@ -295,6 +297,7 @@
   $('raidAttackBtn')?.addEventListener('click', async () => {
     try {
       playSFX('turnChange');
+      if (typeof window.handoffArenaAutoToBg === 'function') await window.handoffArenaAutoToBg();
       const { duel } = await api('/pve/raid/duel', 'POST', {});
       if (typeof switchTab === 'function') switchTab('farm');
       document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
@@ -338,6 +341,7 @@
         div.querySelector('.solve-puz-btn').onclick = async () => {
           try {
             playSFX('turnChange');
+            if (typeof window.handoffArenaAutoToBg === 'function') await window.handoffArenaAutoToBg();
             if (typeof switchTab === 'function') switchTab('farm');
             document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
             const dl = document.getElementById('duelLog');

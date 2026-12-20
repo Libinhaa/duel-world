@@ -3097,6 +3097,33 @@ async function pollBgArenaAuto() {
   } catch (_) {}
 }
 
+// Automatically promotes foreground Arena AUTO into the independent server-side
+// background slot before launching Tower, Story, Raid, or Puzzle duels.
+window.handoffArenaAutoToBg = async function () {
+  if (!manualAutoOn) return;
+  if (manualState && (manualState.tower_floor || manualState.raid_id || manualState.puzzle_id || manualState.subzone_id)) {
+    return;
+  }
+  try {
+    if (!bgArenaAuto.running) {
+      const zoneSel = document.getElementById('zoneSelect');
+      const zone_id = parseInt(zoneSel?.value || (manualState?.zone_id) || '1', 10) || 1;
+      const duelist_id = activeDuelistId || '';
+      const diff = (typeof activeDifficulty !== 'undefined' && activeDifficulty) ? activeDifficulty : (manualState?.difficulty || 'normal');
+      const res = await api('/duels/pve/arena-auto/start', 'POST', { zone_id, duelist_id, difficulty: diff });
+      bgArenaAuto = res?.arena_auto || { running: true };
+      startBgArenaAutoPoll();
+    }
+    setManualAutoMode(false, true, false);
+    if (window._autoNextDuelTimer) {
+      clearTimeout(window._autoNextDuelTimer);
+      window._autoNextDuelTimer = null;
+    }
+    window.syncArenaFarmBar();
+    toast('🤖 Arena AUTO movido para segundo plano! Seu duelo especial começou sem interromper o farm.');
+  } catch (_) {}
+};
+
 const arenaFarmStats = { wins: 0, losses: 0, dp: 0, xp: 0, drops: 0 };
 window.syncArenaFarmBar = function () {
   const bar = document.getElementById('arenaFarmSessionBar');
