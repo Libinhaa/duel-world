@@ -72,6 +72,16 @@ func (st *ManualDuelState) computeMonsterEffectiveATK(m ManualCard, isPlayer boo
 		atk += fieldSpellATKDelta(st.PlayerFieldSpell.Name, m.Race, m.Attribute)
 	}
 
+	// Real Millennium Tower floor modifiers
+	if st.TowerFloor > 0 {
+		if strings.Contains(st.TowerModifier, "Spellcaster Surge") && strings.EqualFold(m.Race, "Spellcaster") {
+			atk += 500
+		}
+		if strings.Contains(st.TowerModifier, "Chaos Realm") && (strings.EqualFold(m.Attribute, "LIGHT") || strings.EqualFold(m.Attribute, "DARK")) {
+			atk += 300
+		}
+	}
+
 	// Continuous / Equip Spell modifiers on player's side (single-target Equips apply to the equipped monster, NOT the whole board!)
 	if isPlayer && len(st.PlayerField) > 0 && st.PlayerField[0].ID == m.ID && st.PlayerField[0].Name == m.Name {
 		for _, sp := range st.PlayerContinuous {

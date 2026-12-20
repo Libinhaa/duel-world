@@ -59,7 +59,9 @@
     $('manualGYInfo').textContent = `GY: ${st.player_gy_count || 0} / ${st.opponent_gy_count || 0}`;
     $('manualTrapsSet').textContent = `Traps: ${(st.player_traps || []).length}/5`;
 
-    const modeTag = st.mode === 'casual' ? '🎲 LIVE CASUAL PvP' : '👑 LIVE RANKED PvP';
+    const modeTag = st.mode === 'friendly'
+      ? '⚔️ LIVE FRIENDLY 1v1'
+      : (st.mode === 'casual' ? '🎲 LIVE CASUAL PvP' : '👑 LIVE RANKED PvP');
     const turnTag = st.is_my_turn
       ? '🟢 YOUR TURN — Play cards or Attack!'
       : `🔴 ${st.active_player_name.toUpperCase()}'S TURN — Waiting...`;
@@ -72,7 +74,7 @@
       const slotEl = $(YOU_MON_SLOTS[idx]);
       if (!slotEl) return;
       const isDef = m.position === 'DEF';
-      const liveATK = m.effective_atk || m.atk;
+      const liveATK = m.effective_atk ?? m.atk;
       const statVal = isDef ? `DEF ${m.def}` : `ATK ${liveATK}`;
       const canAtt = st.is_my_turn && st.can_attack_turn && !isDef && !m.has_attacked && !st.finished;
       const imgSrc = m.face_down ? 'assets/card-back.jpg?v=ygo' : (m.image_url_small || 'assets/card-back.jpg?v=ygo');

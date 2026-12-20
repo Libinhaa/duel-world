@@ -142,9 +142,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220t",
+			"version":    "20261220u",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261220u",
+					"date":    "2026-12-20",
+					"title":   "Real Millennium Tower Modifiers & Live PvP Polish",
+					"items": []string{
+						"Enforced real Millennium Tower floor modifiers: Jinzo Aura (blocks Traps), Spellcaster Surge (+500 ATK), and Chaos Realm (+300 ATK LIGHT/DARK)",
+						"Added friendly 1v1 mode badge and fixed falsy 0 ATK display in Live PvP",
+					},
+				},
 				{
 					"version": "20261220t",
 					"date":    "2026-12-20",

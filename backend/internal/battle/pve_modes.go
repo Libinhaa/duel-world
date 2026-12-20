@@ -783,6 +783,7 @@ func (s *Service) StartTowerDuel(ctx context.Context, accountID string) (*Manual
 		ZoneID:        1,
 		ZoneTier:      tier,
 		TowerFloor:    tStatus.CurrentFloor,
+		TowerModifier: tStatus.FloorModifier,
 		OpponentName:  tStatus.FloorBoss,
 		Turn:          1,
 		Phase:         "MAIN1",

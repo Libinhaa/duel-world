@@ -58,6 +58,7 @@ type ManualDuelState struct {
 	Difficulty       string       `json:"difficulty,omitempty"`
 	PuzzleID         string       `json:"puzzle_id,omitempty"`
 	TowerFloor       int          `json:"tower_floor,omitempty"`
+	TowerModifier    string       `json:"tower_modifier,omitempty"`
 	RaidID           string       `json:"raid_id,omitempty"`
 	RaidStartLP      int          `json:"raid_start_lp,omitempty"`
 	StarsEarned      int          `json:"stars_earned,omitempty"`
@@ -371,6 +372,10 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 			if st.Phase == "BATTLE" {
 				manualMu.Unlock()
 				return nil, fmt.Errorf("official rule: cannot Set Traps during Battle Phase")
+			}
+			if strings.Contains(st.TowerModifier, "Jinzo Aura") {
+				manualMu.Unlock()
+				return nil, fmt.Errorf("Tower Modifier [Jinzo Aura]: Traps are forbidden on this floor!")
 			}
 			if len(st.PlayerTraps)+len(st.PlayerContinuous) >= maxSpellTrapZones {
 				manualMu.Unlock()
