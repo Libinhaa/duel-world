@@ -135,9 +135,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220o",
+			"version":    "20261220p",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261220p",
+					"date":    "2026-12-20",
+					"title":   "Simplified Sidebar & Stylized Icon Medallions",
+					"items": []string{
+						"Simplified sidebar labels to crisp 1-word terms (EN / PT-BR / ES)",
+						"Upgraded all 17 navigation icons to duotone gold emblems inside carved bronze medallions",
+					},
+				},
 				{
 					"version": "20261220o",
 					"date":    "2026-12-20",

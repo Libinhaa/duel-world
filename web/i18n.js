@@ -817,6 +817,25 @@
     '🔄 Hard Refresh': { 'pt-BR': '🔄 Hard Refresh', es: '🔄 Recarga Completa' },
     '📜 Changelog': { 'pt-BR': '📜 Changelog', es: '📜 Cambios' },
     'LATEST': { 'pt-BR': 'RECENTE', es: 'RECIENTE' },
+
+    // Simplified Sidebar Labels
+    'PLAY': { 'pt-BR': 'JOGAR', es: 'JUGAR' },
+    'SOCIAL': { 'pt-BR': 'SOCIAL', es: 'SOCIAL' },
+    'Arena': { 'pt-BR': 'Arena', es: 'Arena' },
+    'Story': { 'pt-BR': 'História', es: 'Historia' },
+    'Duelists': { 'pt-BR': 'Duelistas', es: 'Duelistas' },
+    'Tower': { 'pt-BR': 'Torre', es: 'Torre' },
+    'Raid': { 'pt-BR': 'Raid', es: 'Asalto' },
+    'Puzzles': { 'pt-BR': 'Puzzles', es: 'Puzles' },
+    'PvP': { 'pt-BR': 'PvP', es: 'PvP' },
+    'Farm': { 'pt-BR': 'Farm', es: 'Granja' },
+    'Quests': { 'pt-BR': 'Missões', es: 'Misiones' },
+    'Packs': { 'pt-BR': 'Pacotes', es: 'Sobres' },
+    'Decks': { 'pt-BR': 'Decks', es: 'Mazos' },
+    'Guild': { 'pt-BR': 'Guilda', es: 'Gremio' },
+    'Cups': { 'pt-BR': 'Torneios', es: 'Copas' },
+    'Market': { 'pt-BR': 'Mercado', es: 'Mercado' },
+    'Shop': { 'pt-BR': 'Loja', es: 'Tienda' },
   };
 
   // Parameterized regex patterns: [RegExp, pt-BR replacement, es replacement]
