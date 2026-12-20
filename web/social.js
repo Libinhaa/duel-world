@@ -245,7 +245,7 @@
           <div class="status-box"><div class="muted" style="font-size:0.7rem;">RANK</div><strong>${escapeHtml(p.rank_tier)} Div ${p.rank_division}</strong><div class="muted" style="font-size:0.72rem;">${p.rank_points} RP (Peak: ${escapeHtml(p.peak_rank_tier)})</div></div>
           <div class="status-box"><div class="muted" style="font-size:0.7rem;">RECORD</div><strong>${p.total_wins}W / ${p.total_losses}L</strong><div class="muted" style="font-size:0.72rem;">${p.win_rate}% Winrate</div></div>
           <div class="status-box"><div class="muted" style="font-size:0.7rem;">COLLECTION</div><strong>${p.unique_cards}</strong><div class="muted" style="font-size:0.72rem;">Unique Cards</div></div>
-          <div class="status-box"><div class="muted" style="font-size:0.7rem;">TRADES</div><strong>🤝 ${p.completed_trades}</strong><div class="muted" style="font-size:0.72rem;">Completed</div></div>
+          <div class="status-box"><div class="muted" style="font-size:0.7rem;">TRADES</div><strong>🤝 ${p.completed_trades}</strong><div class="muted" style="font-size:0.72rem;">${escapeHtml(p.trade_reputation || 'Completed')}</div></div>
         </div>
         <div class="btn-row" style="justify-content:flex-end;margin-top:12px;flex-wrap:wrap;">
           ${actionRow}
@@ -652,12 +652,107 @@
   $('socialChatSendBtn')?.addEventListener('click', sendChatMessage);
   $('socialChatInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChatMessage(); });
 
+  // ==================== SOCIAL PHASE 3: ACTIVITY FEED & CO-OP GUILD RAID ====================
+  let feedScope = 'global';
+
+  async function loadActivityFeed() {
+    const box = $('socialFeedList');
+    if (!box) return;
+    try {
+      const { items } = await api(`/social/feed?scope=${encodeURIComponent(feedScope)}`);
+      if (!items || !items.length) {
+        box.innerHTML = '<div class="muted">No recent achievements yet.</div>';
+        return;
+      }
+      box.innerHTML = items.map(it => `
+        <div class="list-item" style="padding:7px 10px;font-size:0.8rem;">
+          <span><button type="button" class="duelist-link-btn" data-profile-id="${escapeHtml(it.account_id)}">${escapeHtml(it.username)}</button> ${escapeHtml(it.summary)}</span>
+          <span class="chat-time">${escapeHtml(formatChatTime(it.created_at))}</span>
+        </div>
+      `).join('');
+      box.querySelectorAll('[data-profile-id]').forEach(el => {
+        el.onclick = () => openDuelistProfile(el.dataset.profileId);
+      });
+    } catch (e) {
+      box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+  async function loadGuildRaidCoop() {
+    const box = $('guildRaidCoopBox');
+    if (!box) return;
+    try {
+      const { guild_raid: gr } = await api('/social/guild-raid');
+      if (!gr || !gr.in_guild) {
+        box.innerHTML = '<div class="muted">Join or create a guild to pool weekly Shadow Boss Raid damage and unlock shared chests!</div>';
+        return;
+      }
+      const maxTarget = 80000;
+      const pct = Math.min(100, Math.round(((gr.total_damage || 0) / maxTarget) * 100));
+      const tiersHtml = (gr.tiers || []).map(t => {
+        const btn = t.claimed
+          ? '<span class="pve-pill ok">CLAIMED</span>'
+          : t.unlocked
+            ? `<button class="btn-gold sm" data-claim-gr="${t.damage_target}">Claim</button>`
+            : `<span class="pve-pill">${t.damage_target.toLocaleString()} DMG</span>`;
+        return `
+          <div class="list-item" style="padding:6px 10px;font-size:0.78rem;">
+            <div><strong>${escapeHtml(t.label)}</strong><div class="muted" style="font-size:0.72rem;">+${t.reward_dp} DP • +${t.reward_sc} SC • +${t.reward_ess} ESS</div></div>
+            ${btn}
+          </div>
+        `;
+      }).join('');
+      const membersHtml = (gr.members || []).slice(0, 6).map(m =>
+        `<div class="list-item" style="padding:5px 10px;font-size:0.76rem;"><button type="button" class="duelist-link-btn" data-profile-id="${escapeHtml(m.account_id)}">${escapeHtml(m.username)}</button><strong>${Number(m.damage || 0).toLocaleString()} DMG</strong></div>`
+      ).join('') || '<div class="muted">No guild damage yet this week.</div>';
+
+      box.innerHTML = `
+        <div class="row-between" style="font-size:0.8rem;">
+          <strong>[${escapeHtml(gr.guild_tag)}] ${escapeHtml(gr.guild_name)}</strong>
+          <strong style="color:var(--gold-bright);">${Number(gr.total_damage || 0).toLocaleString()} / 80,000 DMG</strong>
+        </div>
+        <div class="mode-progress-track"><div class="mode-progress-fill" style="width:${pct}%;"></div></div>
+        <div class="stack">${tiersHtml}</div>
+        <div class="muted" style="font-size:0.72rem;margin-top:4px;">Top Guild Contributors:</div>
+        <div class="stack">${membersHtml}</div>
+      `;
+      box.querySelectorAll('[data-profile-id]').forEach(el => {
+        el.onclick = () => openDuelistProfile(el.dataset.profileId);
+      });
+      box.querySelectorAll('[data-claim-gr]').forEach(el => {
+        el.onclick = async () => {
+          try {
+            const { chest } = await api('/social/guild-raid/claim', 'POST', { tier_dmg: Number(el.dataset.claimGr) });
+            playSFX('victory');
+            toast(`🎁 Claimed ${chest.label}! +${chest.reward_dp} DP, +${chest.reward_sc} SC, +${chest.reward_ess} ESS`);
+            refreshHUD();
+            loadGuildRaidCoop();
+            loadActivityFeed();
+          } catch (e) { playSFX('error'); toast(e.message); }
+        };
+      });
+    } catch (e) {
+      box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+  $('socialFeedScopeTabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-feed-scope]');
+    if (!btn) return;
+    playSFX('click');
+    feedScope = btn.dataset.feedScope;
+    document.querySelectorAll('#socialFeedScopeTabs .filter-pill').forEach(b => b.classList.toggle('active', b === btn));
+    loadActivityFeed();
+  });
+
   const origLoadSocialHub = loadSocialHub;
   loadSocialHub = async function () {
     await origLoadSocialHub();
     populateChatCardPicker();
     connectChatWS();
     if (isChatWindowOpen()) loadChatHistory();
+    loadActivityFeed();
+    loadGuildRaidCoop();
   };
 
   initFloatingChatControls();

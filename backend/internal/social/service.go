@@ -144,6 +144,7 @@ func (s *Service) GetPublicProfile(ctx context.Context, callerID, targetID strin
 		SELECT COUNT(*) FROM trades
 		WHERE status = 'completed' AND (initiator_id = $1 OR receiver_id = $1)`, p.AccountID,
 	).Scan(&p.CompletedTrades)
+	p.TradeReputation = tradeReputationLabel(p.CompletedTrades)
 
 	_ = s.db.QueryRow(ctx, `
 		SELECT COUNT(DISTINCT card_id) FROM player_cards WHERE account_id = $1 AND quantity > 0`, p.AccountID,

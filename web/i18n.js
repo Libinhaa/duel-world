@@ -799,6 +799,13 @@
     'Select a friend to DM...': { 'pt-BR': 'Selecione um amigo para DM...', es: 'Selecciona un amigo para DM...' },
     'Type a message...': { 'pt-BR': 'Digite uma mensagem...', es: 'Escribe un mensaje...' },
     '💬 DM': { 'pt-BR': '💬 DM', es: '💬 DM' },
+    '🏆 ACHIEVEMENT FEED': { 'pt-BR': '🏆 FEED DE FEITOS', es: '🏆 REGISTRO DE LOGROS' },
+    '🛡️ CO-OP GUILD RAID': { 'pt-BR': '🛡️ RAID COOPERATIVA DE GUILDA', es: '🛡️ ASALTO COOPERATIVO DE GREMIO' },
+    'New Trader': { 'pt-BR': 'Mercador Iniciante', es: 'Comerciante Nuevo' },
+    'Verified Trader': { 'pt-BR': 'Mercador Verificado', es: 'Comerciante Verificado' },
+    'Trusted Trader': { 'pt-BR': 'Mercador Confiável', es: 'Comerciante de Confianza' },
+    'Grand Merchant': { 'pt-BR': 'Grande Mercador', es: 'Gran Mercader' },
+    'Top Guild Contributors:': { 'pt-BR': 'Maiores Contribuidores da Guilda:', es: 'Principales Contribuyentes del Gremio:' },
   };
 
   // Parameterized regex patterns: [RegExp, pt-BR replacement, es replacement]

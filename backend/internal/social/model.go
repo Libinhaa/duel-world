@@ -31,6 +31,7 @@ type PublicProfile struct {
 	TotalLosses     int    `json:"total_losses"`
 	WinRate         int    `json:"win_rate"`
 	CompletedTrades int    `json:"completed_trades"`
+	TradeReputation string `json:"trade_reputation"`
 	UniqueCards     int    `json:"unique_cards"`
 	ActiveDeckName  string `json:"active_deck_name"`
 	AceCardName     string `json:"ace_card_name"`

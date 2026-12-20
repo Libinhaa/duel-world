@@ -258,6 +258,11 @@ func main() {
 		chatHub.HandleWS(c, acctID)
 	}))
 
+	// Social Phase 3: Activity Feed & Co-op Guild Raid Chests
+	p.Get("/social/feed",             socialH.GetFeed)
+	p.Get("/social/guild-raid",       socialH.GetGuildRaid)
+	p.Post("/social/guild-raid/claim", socialH.ClaimGuildRaid)
+
 	// Store, Duel Pass & VIP Center
 	p.Get("/store/catalog",        monH.GetCatalog)
 	p.Post("/store/daily-bonus",   monH.ClaimDailyBonus)
