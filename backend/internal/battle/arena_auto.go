@@ -83,6 +83,45 @@ func (s *Service) StartArenaAuto(ctx context.Context, accountID string, req Star
 	return snap, nil
 }
 
+// resumeArenaAutoWorker re-attaches a saved 'arena_auto' duel after server restart
+// so continuous background farming keeps running and GetArenaAutoStatus reports running=true.
+func (s *Service) resumeArenaAutoWorker(accountID, duelID string) {
+	st, _, err := s.loadActiveDuelByID(context.Background(), duelID)
+	if err != nil || st == nil || st.Finished {
+		return
+	}
+	req := StartDuelRequest{
+		ZoneID:     st.ZoneID,
+		Difficulty: st.Difficulty,
+	}
+	if req.ZoneID <= 0 {
+		req.ZoneID = 1
+	}
+	arenaAutoMu.Lock()
+	if old, ok := arenaAutoWorkers[accountID]; ok && old.cancel != nil {
+		old.cancel()
+	}
+	wCtx, cancel := context.WithCancel(context.Background())
+	w := &arenaAutoWorker{
+		cancel: cancel,
+		status: ArenaAutoStatus{
+			Running:         true,
+			ZoneID:          req.ZoneID,
+			Difficulty:      req.Difficulty,
+			CurrentDuelID:   st.DuelID,
+			CurrentOpponent: st.OpponentName,
+			CurrentTurn:     st.Turn,
+			CurrentPlayerLP: st.PlayerLP,
+			CurrentOppLP:    st.OpponentLP,
+			StartedAt:       time.Now().Unix(),
+		},
+	}
+	arenaAutoWorkers[accountID] = w
+	arenaAutoMu.Unlock()
+	log.Printf("[arena-auto] resumed background worker acct=%s duel=%s zone=%d", accountID, duelID, req.ZoneID)
+	go s.runArenaAutoLoop(wCtx, accountID, w, req, duelID)
+}
+
 func (s *Service) runArenaAutoLoop(ctx context.Context, accountID string, w *arenaAutoWorker, req StartDuelRequest, initialDuelID string) {
 	duelID := initialDuelID
 	const maxStepsPerDuel = 250

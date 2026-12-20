@@ -186,9 +186,21 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222c",
+			"version":    "20261222d",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222d",
+					"date":    "2026-12-20",
+					"title":   "Floating Duel, AUTO BG & Persistence Polish",
+					"items": []string{
+						"Fixed Exit button in floating duel window (capture-phase click handler bypasses stopPropagation)",
+						"Fixed Tower Sanctuary Blessing button to close floating modal cleanly and dynamically update window title on next floor",
+						"Top HUD DP/XP/Level now live-updates every time a background Arena AUTO duel finishes",
+						"Continuous Arena AUTO BG workers now resume seamlessly after server restarts",
+						"Clamped floating window dragging bounds so it can never be dragged off-screen",
+					},
+				},
 				{
 					"version": "20261222c",
 					"date":    "2026-12-20",

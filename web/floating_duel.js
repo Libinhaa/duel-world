@@ -131,7 +131,7 @@
     });
     $('fdCloseBtn')?.addEventListener('click', closeFloatingDuel);
 
-    // Subtle drag support on desktop when not minimized
+    // Subtle drag support on desktop when not minimized (clamped so it stays reachable)
     let dragging = false, sx = 0, sy = 0, ox = 0, oy = 0;
     const hdr = $('floatingDuelHeader');
     const win = $('floatingDuelWindow');
@@ -143,11 +143,14 @@
     });
     window.addEventListener('mousemove', (e) => {
       if (!dragging) return;
-      ox = e.clientX - sx;
-      oy = e.clientY - sy;
+      const maxX = Math.max(80, Math.floor(window.innerWidth * 0.42));
+      const maxY = Math.max(60, Math.floor(window.innerHeight * 0.42));
+      ox = Math.max(-maxX, Math.min(maxX, e.clientX - sx));
+      oy = Math.max(-maxY, Math.min(maxY, e.clientY - sy));
       win.style.transform = `translate(${ox}px, ${oy}px)`;
     });
     window.addEventListener('mouseup', () => { dragging = false; });
+    win._resetDrag = () => { ox = 0; oy = 0; win.style.transform = ''; };
 
     return modal;
   }
@@ -185,7 +188,10 @@
     const mount = $('floatingDuelMount');
     const title = $('floatingDuelTitle');
     const win = $('floatingDuelWindow');
-    if (win) win.style.transform = '';
+    if (win) {
+      if (typeof win._resetDrag === 'function') win._resetDrag();
+      else win.style.transform = '';
+    }
     if (title && titleLabel) title.textContent = titleLabel;
     if (stage.parentElement !== mount) {
       mount.appendChild(stage);
@@ -194,6 +200,11 @@
     modal.classList.remove('minimized');
     modal.classList.remove('hidden');
     if ($('fdMinBtn')) $('fdMinBtn').textContent = '_';
+  }
+
+  function updateFloatingDuelTitle(titleLabel) {
+    const title = $('floatingDuelTitle');
+    if (title && titleLabel) title.textContent = titleLabel;
   }
 
   function closeFloatingDuel() {
@@ -210,13 +221,14 @@
     showPlaceholder(false);
   }
 
-  // Close & dock board back into Arena if the player exits from the outcome overlay
+  // Use capture phase (true) so stopPropagation() on outcomeExitBtn never blocks closing the floating modal!
   document.addEventListener('click', (e) => {
     if (e.target && e.target.id === 'outcomeExitBtn') {
-      setTimeout(closeFloatingDuel, 50);
+      setTimeout(closeFloatingDuel, 20);
     }
-  });
+  }, true);
 
   window.openFloatingDuel = openFloatingDuel;
   window.closeFloatingDuel = closeFloatingDuel;
+  window.updateFloatingDuelTitle = updateFloatingDuelTitle;
 })();

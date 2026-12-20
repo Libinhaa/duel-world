@@ -217,7 +217,7 @@ func (s *Service) ResumePendingAutoDuels(ctx context.Context) {
 	time.Sleep(2 * time.Second)
 	qCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	rows, err := s.db.Query(qCtx, `
-		SELECT duel_id::text, account_id::text
+		SELECT duel_id::text, account_id::text, COALESCE(slot, 'interactive')
 		FROM active_manual_duels
 		WHERE auto_mode = TRUE
 		ORDER BY updated_at ASC
@@ -230,11 +230,12 @@ func (s *Service) ResumePendingAutoDuels(ctx context.Context) {
 	type pending struct {
 		duelID    string
 		accountID string
+		slot      string
 	}
 	var list []pending
 	for rows.Next() {
 		var p pending
-		if rows.Scan(&p.duelID, &p.accountID) == nil {
+		if rows.Scan(&p.duelID, &p.accountID, &p.slot) == nil {
 			list = append(list, p)
 		}
 	}
@@ -242,12 +243,15 @@ func (s *Service) ResumePendingAutoDuels(ctx context.Context) {
 	if len(list) == 0 {
 		return
 	}
-	log.Printf("[duel-resume] Found %d auto-duel(s) to finish after server restart", len(list))
+	log.Printf("[duel-resume] Found %d auto-duel(s) to resume after server restart", len(list))
 	for _, item := range list {
+		if item.slot == "arena_auto" {
+			s.resumeArenaAutoWorker(item.accountID, item.duelID)
+			continue
+		}
 		go func(p pending) {
 			const maxSteps = 300
 			for step := 0; step < maxSteps; step++ {
-				// Respect if the player manually turned AUTO off after reconnecting
 				if !s.isDuelAutoMode(p.duelID) && step > 0 {
 					return
 				}

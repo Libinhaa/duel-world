@@ -2940,6 +2940,11 @@ window.setupDuelOutcomeActions = function (st, isLivePvP = false) {
       const { duel } = await api(url, 'POST', {});
       if (typeof switchTab === 'function') switchTab('farm');
       renderManualBoard(duel);
+      if (duel.tower_floor > 0 && typeof window.updateFloatingDuelTitle === 'function') {
+        window.updateFloatingDuelTitle(`🗼 Torre do Milênio — Andar ${duel.tower_floor} • ${duel.opponent_name}`);
+      } else if (duel.raid_id && typeof window.updateFloatingDuelTitle === 'function') {
+        window.updateFloatingDuelTitle(`👹 Shadow Boss Raid • ${duel.opponent_name}`);
+      }
       document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       if (toastMsg && typeof toast === 'function') toast(toastMsg);
     } catch (e) {
@@ -2991,6 +2996,7 @@ window.setupDuelOutcomeActions = function (st, isLivePvP = false) {
         e.stopPropagation();
         if (isBossCleared) {
           hideOutcome();
+          window.closeFloatingDuel?.();
           if (typeof switchTab === 'function') switchTab('tower');
         } else {
           launchManualDuel('/pve/tower/duel', `🗼 Floor ${st.tower_floor + 1}!`);
@@ -3074,6 +3080,7 @@ window.setupDuelOutcomeActions = function (st, isLivePvP = false) {
 // ==================== PARALLEL BACKGROUND ARENA AUTO & SESSION STATS ====================
 let bgArenaAuto = { running: false, wins: 0, losses: 0, dp_earned: 0, xp_earned: 0, drops: 0, current_opponent: '', current_turn: 0 };
 let bgArenaAutoTimer = null;
+let bgArenaAutoLastCount = 0;
 
 function startBgArenaAutoPoll() {
   if (bgArenaAutoTimer) clearInterval(bgArenaAutoTimer);
@@ -3086,8 +3093,15 @@ async function pollBgArenaAuto() {
   try {
     const res = await api('/duels/pve/arena-auto/status');
     if (res && res.arena_auto) {
+      const prevCount = bgArenaAutoLastCount;
       bgArenaAuto = res.arena_auto;
+      const newCount = Number(bgArenaAuto.wins || 0) + Number(bgArenaAuto.losses || 0);
+      bgArenaAutoLastCount = newCount;
       window.syncArenaFarmBar();
+      // Live-update top HUD DP/XP/Level whenever a background Arena AUTO duel completes!
+      if (newCount > prevCount && typeof refreshHUD === 'function') {
+        refreshHUD();
+      }
       if (bgArenaAuto.running && !bgArenaAutoTimer) startBgArenaAutoPoll();
       if (!bgArenaAuto.running && bgArenaAutoTimer) {
         clearInterval(bgArenaAutoTimer);
