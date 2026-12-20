@@ -2506,3 +2506,118 @@ button:disabled {
     font-size: 0.82rem;
   }
 }
+
+
+/* ============================================================================
+   SIGNATURE FX LAYER — HOLOGRAPHIC FOIL, MILLENNIUM AURA & ENERGY SWEEPS
+   ============================================================================ */
+@keyframes holoSweep {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+@keyframes crestSpin {
+  0%   { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+@keyframes eyePulse {
+  0%, 100% { filter: drop-shadow(0 0 6px rgba(232, 184, 75, 0.45)); opacity: 0.9; }
+  50%      { filter: drop-shadow(0 0 14px rgba(34, 211, 238, 0.78)); opacity: 1; }
+}
+@keyframes lpShimmer {
+  0%   { background-position: 0% 0%; }
+  100% { background-position: 200% 0%; }
+}
+@keyframes foilGlide {
+  0%   { transform: translateX(-120%) skewX(-22deg); }
+  100% { transform: translateX(220%) skewX(-22deg); }
+}
+
+/* Live flowing Millennium bezel across top bar */
+.hud-topbar.ygo-hud::before {
+  background-size: 200% 100%;
+  animation: holoSweep 9s ease-in-out infinite;
+}
+
+/* Pulsing Millennium Eye centerpiece */
+.hud-millennium-eye svg {
+  animation: eyePulse 3.6s ease-in-out infinite;
+}
+
+/* Rotating arcane halo around the Duelist Avatar Crest */
+.hud-crest-wrap::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(255, 226, 122, 0.75), transparent 28%, rgba(34, 211, 238, 0.75), transparent 62%, rgba(180, 105, 255, 0.55), transparent);
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+          mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 1px));
+  animation: crestSpin 8s linear infinite;
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* Holographic foil sheen glide on Rank Plate & Currency Plates hover */
+.hud-rank-plate {
+  position: relative;
+  overflow: hidden;
+}
+.hud-rank-plate::after,
+.cur-plate::after {
+  content: "";
+  position: absolute;
+  top: 0; bottom: 0; left: 0; width: 42%;
+  background: linear-gradient(90deg, transparent, rgba(255, 248, 209, 0.28), transparent);
+  transform: translateX(-120%) skewX(-22deg);
+  pointer-events: none;
+}
+.hud-rank-plate:hover::after,
+.cur-plate:hover::after {
+  animation: foilGlide 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle diagonal energy stripes flowing inside the Duel Arena LP gauges */
+.lp-fill,
+.lp-fill.opp {
+  background-size: 200% 100%;
+  position: relative;
+}
+.lp-fill::after,
+.lp-fill.opp::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: repeating-linear-gradient(
+    -55deg,
+    rgba(255, 255, 255, 0.16) 0px,
+    rgba(255, 255, 255, 0.16) 6px,
+    transparent 6px,
+    transparent 14px
+  );
+  background-size: 28px 100%;
+  animation: lpShimmer 2.4s linear infinite;
+  pointer-events: none;
+}
+
+/* Premium subtle glow on active chamfer panels */
+.chamfer-panel {
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+.chamfer-panel:hover {
+  border-color: rgba(232, 184, 75, 0.42);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 248, 209, 0.12),
+    inset 0 -1px 0 rgba(34, 211, 238, 0.16),
+    0 16px 44px rgba(0, 0, 0, 0.65);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-topbar.ygo-hud::before,
+  .hud-millennium-eye svg,
+  .hud-crest-wrap::before,
+  .lp-fill::after,
+  .lp-fill.opp::after {
+    animation: none !important;
+  }
+}
