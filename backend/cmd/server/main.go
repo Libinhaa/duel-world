@@ -135,9 +135,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220p",
+			"version":    "20261220q",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261220q",
+					"date":    "2026-12-20",
+					"title":   "Sidebar Label & Status Badge Layout Fix",
+					"items": []string{
+						"Moved sidebar timer/status badges onto a clean sub-line below each label so button names are never clipped",
+					},
+				},
 				{
 					"version": "20261220p",
 					"date":    "2026-12-20",
