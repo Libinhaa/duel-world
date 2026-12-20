@@ -1,4 +1,4 @@
-// ==================== INTERACTIVE HOW-TO-PLAY TUTORIAL (MANDATORY FOR NEW USERS, REVISIT ANYTIME) ====================
+// ==================== INTERACTIVE YU-GI-OH! RULES & DUEL WORLD TUTORIAL ====================
 (function () {
   const getLang = () => {
     const raw = (window.getLang ? window.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
@@ -15,180 +15,270 @@
     const acct = (typeof currentAccountId === 'string' && currentAccountId)
       ? currentAccountId
       : (localStorage.getItem('dw_last_acct') || 'default');
-    return `dw_tutorial_v1_done_${acct}`;
+    return `dw_ygo_tutorial_v2_done_${acct}`;
   }
+  const hasCompleted = () => localStorage.getItem(getStorageKey()) === '1';
+  const markCompleted = () => localStorage.setItem(getStorageKey(), '1');
 
-  function hasCompleted() {
-    return localStorage.getItem(getStorageKey()) === '1';
-  }
-
-  function markCompleted() {
-    localStorage.setItem(getStorageKey(), '1');
-  }
-
-  const STEPS = [
+  // ---------- TRACK A: LEARN HOW TO PLAY YU-GI-OH! (DEFAULT, MANDATORY FOR NEW PLAYERS) ----------
+  const YGO_STEPS = [
     {
       tab: 'farm',
-      selector: '.top-hud, #gameShell header',
-      icon: '🏛️',
-      title: () => L('Welcome to Duel World!', 'Bem-vindo ao Duel World!', '¡Bienvenido a Duel World!'),
-      badge: () => L('STEP 1 • HUD & CURRENCIES', 'PASSO 1 • HUD E MOEDAS', 'PASO 1 • HUD Y MONEDAS'),
+      selector: '#duelStage, .top-hud',
+      icon: '🎯',
+      badge: () => L('LESSON 1 • OBJECTIVE', 'LIÇÃO 1 • OBJETIVO', 'LECCIÓN 1 • OBJETIVO'),
+      title: () => L('How Do You Win a Duel?', 'Como Você Vence um Duelo?', '¿Cómo Ganas un Duelo?'),
       body: () => L(
-        'Your top bar tracks your Level, Duel Points (DP), Soul Crystals (SC), Card Dust, and Shadow Essence. Use the 🎓 button here anytime to replay this guide!',
-        'A barra superior mostra seu Nível, Duel Points (DP), Soul Crystals (SC), Card Dust e Shadow Essence. Clique no botão 🎓 sempre que quiser rever este tutorial!',
-        'La barra superior muestra tu Nivel, Duel Points (DP), Soul Crystals (SC), Card Dust y Shadow Essence. ¡Pulsa el botón 🎓 cuando quieras repetir esta guía!'
+        'Both duelists start with 8,000 Life Points (LP) and draw 5 cards. Your goal is simple: reduce your opponent\'s LP to 0 before they do the same to you!',
+        'Os dois duelistas começam com 8.000 Pontos de Vida (LP) e compram 5 cartas. Seu objetivo é simples: reduzir o LP do oponente a 0 antes que ele faça o mesmo com você!',
+        'Ambos duelistas empiezan con 8.000 Puntos de Vida (LP) y roban 5 cartas. Tu objetivo es simple: ¡reducir los LP del oponente a 0!'
       ),
+      visual: () => `
+        <div class="tut-mini-grid">
+          <div class="tut-mini-box gold"><strong>❤️ 8,000 LP</strong><span>${L('Start of Duel', 'Início do Duelo', 'Inicio del Duelo')}</span></div>
+          <div class="tut-mini-box cyan"><strong>🃏 5 ${L('Cards', 'Cartas', 'Cartas')}</strong><span>${L('Opening Hand', 'Mão Inicial', 'Mano Inicial')}</span></div>
+          <div class="tut-mini-box red"><strong>💀 0 LP / Deck Out</strong><span>${L('Loss Condition', 'Derrota', 'Derrota')}</span></div>
+        </div>
+      `,
       tips: () => [
-        L('DP: everyday currency for packs, market & tournaments', 'DP: moeda principal para pacotes, mercado e torneios', 'DP: moneda principal para sobres, mercado y torneos'),
-        L('SC & Shadow Essence: rare rewards from Tower, Raid & Puzzles', 'SC e Shadow Essence: recompensas raras da Torre, Raid e Puzzles', 'SC y Shadow Essence: recompensas de Torre, Raid y Puzzles'),
-        L('Card Dust: craft any card you are missing in the Vault', 'Card Dust: crie qualquer carta que faltar no Cofre', 'Card Dust: crea cualquier carta que te falte'),
+        L('If you must draw a card and your deck is empty, you lose by Deck Out!', 'Se precisar comprar uma carta e o deck acabar, você perde por Deck Out!', '¡Si debes robar carta y tu mazo está vacío, pierdes por Deck Out!'),
       ],
     },
+    {
+      tab: 'farm',
+      icon: '🃏',
+      badge: () => L('LESSON 2 • CARD TYPES', 'LIÇÃO 2 • TIPOS DE CARTAS', 'LECCIÓN 2 • TIPOS DE CARTAS'),
+      title: () => L('The 3 Core Card Types', 'Os 3 Tipos Principais de Cartas', 'Los 3 Tipos de Cartas'),
+      body: () => L(
+        'Every Yu-Gi-Oh! Main Deck is built from three card colors. Learn to recognize each one at a glance:',
+        'Todo deck principal de Yu-Gi-Oh! é feito de três tipos de cartas. Aprenda a reconhecer cada uma pela cor:',
+        'Todo mazo principal se compone de tres tipos de cartas. Reconócelas por su color:'
+      ),
+      visual: () => `
+        <div class="tut-mini-grid">
+          <div class="tut-mini-box mon"><strong>🟠 ${L('MONSTER', 'MONSTRO', 'MONSTRUO')}</strong><span>${L('Fights & defends your LP', 'Ataca e defende seu LP', 'Ataca y defiende tus LP')}</span></div>
+          <div class="tut-mini-box spell"><strong>🟢 ${L('SPELL', 'MAGIA', 'MAGIA')}</strong><span>${L('Instant power-ups & removal', 'Efeitos, buffs e remoção', 'Efectos, mejoras y destrucción')}</span></div>
+          <div class="tut-mini-box trap"><strong>🟣 ${L('TRAP', 'ARMADILHA', 'TRAMPA')}</strong><span>${L('Set face-down to surprise!', 'Setada virada p/ baixo!', '¡Colocada boca abajo!')}</span></div>
+        </div>
+      `,
+      tips: () => [
+        L('Purple Extra Deck cards are Fusion Monsters — they don\'t go in your Main Deck.', 'Cartas roxas do Extra Deck são Fusões — ficam separadas do Main Deck.', 'Las cartas moradas son Monstruos de Fusión — van en el Extra Deck.'),
+      ],
+    },
+    {
+      tab: 'farm',
+      icon: '⭐',
+      badge: () => L('LESSON 3 • MONSTER STATS', 'LIÇÃO 3 • STATUS DO MONSTRO', 'LECCIÓN 3 • ATRIBUTOS'),
+      title: () => L('Reading Level, ATK & DEF', 'Lendo Nível, ATK e DEF', 'Leyendo Nivel, ATK y DEF'),
+      body: () => L(
+        'Every monster card shows three key numbers that tell you how strong it is and how to summon it:',
+        'Todo monstro mostra três informações essenciais que definem a força dele e como invocá-lo:',
+        'Cada monstruo muestra tres datos clave que definen su fuerza y cómo invocarlo:'
+      ),
+      visual: () => `
+        <div class="tut-mini-grid">
+          <div class="tut-mini-box gold"><strong>⭐ ${L('LEVEL (1–12)', 'NÍVEL (1–12)', 'NIVEL (1–12)')}</strong><span>${L('Stars decide if Tributes are needed', 'Estrelas definem se exige Tributo', 'Las estrellas indican si pide Tributo')}</span></div>
+          <div class="tut-mini-box red"><strong>⚔️ ATK</strong><span>${L('Used when Attacking', 'Usado ao Atacar', 'Usado al Atacar')}</span></div>
+          <div class="tut-mini-box cyan"><strong>🛡️ DEF</strong><span>${L('Used in Defense Position', 'Usado em Posição de Defesa', 'Usado en Posición de Defensa')}</span></div>
+        </div>
+      `,
+      tips: () => [
+        L('Tip: Effect Monsters (orange border) have special abilities written in their text box.', 'Dica: Monstros de Efeito (borda laranja) têm habilidades especiais no texto.', 'Consejo: Monstruos de Efecto (borde naranja) tienen habilidades especiales.'),
+      ],
+    },
+    {
+      tab: 'farm',
+      icon: '👑',
+      badge: () => L('LESSON 4 • SUMMONING', 'LIÇÃO 4 • INVOCAÇÃO', 'LECCIÓN 4 • INVOCACIÓN'),
+      title: () => L('Normal Summon & Tributes', 'Invocação Normal e Tributos', 'Invocación Normal y Tributos'),
+      body: () => L(
+        'You get 1 Normal Summon (or Set) per turn. Stronger monsters require Tributing (sending) monsters already on your field to the Graveyard:',
+        'Você tem 1 Invocação Normal (ou Set) por turno. Monstros mais fortes exigem Tributar (enviar ao Cemitério) monstros que já estão no seu campo:',
+        'Tienes 1 Invocación Normal (o Set) por turno. Los monstruos fuertes requieren Sacrificar monstruos ya en tu campo:'
+      ),
+      visual: () => `
+        <div class="tut-mini-grid">
+          <div class="tut-mini-box green"><strong>⭐ 1–4</strong><span>${L('0 Tributes — Play directly!', '0 Tributos — Direto!', '0 Sacrificios — ¡Directo!')}</span></div>
+          <div class="tut-mini-box gold"><strong>⭐ 5–6</strong><span>${L('1 Tribute required', '1 Tributo obrigatório', '1 Sacrificio requerido')}</span></div>
+          <div class="tut-mini-box red"><strong>⭐ 7+</strong><span>${L('2 Tributes required', '2 Tributos obrigatórios', '2 Sacrificios requeridos')}</span></div>
+        </div>
+      `,
+      tips: () => [
+        L('Special Summons (like Fusion or Monster Reborn) do NOT use your 1 Normal Summon!', 'Invocações Especiais (como Fusão ou Monster Reborn) NÃO gastam sua Invocação Normal!', '¡Las Invocaciones Especiales NO gastan tu Invocación Normal!'),
+      ],
+      quiz: {
+        q: () => L('Quick check: How many Tributes to Normal Summon Blue-Eyes White Dragon (Level 8)?', 'Teste rápido: Quantos Tributos para invocar Blue-Eyes White Dragon (Nível 8)?', 'Prueba rápida: ¿Cuántos Sacrificios pide Blue-Eyes White Dragon (Nivel 8)?'),
+        options: [
+          { label: () => '0', ok: false },
+          { label: () => '1', ok: false },
+          { label: () => '2', ok: true },
+        ],
+        okMsg: () => L('✅ Correct! Level 7+ monsters require 2 Tributes.', '✅ Correto! Monstros Nível 7+ exigem 2 Tributos.', '✅ ¡Correcto! Nivel 7+ pide 2 Sacrificios.'),
+        errMsg: () => L('Try again — Level 7 and above need 2 monsters tributed.', 'Tente de novo — Nível 7 ou mais precisa de 2 monstros tributados.', 'Inténtalo de nuevo — Nivel 7+ necesita 2 sacrificios.'),
+      },
+    },
+    {
+      tab: 'farm',
+      icon: '🛡️',
+      badge: () => L('LESSON 5 • POSITIONS', 'LIÇÃO 5 • POSIÇÕES', 'LECCIÓN 5 • POSICIONES'),
+      title: () => L('Attack vs Defense Position', 'Posição de Ataque vs Defesa', 'Posición de Ataque vs Defensa'),
+      body: () => L(
+        'Place monsters vertically in Attack Position (⚔️) to deal damage — or horizontally in Defense Position (🛡️) to protect your LP!',
+        'Coloque monstros na vertical em Ataque (⚔️) para causar dano — ou na horizontal em Defesa (🛡️) para proteger seus Pontos de Vida!',
+        'Coloca monstruos verticalmente en Ataque (⚔️) para hacer daño — ¡o horizontalmente en Defensa (🛡️) para proteger tus LP!'
+      ),
+      visual: () => `
+        <div class="tut-mini-grid">
+          <div class="tut-mini-box red"><strong>⚔️ ${L('FACE-UP ATK', 'ATAQUE', 'ATAQUE')}</strong><span>${L('Can attack; you take excess damage if destroyed', 'Pode atacar; se perder, sofre a diferença em LP', 'Puede atacar; recibes la diferencia en LP')}</span></div>
+          <div class="tut-mini-box cyan"><strong>🛡️ ${L('DEFENSE (SET/UP)', 'DEFESA', 'DEFENSA')}</strong><span>${L('Cannot attack; protects your LP from normal hits', 'Não ataca; protege seu LP de dano normal', 'No ataca; protege tus LP')}</span></div>
+        </div>
+      `,
+      tips: () => [
+        L('Use the ⇄ button on your summoned monster in the Arena to switch between ATK and DEF once per turn (not on the turn it was summoned).', 'Use o botão ⇄ no seu monstro na Arena para alternar ATK/DEF 1 vez por turno (exceto no turno em que foi invocado).', 'Usa el botón ⇄ en tu monstruo para cambiar entre ATK/DEF.'),
+      ],
+    },
+    {
+      tab: 'farm',
+      icon: '⏭️',
+      badge: () => L('LESSON 6 • TURN PHASES', 'LIÇÃO 6 • FASES DO TURNO', 'LECCIÓN 6 • FASES DEL TURNO'),
+      title: () => L('Flow of a Yu-Gi-Oh! Turn', 'Como Funciona Um Turno', 'Flujo de un Turno'),
+      body: () => L(
+        'Every turn follows the same official sequence. Note: the player going FIRST cannot attack on Turn 1!',
+        'Todo turno segue a mesma ordem oficial. Atenção: quem joga PRIMEIRO não pode atacar no Turno 1!',
+        'Todo turno sigue el mismo orden oficial. ¡El jugador que empieza NO puede atacar en el Turno 1!'
+      ),
+      visual: () => `
+        <div class="tut-phase-strip">
+          <span>1. DRAW</span><b>→</b>
+          <span>2. MAIN 1</span><b>→</b>
+          <span>3. BATTLE (T2+)</span><b>→</b>
+          <span>4. END</span>
+        </div>
+      `,
+      tips: () => [
+        L('Play monsters, Spells & Set Traps in Main Phase 1.', 'Invoque monstros, ative Magias e sete Armadilhas na Main Phase 1.', 'Juega monstruos, Magias y Trampas en Main Phase 1.'),
+        L('End Phase limit: if you hold more than 6 cards, discard down to 6.', 'Limite da End Phase: se tiver mais de 6 cartas na mão, descarte até ficar com 6.', 'Límite al final del turno: máximo 6 cartas en la mano.'),
+      ],
+    },
+    {
+      tab: 'farm',
+      icon: '💥',
+      badge: () => L('LESSON 7 • BATTLE MATH', 'LIÇÃO 7 • CÁLCULO DE BATALHA', 'LECCIÓN 7 • CÁLCULO DE BATALLA'),
+      title: () => L('Who Wins the Clash?', 'Quem Vence o Combate?', '¿Quién Gana el Combate?'),
+      body: () => L(
+        'When your monster attacks an opponent\'s Attack Position monster, subtract the weaker ATK from the stronger ATK. The loser is destroyed and its controller loses that LP difference!',
+        'Quando seu monstro ataca outro em Ataque, subtraia o menor ATK do maior. O perdedor é destruído e seu dono perde a diferença em LP!',
+        'Al atacar un monstruo en Ataque, resta el ATK menor del mayor. ¡El perdedor es destruido y su dueño pierde la diferencia en LP!'
+      ),
+      tips: () => [
+        L('Equal ATK = both monsters are destroyed, 0 LP damage.', 'ATK igual = os dois monstros são destruídos, 0 de dano.', 'ATK igual = ambos destruidos, 0 daño.'),
+        L('No opponent monsters on field? You can attack their LP directly!', 'Sem monstros do oponente? Ataque os Pontos de Vida direto!', '¿Sin monstruos enemigos? ¡Ataca los LP directamente!'),
+      ],
+      quiz: {
+        q: () => L('Practice: Your Dark Magician (2500 ATK) attacks an ATK monster with 1800 ATK. Damage to opponent?', 'Prática: Seu Dark Magician (2500 ATK) ataca um monstro em ATK com 1800 ATK. Qual o dano no oponente?', 'Práctica: Tu Dark Magician (2500 ATK) ataca un monstruo con 1800 ATK. ¿Daño al oponente?'),
+        options: [
+          { label: () => '700 LP', ok: true },
+          { label: () => '1800 LP', ok: false },
+          { label: () => '2500 LP', ok: false },
+        ],
+        okMsg: () => L('✅ Nailed it! 2500 − 1800 = 700 LP direct damage.', '✅ Acertou! 2500 − 1800 = 700 LP de dano.', '✅ ¡Exacto! 2500 − 1800 = 700 LP de daño.'),
+        errMsg: () => L('Not quite! Subtract 1800 from 2500 = 700 LP.', 'Quase! Subtraia 1800 de 2500 = 700 LP.', 'Casi: resta 1800 de 2500 = 700 LP.'),
+      },
+    },
+    {
+      tab: 'farm',
+      icon: '🟢',
+      badge: () => L('LESSON 8 • SPELLS', 'LIÇÃO 8 • MAGIAS', 'LECCIÓN 8 • MAGIAS'),
+      title: () => L('Using Spell Cards', 'Usando Cartas de Magia', 'Usando Cartas Mágicas'),
+      body: () => L(
+        'Green Spell Cards give you huge advantages — drawing cards (Pot of Greed), destroying monsters (Raigeki), reviving (Monster Reborn), or boosting ATK!',
+        'Cartas de Magia (verdes) dão vantagens enormes — comprar cartas (Pot of Greed), destruir monstros (Raigeki), reviver (Monster Reborn) ou aumentar ATK!',
+        'Las Magias (verdes) dan gran ventaja: robar cartas, destruir monstruos, revivir o subir ATK.'
+      ),
+      tips: () => [
+        L('Most Spells work only in Main Phase — only Quick-Play Spells work during the Battle Phase!', 'A maioria só funciona na Main Phase — apenas Magias Rápidas funcionam na Battle Phase!', '¡Solo las Magias Rápidas pueden usarse en la Battle Phase!'),
+        L('Field Spells affect monsters on BOTH sides of the field.', 'Magias de Campo afetam monstros dos DOIS lados do tabuleiro.', 'Las Magias de Campo afectan a AMBOS lados.'),
+      ],
+    },
+    {
+      tab: 'farm',
+      icon: '🟣',
+      badge: () => L('LESSON 9 • TRAPS', 'LIÇÃO 9 • ARMADILHAS', 'LECCIÓN 9 • TRAMPAS'),
+      title: () => L('Setting & Triggering Traps', 'Usando Armadilhas (Traps)', 'Colocando y Activando Trampas'),
+      body: () => L(
+        'Purple Trap Cards cannot be played directly from hand like Spells. You must Set them face-down during your Main Phase, and they activate starting on the next turn!',
+        'Armadilhas (roxas) não ativam direto da mão. Você precisa Setá-las viradas para baixo na Main Phase, e elas ficam prontas a partir do próximo turno!',
+        'Las Trampas deben colocarse boca abajo en tu Main Phase y se activan desde el siguiente turno.'
+      ),
+      tips: () => [
+        L('Classic staples like Mirror Force & Magic Cylinder automatically trigger when your opponent attacks!', 'Clássicas como Mirror Force e Magic Cylinder disparam automaticamente quando o oponente ataca!', '¡Clásicas como Mirror Force y Magic Cylinder se activan al recibir un ataque!'),
+      ],
+    },
+    {
+      tab: 'puzzles',
+      icon: '🌀',
+      badge: () => L('LESSON 10 • FUSIONS & PRACTICE', 'LIÇÃO 10 • FUSÕES E PRÁTICA', 'LECCIÓN 10 • FUSIONES'),
+      title: () => L('Extra Deck Fusions — Ready to Duel!', 'Fusões do Extra Deck — Hora de Duelar!', 'Fusiones — ¡Listo para Duelar!'),
+      body: () => L(
+        'Combine specific Fusion Material monsters using Polymerization (in hand) or Fusion Gate (on field) to Fusion Summon powerful purple Extra Deck bosses!',
+        'Combine monstros de Material de Fusão usando Polymerization (na mão) ou Fusion Gate (no campo) para invocar chefes roxos do Extra Deck!',
+        '¡Combina materiales con Polymerization o Fusion Gate para invocar poderosos jefes de Fusión desde el Extra Deck!'
+      ),
+      tips: () => [
+        L('Want to practice right away? Try the Duel Puzzles tab for 1-turn lethal combos (+50 SC)!', 'Quer praticar agora? Teste a aba Puzzles com combos de vitória em 1 turno (+50 SC)!', '¡Prueba la pestaña Puzzles para practicar combos de 1 turno (+50 SC)!'),
+        L('You can switch to the "App Guide" tab above anytime or reopen with 🎓!', 'Use a aba "Guia do Jogo" acima ou reabra pelo botão 🎓 quando quiser!', '¡Puedes cambiar a "Guía del Juego" o reabrir con el botón 🎓!'),
+      ],
+    },
+  ];
+
+  // ---------- TRACK B: DUEL WORLD APP GUIDE (MENUS & MODES) ----------
+  const APP_STEPS = [
     {
       tab: 'decks',
       selector: '.side-btn[data-tab="decks"]',
       icon: '🃏',
+      badge: () => L('GUIDE 1 • DECKS', 'GUIA 1 • DECKS', 'GUÍA 1 • MAZOS'),
       title: () => L('Build & Activate Your Deck', 'Monte e Ative Seu Deck', 'Arma y Activa Tu Mazo'),
-      badge: () => L('STEP 2 • DECK BUILDER', 'PASSO 2 • DECKS', 'PASO 2 • MAZOS'),
-      body: () => L(
-        'A legal Main Deck needs 40–60 cards. Add Fusion Monsters to your Extra Deck to unlock Fusion Summons inside the Duel Arena. Remember to click Activate!',
-        'Um Main Deck válido precisa de 40 a 60 cartas. Adicione Monstros de Fusão ao Extra Deck para liberar Invocações por Fusão na Arena. Lembre-se de ativar seu deck!',
-        'Un Main Deck válido requiere 40–60 cartas. Añade Monstruos de Fusión al Extra Deck para Invocaciones por Fusión en la Arena. ¡No olvides activar tu mazo!'
-      ),
-      tips: () => [
-        L('Respect the Banlist (Forbidden: 0, Limited: 1, Semi: 2)', 'Respeite a Banlist (Proibida: 0, Limitada: 1, Semi: 2)', 'Respeta la Banlist (Prohibida: 0, Limitada: 1, Semi: 2)'),
-        L('Balance Level 1–4 monsters with Tribute/Fusion bosses', 'Equilibre monstros Nível 1–4 com chefes de Tributo/Fusão', 'Equilibra monstruos Nivel 1–4 con jefes de Tributo/Fusión'),
-      ],
+      body: () => L('Keep 40–60 cards in your Main Deck, add Fusions to your Extra Deck, respect the Banlist, and click Activate.', 'Mantenha 40–60 cartas no Main Deck, adicione Fusões no Extra Deck, siga a Banlist e clique em Ativar.', 'Mantén 40–60 cartas, añade Fusiones al Extra Deck, respeta la Banlist y pulsa Activar.'),
+      tips: () => [],
     },
     {
       tab: 'idlefarm',
       selector: '.side-btn[data-tab="idlefarm"]',
       icon: '🗺️',
+      badge: () => L('GUIDE 2 • EXPEDITION', 'GUIA 2 • EXPEDIÇÃO', 'GUÍA 2 • EXPEDICIÓN'),
       title: () => L('Expedition / AFK Farm', 'Expedição / AFK Farm', 'Expedición / Farm AFK'),
-      badge: () => L('STEP 3 • PASSIVE REWARDS', 'PASSO 3 • RECOMPENSAS PASSIVAS', 'PASO 3 • RECOMPENSAS PASIVAS'),
-      body: () => L(
-        'Deploy your duelist to Duelist Kingdom zones to earn DP, XP, Card Dust, and random card drops automatically — even while offline!',
-        'Envie seu duelista para zonas do Reino dos Duelistas para ganhar DP, XP, Card Dust e cartas aleatórias automaticamente — mesmo offline!',
-        'Envía a tu duelista a zonas del Reino de los Duelistas para ganar DP, XP, Card Dust y cartas automáticamente — ¡incluso desconectado!'
-      ),
-      tips: () => [
-        L('Check back and click Collect before hitting the offline cap', 'Volte e clique em Coletar antes de atingir o limite offline', 'Vuelve y pulsa Recolectar antes de llegar al límite offline'),
-        L('Higher zones unlock as your Duelist Level increases', 'Zonas maiores liberam conforme seu Nível de Duelista sobe', 'Zonas superiores se desbloquean al subir tu Nivel'),
-      ],
-    },
-    {
-      tab: 'farm',
-      selector: '#duelStage, .side-btn[data-tab="farm"]',
-      icon: '⚔️',
-      title: () => L('Duel Arena (Manual & Auto-Duel)', 'Arena de Duelo (Manual e Auto-Duel)', 'Arena de Duelo (Manual y Auto)'),
-      badge: () => L('STEP 4 • COMBAT BASICS', 'PASSO 4 • REGRAS DE COMBATE', 'PASO 4 • REGLAS DE COMBATE'),
-      body: () => L(
-        'Play turn-by-turn on the official playmat! Each turn you get 1 Normal Summon/Set, can play Spells/Traps in Main Phase, and attack in Battle Phase (from Turn 2).',
-        'Jogue turno a turno no tabuleiro oficial! A cada turno você tem 1 Invocação/Set Normal, pode usar Magias/Armadilhas na Main Phase e atacar na Battle Phase (a partir do Turno 2).',
-        '¡Juega turno a turno en el tablero oficial! Cada turno tienes 1 Invocación/Set Normal, puedes jugar Magias/Trampas en Main Phase y atacar desde el Turno 2.'
-      ),
-      tips: () => [
-        L('Only Quick-Play Spells work during the Battle Phase', 'Apenas Magias Rápidas funcionam na Battle Phase', 'Solo Magias Rápidas funcionan en la Battle Phase'),
-        L('Use the ⚡ button on monsters to trigger Ignition Effects', 'Use o botão ⚡ nos monstros para ativar Efeitos', 'Usa el botón ⚡ en monstruos para activar Efectos'),
-        L('Toggle Auto-Duel anytime for quick farming', 'Ative o Auto-Duel quando quiser farmar mais rápido', 'Activa Auto-Duel cuando quieras farmear más rápido'),
-      ],
-    },
-    {
-      tab: 'farm',
-      selector: '#manualExtraTray, .side-btn[data-tab="farm"]',
-      icon: '🌀',
-      title: () => L('Extra Deck & Fusion Summons', 'Extra Deck e Invocação por Fusão', 'Extra Deck e Invocación por Fusión'),
-      badge: () => L('STEP 5 • FUSIONS', 'PASSO 5 • FUSÕES', 'PASO 5 • FUSIONES'),
-      body: () => L(
-        'With Polymerization in hand or Fusion Gate active on the field, click a purple Fusion card in your Extra Deck tray to fuse materials directly!',
-        'Com Polymerization na mão ou Fusion Gate ativo no campo, clique na carta roxa do seu Extra Deck para fundir os materiais na hora!',
-        'Con Polymerization en mano o Fusion Gate activo, ¡pulsa la carta morada en tu Extra Deck para fusionar materiales al instante!'
-      ),
-      tips: () => [
-        L('Fusion Gate banishes materials & preserves your Polymerization', 'Fusion Gate bane os materiais e poupa sua Polymerization', 'Fusion Gate destierra materiales y guarda tu Polymerization'),
-      ],
+      body: () => L('Deploy your duelist to Duelist Kingdom zones to earn DP, XP, Card Dust, and card drops even while offline.', 'Envie seu duelista para ganhar DP, XP, Card Dust e cartas automaticamente mesmo offline.', 'Envía a tu duelista para ganar DP, XP, Card Dust y cartas incluso offline.'),
+      tips: () => [],
     },
     {
       tab: 'campaign',
       selector: '.side-btn[data-tab="campaign"]',
       icon: '📖',
-      title: () => L('Campaign, Quick-Sweep & Anime Duelists', 'Campanha, Varrer Rápido e Duelistas', 'Campaña, Barrido y Duelistas'),
-      badge: () => L('STEP 6 • PvE PROGRESSION', 'PASSO 6 • PROGRESSÃO PvE', 'PASO 6 • PROGRESIÓN PvE'),
-      body: () => L(
-        'Defeat Story Guardians across Normal, Hard, and Shadow tiers. Reach 3★ Mastery to unlock instant Quick-Sweep (1x / 3x) and farm guaranteed UR Pity (10/10)!',
-        'Derrote guardiões nos modos Normal, Hard e Shadow. Conquiste 3★ para liberar Varrer Rápido (1x / 3x) e garantir carta no UR Pity (10/10)!',
-        'Derrota guardianes en Normal, Hard y Shadow. ¡Consigue 3★ para desbloquear Barrido Rápido (1x / 3x) y el Pity UR garantizado (10/10)!'
-      ),
-      tips: () => [
-        L('Visit the Duelists tab to challenge iconic anime decks', 'Visite a aba Duelistas para enfrentar decks clássicos do anime', 'Visita Duelistas para enfrentar mazos clásicos del anime'),
-      ],
-    },
-    {
-      tab: 'tower',
-      selector: '.side-btn[data-tab="tower"]',
-      icon: '🗼',
-      title: () => L('Millennium Tower & Shadow Boss Raid', 'Torre do Milênio e Shadow Boss Raid', 'Torre del Milenio y Raid Sombrío'),
-      badge: () => L('STEP 7 • ENDGAME CHALLENGES', 'PASSO 7 • DESAFIOS ENDGAME', 'PASO 7 • DESAFÍOS ENDGAME'),
-      body: () => L(
-        'Climb 50 floors with carry-over LP and real floor modifiers (Jinzo Aura, Spellcaster Surge, Chaos Realm). Every 5th Boss Floor grants a Sanctuary blessing!',
-        'Suba 50 andares mantendo seu LP e enfrentando modificadores reais (Jinzo Aura, Spellcaster Surge, Chaos Realm). A cada 5 andares escolha uma bênção!',
-        'Sube 50 pisos conservando tus LP con modificadores reales. ¡Cada 5 pisos jefe recibes una bendición del Santuario!'
-      ),
-      tips: () => [
-        L('Shadow Boss Raid: spend 3 daily Keys to open 5k/15k/25k chests', 'Shadow Boss Raid: use 3 chaves diárias para abrir baús de 5k/15k/25k', 'Raid Sombrío: usa 3 llaves diarias para abrir cofres de 5k/15k/25k'),
-      ],
-    },
-    {
-      tab: 'puzzles',
-      selector: '.side-btn[data-tab="puzzles"]',
-      icon: '🧩',
-      title: () => L('Duel Puzzles (1-Turn Lethal)', 'Puzzles de Duelo (Vitória em 1 Turno)', 'Puzzles de Duelo (1 Turno)'),
-      badge: () => L('STEP 8 • TACTICAL TRAINING', 'PASSO 8 • TREINO TÁTICO', 'PASO 8 • ENTRENAMIENTO'),
-      body: () => L(
-        'Solve curated 1-turn lethal boards to earn one-time Soul Crystals (+50 SC) and Card Dust (+100 Dust). Think carefully — ending the turn fails the puzzle!',
-        'Resolva desafios de vitória em 1 turno para ganhar +50 SC e +100 Card Dust na primeira vez. Pense bem — passar o turno encerra o puzzle!',
-        'Resuelve tableros de victoria en 1 turno para ganar +50 SC y +100 Card Dust. ¡Cuidado: terminar el turno falla el puzzle!'
-      ),
-      tips: () => [
-        L('Great way to learn card combos and Spell/Trap timing', 'Ótimo jeito de aprender combos e timing de Magias/Armadilhas', 'Ideal para aprender combos y tiempos de Magias/Trampas'),
-      ],
+      badge: () => L('GUIDE 3 • PvE MODES', 'GUIA 3 • MODOS PvE', 'GUÍA 3 • MODOS PvE'),
+      title: () => L('Campaign, Tower, Raid & Puzzles', 'Campanha, Torre, Raid e Puzzles', 'Campaña, Torre, Raid y Puzzles'),
+      body: () => L('Earn 3★ Mastery to unlock Quick-Sweep (1x/3x), climb 50 Tower floors with modifiers, spend 3 daily Raid keys, and solve 1-turn Puzzles (+50 SC).', 'Faça 3★ para liberar Varrer Rápido (1x/3x), suba 50 andares da Torre, use 3 chaves diárias no Raid e vença Puzzles (+50 SC).', 'Consigue 3★ para Barrido Rápido, sube 50 pisos de Torre, usa 3 llaves diarias de Raid y resuelve Puzzles (+50 SC).'),
+      tips: () => [],
     },
     {
       tab: 'pvp',
       selector: '.side-btn[data-tab="pvp"]',
       icon: '🏆',
-      title: () => L('Live PvP, Friendly 1v1 & Mini-Tournaments', 'PvP Ao Vivo, Amistoso 1v1 e Torneios', 'PvP en Vivo, Amistoso 1v1 y Torneos'),
-      badge: () => L('STEP 9 • COMPETITIVE', 'PASSO 9 • COMPETITIVO', 'PASO 9 • COMPETITIVO'),
-      body: () => L(
-        'Battle real players in Ranked or Casual with a 60-second turn timer! Challenge friends via private 1v1 rooms or join 4/8-player Community Mini-Tournaments.',
-        'Enfrente jogadores reais no Ranqueado ou Casual com timer de 60s por turno! Desafie amigos em salas privadas 1v1 ou entre em Mini-Torneios de 4/8 jogadores.',
-        '¡Compite en Clasificatoria o Casual con temporizador de 60s! Reta amigos en salas privadas 1v1 o únete a Mini-Torneos de 4/8 jugadores.'
-      ),
-      tips: () => [
-        L('Open tournaments can be left/cancelled for a full DP refund', 'Torneios abertos podem ser cancelados/saídos com reembolso total', 'Torneos abiertos permiten salir/cancelar con reembolso total'),
-      ],
-    },
-    {
-      tab: 'market',
-      selector: '.side-btn[data-tab="market"]',
-      icon: '⚖️',
-      title: () => L('Player Economy, Guilds & Floating Chat', 'Economia de Jogadores, Guildas e Chat', 'Economía, Gremios y Chat Flotante'),
-      badge: () => L('STEP 10 • YOU ARE READY!', 'PASSO 10 • TUDO PRONTO!', 'PASO 10 • ¡LISTO!'),
-      body: () => L(
-        'Trade cards directly or list them on the Grand Bazaar Market, join a Guild for Guild Wars, and use the draggable floating Chat to link cards and find duels.',
-        'Troque cartas diretamente ou venda no Mercado, entre em uma Guilda para Guild Wars e use o Chat flutuante para compartilhar cartas e chamar duelos.',
-        'Intercambia cartas o véndelas en el Mercado, únete a un Gremio y usa el Chat flotante para compartir cartas y duelos.'
-      ),
-      tips: () => [
-        L('Click Finish to start your Duel World journey!', 'Clique em Concluir para começar sua jornada!', '¡Pulsa Finalizar para comenzar tu aventura!'),
-      ],
+      badge: () => L('GUIDE 4 • PvP & ECONOMY', 'GUIA 4 • PvP E ECONOMIA', 'GUÍA 4 • PvP Y ECONOMÍA'),
+      title: () => L('PvP, Tournaments, Market & Chat', 'PvP, Torneios, Mercado e Chat', 'PvP, Torneos, Mercado y Chat'),
+      body: () => L('Play Live Ranked/Casual (60s turn timer), private 1v1 rooms, 4/8-player Mini-Tournaments (refundable while open), Market/Trades, Guilds, and Floating Chat.', 'Jogue PvP Ao Vivo (60s/turno), salas 1v1 privadas, Mini-Torneios (com reembolso se abertos), Mercado, Guildas e Chat flutuante.', 'Juega PvP en Vivo (60s/turno), salas 1v1, Mini-Torneos reembolsables, Mercado, Gremios y Chat flotante.'),
+      tips: () => [],
     },
   ];
 
+  let activeTrack = 'ygo'; // 'ygo' | 'app'
   let curStep = 0;
   let mandatoryMode = false;
+  let quizSolved = {};
   let overlayEl = null;
   let lastSpotlightEl = null;
+
+  const getSteps = () => (activeTrack === 'ygo' ? YGO_STEPS : APP_STEPS);
 
   function clearSpotlight() {
     if (lastSpotlightEl) {
@@ -218,17 +308,25 @@
     overlayEl.innerHTML = `
       <div class="tut-card chamfer-panel">
         <div class="tut-top">
-          <div class="tut-badges">
-            <span class="pve-pill hot" id="tutStepBadge"></span>
-            <span class="pve-pill tut-mandatory-pill hidden" id="tutMandatoryPill"></span>
+          <div class="tut-track-tabs">
+            <button type="button" class="tut-track-btn active" data-track="ygo" id="tutTrackYgo"></button>
+            <button type="button" class="tut-track-btn" data-track="app" id="tutTrackApp"></button>
           </div>
-          <button type="button" class="btn-ghost sm" id="tutCloseBtn" title="Close">✕</button>
+          <div class="tut-badges">
+            <span class="pve-pill tut-mandatory-pill hidden" id="tutMandatoryPill"></span>
+            <button type="button" class="btn-ghost sm" id="tutCloseBtn" title="Close">✕</button>
+          </div>
+        </div>
+        <div class="tut-badges" style="margin-bottom:8px;">
+          <span class="pve-pill hot" id="tutStepBadge"></span>
         </div>
         <div class="tut-header">
           <span class="tut-icon" id="tutIcon"></span>
           <h3 class="cinzel tut-title" id="tutTitle"></h3>
         </div>
         <p class="tut-body" id="tutBody"></p>
+        <div id="tutVisual"></div>
+        <div id="tutQuiz"></div>
         <ul class="tut-tips" id="tutTips"></ul>
         <div class="tut-progress-bar"><div class="tut-progress-fill" id="tutProgressFill"></div></div>
         <div class="tut-footer">
@@ -239,6 +337,15 @@
       </div>
     `;
     document.body.appendChild(overlayEl);
+
+    overlayEl.querySelectorAll('.tut-track-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (mandatoryMode && btn.dataset.track === 'app') return; // complete Yu-Gi-Oh! basics first on mandatory run
+        activeTrack = btn.dataset.track;
+        curStep = 0;
+        renderStep();
+      });
+    });
 
     overlayEl.querySelector('#tutCloseBtn').addEventListener('click', () => {
       if (mandatoryMode) return;
@@ -254,15 +361,25 @@
       }
     });
     overlayEl.querySelector('#tutNextBtn').addEventListener('click', () => {
-      if (curStep < STEPS.length - 1) {
+      const steps = getSteps();
+      const step = steps[curStep];
+      if (step.quiz && !quizSolved[`${activeTrack}:${curStep}`]) {
+        if (typeof toast === 'function') {
+          toast(L('Answer the quick check above to continue!', 'Responda o teste rápido acima para continuar!', '¡Responde la prueba rápida para continuar!'));
+        }
+        return;
+      }
+      if (curStep < steps.length - 1) {
         curStep++;
         renderStep();
       } else {
-        markCompleted();
-        mandatoryMode = false;
+        if (activeTrack === 'ygo') {
+          markCompleted();
+          mandatoryMode = false;
+        }
         close();
         if (typeof toast === 'function') {
-          toast(L('🎓 Tutorial complete! You can revisit it anytime via the 🎓 button.', '🎓 Tutorial concluído! Você pode revê-lo quando quiser pelo botão 🎓.', '🎓 ¡Tutorial completado! Puedes repetirlo con el botón 🎓.'));
+          toast(L('🎓 Ready to duel! Revisit anytime via the 🎓 button.', '🎓 Pronto para duelar! Reveja quando quiser pelo botão 🎓.', '🎓 ¡Listo para duelar! Repítelo con el botón 🎓.'));
         }
       }
     });
@@ -270,7 +387,6 @@
     document.addEventListener('keydown', (e) => {
       if (!overlayEl || overlayEl.classList.contains('hidden')) return;
       if (e.key === 'Escape' && !mandatoryMode) close();
-      if (e.key === 'ArrowRight' && curStep < STEPS.length - 1) { curStep++; renderStep(); }
       if (e.key === 'ArrowLeft' && curStep > 0) { curStep--; renderStep(); }
     });
 
@@ -279,25 +395,78 @@
 
   function renderStep() {
     const ov = ensureOverlay();
-    const step = STEPS[curStep];
+    const steps = getSteps();
+    const step = steps[curStep];
     if (step.tab && typeof switchTab === 'function') {
       try { switchTab(step.tab); } catch (_) {}
     }
+
+    const tYgo = ov.querySelector('#tutTrackYgo');
+    const tApp = ov.querySelector('#tutTrackApp');
+    tYgo.textContent = L('📘 How to Play Yu-Gi-Oh!', '📘 Como Jogar Yu-Gi-Oh!', '📘 Cómo Jugar Yu-Gi-Oh!');
+    tApp.textContent = L('🗺️ App Guide', '🗺️ Guia do Jogo', '🗺️ Guía de la App');
+    tYgo.classList.toggle('active', activeTrack === 'ygo');
+    tApp.classList.toggle('active', activeTrack === 'app');
+    tApp.disabled = mandatoryMode;
 
     ov.querySelector('#tutStepBadge').textContent = step.badge();
     const mandPill = ov.querySelector('#tutMandatoryPill');
     mandPill.textContent = L('MANDATORY', 'OBRIGATÓRIO', 'OBLIGATORIO');
     mandPill.classList.toggle('hidden', !mandatoryMode);
 
-    const closeBtn = ov.querySelector('#tutCloseBtn');
-    closeBtn.classList.toggle('hidden', mandatoryMode);
-
+    ov.querySelector('#tutCloseBtn').classList.toggle('hidden', mandatoryMode);
     ov.querySelector('#tutIcon').textContent = step.icon;
     ov.querySelector('#tutTitle').textContent = step.title();
     ov.querySelector('#tutBody').textContent = step.body();
-    ov.querySelector('#tutTips').innerHTML = step.tips().map(t => `<li>${t}</li>`).join('');
 
-    const pct = Math.round(((curStep + 1) / STEPS.length) * 100);
+    const visBox = ov.querySelector('#tutVisual');
+    visBox.innerHTML = step.visual ? step.visual() : '';
+
+    const quizBox = ov.querySelector('#tutQuiz');
+    const qKey = `${activeTrack}:${curStep}`;
+    if (step.quiz) {
+      const solved = !!quizSolved[qKey];
+      quizBox.innerHTML = `
+        <div class="tut-quiz-box">
+          <div class="tut-quiz-q">${step.quiz.q()}</div>
+          <div class="tut-quiz-opts">
+            ${step.quiz.options.map((opt, idx) =>
+              `<button type="button" class="tut-quiz-opt ${solved && opt.ok ? 'correct' : ''}" data-opt="${idx}">${opt.label()}</button>`
+            ).join('')}
+          </div>
+          <div class="tut-quiz-feedback" id="tutQuizFeedback">${solved ? step.quiz.okMsg() : ''}</div>
+        </div>
+      `;
+      quizBox.querySelectorAll('.tut-quiz-opt').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const opt = step.quiz.options[parseInt(btn.dataset.opt, 10)];
+          const fb = quizBox.querySelector('#tutQuizFeedback');
+          quizBox.querySelectorAll('.tut-quiz-opt').forEach(b => b.classList.remove('wrong'));
+          if (opt.ok) {
+            quizSolved[qKey] = true;
+            btn.classList.add('correct');
+            fb.textContent = step.quiz.okMsg();
+            fb.style.color = '#86efac';
+            if (typeof playSFX === 'function') playSFX('victory');
+            ov.querySelector('#tutNextBtn').disabled = false;
+          } else {
+            btn.classList.add('wrong');
+            fb.textContent = step.quiz.errMsg();
+            fb.style.color = '#fca5a5';
+            if (typeof playSFX === 'function') playSFX('error');
+          }
+        });
+      });
+    } else {
+      quizBox.innerHTML = '';
+    }
+
+    const tips = step.tips ? step.tips() : [];
+    const tipsEl = ov.querySelector('#tutTips');
+    tipsEl.innerHTML = tips.map(t => `<li>${t}</li>`).join('');
+    tipsEl.style.display = tips.length ? 'grid' : 'none';
+
+    const pct = Math.round(((curStep + 1) / steps.length) * 100);
     ov.querySelector('#tutProgressFill').style.width = `${pct}%`;
 
     const prevBtn = ov.querySelector('#tutPrevBtn');
@@ -305,14 +474,15 @@
     prevBtn.disabled = curStep === 0;
 
     const nextBtn = ov.querySelector('#tutNextBtn');
-    const isLast = curStep === STEPS.length - 1;
+    const isLast = curStep === steps.length - 1;
     nextBtn.textContent = isLast
-      ? L('✓ Finish Tutorial', '✓ Concluir Tutorial', '✓ Finalizar Tutorial')
+      ? L('✓ Start Dueling!', '✓ Começar a Duelar!', '✓ ¡Empezar a Duelar!')
       : L('Next →', 'Próximo →', 'Siguiente →');
+    nextBtn.disabled = !!(step.quiz && !quizSolved[qKey]);
 
     const dotsBox = ov.querySelector('#tutDots');
-    dotsBox.innerHTML = STEPS.map((_, idx) =>
-      `<button type="button" class="tut-dot ${idx === curStep ? 'active' : (idx < curStep ? 'done' : '')}" data-step="${idx}" title="${idx + 1}/${STEPS.length}"></button>`
+    dotsBox.innerHTML = steps.map((_, idx) =>
+      `<button type="button" class="tut-dot ${idx === curStep ? 'active' : (idx < curStep ? 'done' : '')}" data-step="${idx}" title="${idx + 1}/${steps.length}"></button>`
     ).join('');
     dotsBox.querySelectorAll('.tut-dot').forEach(b => {
       b.addEventListener('click', () => {
@@ -327,7 +497,8 @@
     setTimeout(() => applySpotlight(step), 120);
   }
 
-  function open(isMandatory = false) {
+  function open(isMandatory = false, track = 'ygo') {
+    activeTrack = track;
     curStep = 0;
     mandatoryMode = !!isMandatory;
     const ov = ensureOverlay();
@@ -347,15 +518,13 @@
       localStorage.setItem('dw_last_acct', currentAccountId);
     }
     if (!hasCompleted()) {
-      open(true);
+      open(true, 'ygo');
     }
   }
 
   function init() {
     const btn = document.getElementById('hudTutorialBtn');
-    if (btn) {
-      btn.addEventListener('click', () => open(false));
-    }
+    if (btn) btn.addEventListener('click', () => open(false, 'ygo'));
 
     const shell = document.getElementById('gameShell');
     if (shell) {
@@ -372,11 +541,12 @@
   }
 
   window.DuelTutorial = {
-    open: () => open(false),
-    openMandatory: () => open(true),
+    open: (track = 'ygo') => open(false, track),
+    openMandatory: () => open(true, 'ygo'),
     reset: () => {
       localStorage.removeItem(getStorageKey());
-      open(true);
+      quizSolved = {};
+      open(true, 'ygo');
     },
     isCompleted: hasCompleted,
   };

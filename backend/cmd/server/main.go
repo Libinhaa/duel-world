@@ -142,9 +142,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220x",
+			"version":    "20261220y",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261220y",
+					"date":    "2026-12-20",
+					"title":   "Interactive Yu-Gi-Oh! How-to-Play Academy Tutorial",
+					"items": []string{
+						"Rebuilt the mandatory tutorial into a 10-lesson Yu-Gi-Oh! Rules Academy (EN / PT-BR / ES) covering 8000 LP, card types, ATK/DEF, Tributes, Battle Positions, Turn Phases, Battle Math, Spells, Traps & Fusions",
+						"Added interactive quick-check practice quizzes on Tributes and Battle Damage calculation",
+						"Kept the Duel World App Guide available in a second tab inside the same 🎓 modal",
+					},
+				},
 				{
 					"version": "20261220x",
 					"date":    "2026-12-20",
