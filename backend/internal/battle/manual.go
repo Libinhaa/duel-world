@@ -750,12 +750,12 @@ func (st *ManualDuelState) pushEvent(ev DuelEvent) {
 func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState) error {
 	dc := NormalizeDifficulty(st.Difficulty)
 	xp := int64(30 * st.ZoneTier)
-	dp := int64(60 * st.ZoneTier)
+	dp := int64(20 * st.ZoneTier)
 	var ess int64
 	winInc, lossInc := 0, 1
 	if st.PlayerWon {
 		xp = int64(float64(140*st.ZoneTier) * dc.RewardMult)
-		dp = int64(float64(320*st.ZoneTier) * dc.RewardMult)
+		dp = int64(float64(75*st.ZoneTier) * dc.RewardMult)
 		ess = dc.ShadowEss
 		winInc, lossInc = 1, 0
 	}
@@ -889,7 +889,7 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 		if dmgDealt == 0 && st.Turn > 1 {
 			dmgDealt = 250
 		}
-		rDP := int64(150 + dmgDealt/25)
+		rDP := int64(80 + dmgDealt/40)
 		if _, err := tx.Exec(ctx, `
 			INSERT INTO pve_boss_attempts (raid_id, account_id, damage_dealt, turns_survived, dp_awarded)
 			VALUES ($1, $2, $3, $4, $5)`, st.RaidID, st.AccountID, dmgDealt, st.Turn, rDP); err != nil {

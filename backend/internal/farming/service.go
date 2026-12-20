@@ -15,7 +15,7 @@ import (
 
 const (
 	minCollectSeconds = 1800 // Players can collect offline farm rewards every 30 minutes
-	baseDPPerHour     = 500.0
+	baseDPPerHour     = 180.0 // Rebalanced so free packs feel earned rather than instant
 	baseDustPerHour   = 15.0 // Consolidated Card Dust (10 base + 5 former shards)
 	baseEssPerHour    = 1.0
 	baseXPPerHour     = 30.0

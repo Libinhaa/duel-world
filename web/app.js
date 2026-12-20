@@ -1694,8 +1694,28 @@ document.getElementById('manualForfeitBtn')?.addEventListener('click', () => {
 });
 document.getElementById('manualEndTurnBtn').onclick = () => sendManualAction({ action: 'end_turn' });
 
+let activeQuestTab = 'all';
+const QUEST_TITLES_I18N = {
+  farm_collect: ['Collect Arena Farm Rewards', 'Coletar Recompensas de Farm', 'Recolectar Recompensas de Farm'],
+  pve_duel:     ['Battle in Arena Duels (3x)', 'Duelar na Arena (3x)', 'Duelar en la Arena (3x)'],
+  pvp_match:    ['Fight in Ranked PvP Arena', 'Jogar no PvP Ranqueado', 'Jugar en PvP Clasificatoria'],
+  wk_pve_15:    ['Complete 15 PvE Duels', 'Completar 15 Duelos PvE', 'Completar 15 Duelos PvE'],
+  wk_pvp_5:     ['Play 5 PvP Matches', 'Jogar 5 Partidas PvP', 'Jugar 5 Partidas PvP'],
+  wk_wins_10:   ['Win 10 Duels', 'Vencer 10 Duelos', 'Ganar 10 Duelos'],
+  mo_pve_60:    ['Complete 60 PvE Duels', 'Completar 60 Duelos PvE', 'Completar 60 Duelos PvE'],
+  mo_pvp_20:    ['Play 20 PvP Matches', 'Jogar 20 Partidas PvP', 'Jugar 20 Partidas PvP'],
+  mo_wins_40:   ['Win 40 Duels', 'Vencer 40 Duelos', 'Ganar 40 Duelos'],
+  sn_pve_150:   ['Season Veteran: 150 PvE Duels', 'Veterano da Temporada: 150 Duelos PvE', 'Veterano: 150 Duelos PvE'],
+  sn_pvp_50:    ['Season Competitor: 50 PvP Matches', 'Competidor da Temporada: 50 PvP', 'Competidor: 50 PvP'],
+  sn_wins_100:  ['King of Games: 100 Wins', 'Rei dos Jogos: 100 Vitórias', 'Rey de los Juegos: 100 Victorias'],
+};
+
 async function loadDailyQuests() {
   try {
+    const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+    const li = lang.startsWith('pt') ? 1 : (lang.startsWith('es') ? 2 : 0);
+    const L = (en, pt, es) => (li === 1 ? pt : (li === 2 ? es : en));
+
     const { quests } = await api('/quests/daily');
     const list = quests || [];
     const claimed = list.filter(q => q.completed).length;
@@ -1711,29 +1731,74 @@ async function loadDailyQuests() {
 
     const box = document.getElementById('dailyQuestsList');
     if (!box) return;
+
+    // Ensure crisp category filter tabs exist right above the list
+    let tabsBar = document.getElementById('questCategoryTabs');
+    if (!tabsBar && box.parentElement) {
+      tabsBar = document.createElement('div');
+      tabsBar.id = 'questCategoryTabs';
+      tabsBar.className = 'btn-row';
+      tabsBar.style.cssText = 'margin-bottom:10px;flex-wrap:wrap;gap:6px;';
+      box.parentElement.insertBefore(tabsBar, box);
+    }
+    if (tabsBar) {
+      const defs = [
+        ['all', L('All', 'Todas', 'Todas')],
+        ['daily', L('Daily', 'Diárias', 'Diarias')],
+        ['weekly', L('Weekly', 'Semanais', 'Semanales')],
+        ['monthly', L('Monthly', 'Mensais', 'Mensuales')],
+        ['season', L('Season', 'Temporada', 'Temporada')],
+      ];
+      tabsBar.innerHTML = defs.map(([k, lbl]) => {
+        const cnt = k === 'all' ? readyCount : list.filter(q => (q.category || 'daily') === k && !q.completed && q.progress >= q.target).length;
+        return `<button type="button" class="${activeQuestTab === k ? 'btn-gold' : 'btn-ghost'} sm" data-qtab="${k}">${lbl}${cnt > 0 ? ` (${cnt})` : ''}</button>`;
+      }).join('');
+      tabsBar.querySelectorAll('[data-qtab]').forEach(btn => {
+        btn.onclick = () => { activeQuestTab = btn.dataset.qtab; loadDailyQuests(); };
+      });
+    }
+
+    const filtered = activeQuestTab === 'all'
+      ? list
+      : list.filter(q => (q.category || 'daily') === activeQuestTab);
+
     box.innerHTML = '';
-    if (!list.length) {
-      box.innerHTML = '<div class="muted">No daily missions active right now.</div>';
+    if (!filtered.length) {
+      box.innerHTML = `<div class="muted">${L('No missions active right now.', 'Nenhuma missão ativa no momento.', 'No hay misiones activas ahora.')}</div>`;
       return;
     }
-    list.forEach(q => {
+
+    const catBadge = (cat) => {
+      if (cat === 'weekly') return L('WEEKLY', 'SEMANAL', 'SEMANAL');
+      if (cat === 'monthly') return L('MONTHLY', 'MENSAL', 'MENSUAL');
+      if (cat === 'season') return L('SEASON', 'TEMPORADA', 'TEMPORADA');
+      return L('DAILY', 'DIÁRIA', 'DIARIA');
+    };
+
+    filtered.forEach(q => {
       const div = document.createElement('div');
       const ready = !q.completed && q.progress >= q.target;
       const qPct = Math.min(100, Math.round((q.progress / Math.max(1, q.target)) * 100));
+      const titleTuple = QUEST_TITLES_I18N[q.quest_type];
+      const title = titleTuple ? titleTuple[li] : (window.DW_I18N ? window.DW_I18N.tText(q.title) : q.title);
+      const cat = q.category || 'daily';
       div.className = `mission-card ${q.completed ? 'claimed' : ready ? 'ready' : ''}`;
       div.innerHTML = `
-        <div class="row-between" style="gap:8px;">
-          <strong class="cinzel" style="font-size:0.94rem;color:${q.completed ? 'var(--green)' : '#fff'};">${escapeHtml(q.title)}</strong>
-          <span class="pve-pill ${q.completed ? 'ok' : ready ? 'hot' : ''}">${q.completed ? '✅ CLAIMED' : ready ? '🎁 READY' : `${q.progress} / ${q.target}`}</span>
+        <div class="row-between" style="gap:8px;flex-wrap:wrap;">
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="pve-pill ${cat === 'season' ? 'hot' : ''}">${catBadge(cat)}</span>
+            <strong class="cinzel" style="font-size:0.92rem;color:${q.completed ? 'var(--green)' : '#fff'};">${escapeHtml(title)}</strong>
+          </div>
+          <span class="pve-pill ${q.completed ? 'ok' : ready ? 'hot' : ''}">${q.completed ? L('✅ CLAIMED', '✅ RESGATADA', '✅ RECLAMADA') : ready ? L('🎁 READY', '🎁 PRONTA', '🎁 LISTA') : `${q.progress} / ${q.target}`}</span>
         </div>
         <div class="mode-progress-track" style="margin:8px 0;"><div class="mode-progress-fill" style="width:${qPct}%;"></div></div>
         <div class="row-between" style="gap:8px;margin-top:6px;">
           <div class="btn-row">
-            <span class="pve-pill">💰 +${q.reward_dp} DP</span>
+            <span class="pve-pill">💰 +${Number(q.reward_dp).toLocaleString()} DP</span>
             <span class="pve-pill" style="color:var(--cyan);">💎 +${q.reward_sc} SC</span>
           </div>
-          ${q.completed ? '<span style="color:var(--green);font-weight:700;font-size:0.78rem;">Completed</span>' :
-            ready ? '<button class="btn-gold sm claim-q">🎁 Claim Reward</button>' : '<span class="muted" style="font-size:0.76rem;">In Progress</span>'}
+          ${q.completed ? `<span style="color:var(--green);font-weight:700;font-size:0.78rem;">${L('Completed', 'Concluída', 'Completada')}</span>` :
+            ready ? `<button class="btn-gold sm claim-q">🎁 ${L('Claim', 'Resgatar', 'Reclamar')}</button>` : `<span class="muted" style="font-size:0.76rem;">${L('In Progress', 'Em progresso', 'En progreso')}</span>`}
         </div>
       `;
       const btn = div.querySelector('.claim-q');
@@ -1741,7 +1806,11 @@ async function loadDailyQuests() {
         try {
           await api(`/quests/${q.id}/claim`, 'POST', {});
           playSFX('victory');
-          toast(`Mission claimed! +${q.reward_dp} DP, +${q.reward_sc} SC`);
+          toast(L(
+            `Mission claimed! +${q.reward_dp} DP, +${q.reward_sc} SC`,
+            `Missão resgatada! +${q.reward_dp} DP, +${q.reward_sc} SC`,
+            `¡Misión reclamada! +${q.reward_dp} DP, +${q.reward_sc} SC`
+          ));
           refreshHUD();
           loadDailyQuests();
         } catch (e) { playSFX('error'); toast(e.message); }

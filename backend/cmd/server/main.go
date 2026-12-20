@@ -155,9 +155,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221p",
+			"version":    "20261221q",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221q",
+					"date":    "2026-12-20",
+					"title":   "Daily/Weekly/Monthly/Season Missions, PT-BR & DP Rebalance",
+					"items": []string{
+						"Fully localized all missions (Daily, Weekly, Monthly & Season) in EN / PT-BR / ES with category filter tabs",
+						"Added Weekly (3), Monthly (3) & Season (3) progression missions alongside Daily missions",
+						"Rebalanced DP gains across Arena duels (320 -> 75 base win DP), Offline Farm (500 -> 180 DP/hr), Raid & Daily Quests so free boosters feel earned",
+					},
+				},
 				{
 					"version": "20261221p",
 					"date":    "2026-12-20",

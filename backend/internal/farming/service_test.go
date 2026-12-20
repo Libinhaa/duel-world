@@ -5,8 +5,8 @@ import "testing"
 func TestCalcRewards(t *testing.T) {
 	svc := &Service{}
 	r := svc.calcRewards(4.0, 1.5) // 6 effective hours
-	if r.DuelPoints != 3000 {
-		t.Fatalf("expected 3000 DP, got %d", r.DuelPoints)
+	if r.DuelPoints != 1080 {
+		t.Fatalf("expected 1080 DP, got %d", r.DuelPoints)
 	}
 	if r.CardDust != 90 {
 		t.Fatalf("expected 90 dust (consolidated shards), got %d", r.CardDust)
@@ -34,12 +34,12 @@ func TestComputePreviewAndRatesConsistency(t *testing.T) {
 	if prev.DuelPoints != r.DuelPoints || prev.CardDust != r.CardDust || prev.ShadowEssence != r.ShadowEssence || prev.DuelistXP != r.DuelistXP {
 		t.Fatalf("preview %+v must match actual payout %+v", prev, r)
 	}
-	// Effective speed = 2.25; DP/hr = 500 * 2.25 * 1.2 * 1.5 = 2025 -> 2h = 4050 DP
-	if prev.DuelPoints != 4050 {
-		t.Fatalf("expected 4050 DP with VIP+Spotlight multipliers, got %d", prev.DuelPoints)
+	// Effective speed = 2.25; DP/hr = 180 * 2.25 * 1.2 * 1.5 = 729 -> 2h = 1458 DP
+	if prev.DuelPoints != 1458 {
+		t.Fatalf("expected 1458 DP with VIP+Spotlight multipliers, got %d", prev.DuelPoints)
 	}
-	if rates.DPPerHour != 2025 {
-		t.Fatalf("expected 2025 DP/hr, got %d", rates.DPPerHour)
+	if rates.DPPerHour != 729 {
+		t.Fatalf("expected 729 DP/hr, got %d", rates.DPPerHour)
 	}
 	// Spotlight doubles card rate: 0.5 * 2.25 * 2.0 = 2.25 cards/hr -> 2h = 4.5 (4 guaranteed, 50% next)
 	if prev.GuaranteedCards != 4 || prev.NextCardPct != 50 {
