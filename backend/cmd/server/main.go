@@ -145,9 +145,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221a",
+			"version":    "20261221b",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221b",
+					"date":    "2026-12-20",
+					"title":   "Expanded PT-BR & ES Translations Across All Newer Modules",
+					"items": []string{
+						"Added 120+ PT-BR & ES dictionary entries to i18n.js covering Updates/Changelog, Social Hub, Friends, Floating Chat, Tournaments, Live PvP, Tower, Raid, Puzzles, Deck Manager, Guilds & Market",
+					},
+				},
 				{
 					"version": "20261221a",
 					"date":    "2026-12-20",
