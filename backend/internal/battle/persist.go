@@ -107,6 +107,27 @@ func (s *Service) deleteAccountActiveDuels(ctx context.Context, accountID string
 	s.deleteAccountActiveDuelsBySlot(ctx, accountID, "interactive")
 }
 
+// registerInteractiveDuel stores a Tower, Raid, Puzzle, or manual duel in the
+// 'interactive' slot without ever evicting or colliding with a running background 'arena_auto' duel.
+func (s *Service) registerInteractiveDuel(ctx context.Context, accountID string, st *ManualDuelState) *ManualDuelState {
+	manualMu.Lock()
+	for id, d := range manualDuels {
+		if time.Since(d.updated) > 30*time.Minute {
+			delete(manualDuels, id)
+		}
+		if d.AccountID == accountID && !s.isDuelAutoMode(id) {
+			delete(manualDuels, id)
+		}
+	}
+	manualDuels[st.DuelID] = st
+	snap := st.clone()
+	manualMu.Unlock()
+
+	s.deleteAccountActiveDuelsBySlot(ctx, accountID, "interactive")
+	s.saveActiveDuelWithSlot(ctx, snap, false, "interactive")
+	return snap
+}
+
 func restoreEnvelope(raw []byte) (*ManualDuelState, error) {
 	var env persistedDuelEnvelope
 	if err := json.Unmarshal(raw, &env); err != nil {

@@ -722,16 +722,7 @@ func (s *Service) StartPuzzleDuel(ctx context.Context, accountID, puzzleID strin
 	s.enrichPuzzleSlice(ctx, st.OpponentField)
 	s.enrichPuzzleSlice(ctx, st.PlayerGY)
 	s.enrichPuzzleSlice(ctx, st.Hand)
-	manualMu.Lock()
-	for id, d := range manualDuels {
-		if time.Since(d.updated) > 30*time.Minute || d.AccountID == accountID {
-			delete(manualDuels, id)
-		}
-	}
-	manualDuels[st.DuelID] = st
-	snap := st.clone()
-	manualMu.Unlock()
-	return snap, nil
+	return s.registerInteractiveDuel(ctx, accountID, st), nil
 }
 
 // StartTowerDuel launches a real turn-by-turn playmat duel for the player's current Millennium Tower floor.
@@ -803,16 +794,7 @@ func (s *Service) StartTowerDuel(ctx context.Context, accountID string) (*Manual
 	}}
 	st.allEvs = append(st.allEvs, st.LastEvents...)
 
-	manualMu.Lock()
-	for id, d := range manualDuels {
-		if time.Since(d.updated) > 30*time.Minute || d.AccountID == accountID {
-			delete(manualDuels, id)
-		}
-	}
-	manualDuels[st.DuelID] = st
-	snap := st.clone()
-	manualMu.Unlock()
-	return snap, nil
+	return s.registerInteractiveDuel(ctx, accountID, st), nil
 }
 
 // StartRaidDuel launches a real turn-by-turn playmat duel against the active weekly Shadow Boss Raid.
@@ -875,16 +857,7 @@ func (s *Service) StartRaidDuel(ctx context.Context, accountID string) (*ManualD
 	}}
 	st.allEvs = append(st.allEvs, st.LastEvents...)
 
-	manualMu.Lock()
-	for id, d := range manualDuels {
-		if time.Since(d.updated) > 30*time.Minute || d.AccountID == accountID {
-			delete(manualDuels, id)
-		}
-	}
-	manualDuels[st.DuelID] = st
-	snap := st.clone()
-	manualMu.Unlock()
-	return snap, nil
+	return s.registerInteractiveDuel(ctx, accountID, st), nil
 }
 
 // ==================== WEEKLY SHADOW BOSS RAIDS ====================

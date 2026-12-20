@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222e",
+			"version":    "20261222f",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222f",
+					"date":    "2026-12-20",
+					"title":   "Fix Tower/Raid/Puzzle State Isolation vs Arena AUTO",
+					"items": []string{
+						"Added registerInteractiveDuel() so StartTowerDuel, StartRaidDuel, and StartPuzzleDuel persist cleanly in the 'interactive' slot and never evict or collide with a running background 'arena_auto' duel",
+					},
+				},
 				{
 					"version": "20261222e",
 					"date":    "2026-12-20",
