@@ -159,10 +159,22 @@ func main() {
 	adm := api.Group("/admin", admin.RequireAdminKey())
 	adm.Get("/overview", adminH.Overview)
 	adm.Get("/logs", adminH.ListLogs)
+	adm.Delete("/logs", adminH.PurgeLogs)
 	adm.Get("/accounts", adminH.ListAccounts)
+	adm.Get("/accounts/:id", adminH.GetAccountDetail)
+	adm.Put("/accounts/:id", adminH.UpdateAccount)
+	adm.Delete("/accounts/:id", adminH.DeleteAccount)
 	adm.Post("/accounts/:id/ban", adminH.SetBan)
 	adm.Post("/accounts/:id/wallet", adminH.AdjustWallet)
 	adm.Post("/accounts/:id/vip", adminH.GrantVIP)
+	adm.Post("/accounts/:id/cards", adminH.ManageCard)
+	adm.Delete("/accounts/:id/cards/:cardId", adminH.RemoveCard)
+	adm.Get("/cards/search", adminH.SearchCards)
+	adm.Get("/market", adminH.ListMarket)
+	adm.Post("/market/:id/cancel", adminH.CancelMarketListing)
+	adm.Get("/tournaments", adminH.ListTournaments)
+	adm.Post("/tournaments/:id/cancel", adminH.CancelTournament)
+	adm.Get("/announcements", adminH.ListAnnouncements)
 	adm.Post("/announcements", adminH.Broadcast)
 
 	// Public Season Banlist & Format Rules endpoint
@@ -171,9 +183,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221r",
+			"version":    "20261221s",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221s",
+					"date":    "2026-12-20",
+					"title":   "Full Admin Console & Player Account Editor",
+					"items": []string{
+						"Added full transactional player editor (profile, email verification, password reset, ban reason, alt flag, wallet, progression, rank, W/L & timed VIP)",
+						"Added player card inventory manager (search catalog, grant/set/remove cards & foil level), decks viewer & per-player audit logs",
+						"Added Market moderation (cancel & refund listings), Tournament moderation (cancel & refund DP entry fees), log purge & announcement history",
+					},
+				},
 				{
 					"version": "20261221r",
 					"date":    "2026-12-20",

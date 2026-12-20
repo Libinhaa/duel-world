@@ -5,40 +5,72 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Duel World — Admin Console</title>
   <style>
-    :root { --bg:#0d0b08; --card:#17130d; --border:#5a4622; --gold:#f4d27a; --text:#f3ede0; --muted:#a99f8b; --green:#4ade80; --red:#f87171; --cyan:#38bdf8; }
+    :root {
+      --bg:#0d0b08; --card:#17130d; --card2:#120e09; --border:#5a4622;
+      --gold:#f4d27a; --text:#f3ede0; --muted:#a99f8b;
+      --green:#4ade80; --red:#f87171; --cyan:#38bdf8; --amber:#fbbf24;
+    }
     * { box-sizing:border-box; }
     body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:radial-gradient(circle at top,#1c160d,var(--bg)); color:var(--text); min-height:100vh; }
     .hidden { display:none !important; }
-    header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 20px; border-bottom:1px solid var(--border); background:rgba(15,12,8,0.95); position:sticky; top:0; z-index:20; }
-    header h1 { margin:0; font-size:1.1rem; color:var(--gold); letter-spacing:.08em; }
-    main { max-width:1320px; margin:0 auto; padding:20px; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:14px 20px; border-bottom:1px solid var(--border); background:rgba(15,12,8,0.96); position:sticky; top:0; z-index:20; backdrop-filter:blur(6px); }
+    header h1 { margin:0; font-size:1.05rem; color:var(--gold); letter-spacing:.08em; }
+    main { max-width:1380px; margin:0 auto; padding:20px; }
     .card { background:var(--card); border:1px solid var(--border); border-radius:10px; padding:16px; margin-bottom:16px; }
     .kpis { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:10px; margin-bottom:16px; }
-    .kpi { background:#120e09; border:1px solid rgba(244,210,122,.28); border-radius:8px; padding:12px; }
-    .kpi small { color:var(--muted); font-size:.7rem; letter-spacing:.08em; text-transform:uppercase; }
-    .kpi strong { display:block; font-size:1.35rem; color:var(--gold); margin-top:4px; }
+    .kpi { background:var(--card2); border:1px solid rgba(244,210,122,.28); border-radius:8px; padding:12px; }
+    .kpi small { color:var(--muted); font-size:.68rem; letter-spacing:.08em; text-transform:uppercase; }
+    .kpi strong { display:block; font-size:1.3rem; color:var(--gold); margin-top:4px; }
     .row { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
-    input, select, textarea, button { font:inherit; border-radius:7px; border:1px solid var(--border); background:#0f0c08; color:var(--text); padding:8px 10px; }
-    button { cursor:pointer; font-weight:700; }
+    input, select, textarea, button { font:inherit; border-radius:7px; border:1px solid var(--border); background:#0f0c08; color:var(--text); padding:7px 10px; }
+    input:focus, select:focus, textarea:focus { outline:none; border-color:var(--gold); }
+    button { cursor:pointer; font-weight:700; transition:filter .15s, transform .05s; }
+    button:hover { filter:brightness(1.12); }
+    button:active { transform:scale(0.98); }
+    button:disabled { opacity:.5; cursor:not-allowed; }
+    .btn-sm { padding:5px 8px; font-size:.78rem; }
     .btn-gold { background:linear-gradient(180deg,#d4a942,#8f681b); color:#140e04; border-color:#f4d27a; }
     .btn-red { background:#7f1d1d; border-color:#ef4444; color:#fee2e2; }
     .btn-cyan { background:#0c4a6e; border-color:#38bdf8; color:#e0f2fe; }
-    .tabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
-    .tab.active { background:rgba(244,210,122,.2); border-color:var(--gold); color:var(--gold); }
+    .btn-green { background:#14532d; border-color:#4ade80; color:#dcfce7; }
+    .btn-muted { background:#231d14; border-color:#5a4622; color:#d8ceb8; }
+    .tabs, .mtabs { display:flex; gap:8px; margin-bottom:14px; flex-wrap:wrap; }
+    .tab.active, .mtab.active { background:rgba(244,210,122,.22); border-color:var(--gold); color:var(--gold); }
     table { width:100%; border-collapse:collapse; font-size:.82rem; }
-    th, td { text-align:left; padding:8px; border-bottom:1px solid rgba(255,255,255,.07); vertical-align:top; }
-    th { color:var(--gold); font-size:.74rem; text-transform:uppercase; letter-spacing:.06em; }
+    th, td { text-align:left; padding:8px; border-bottom:1px solid rgba(255,255,255,.07); vertical-align:middle; }
+    th { color:var(--gold); font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; }
     .table-wrap { overflow-x:auto; }
-    .badge { display:inline-block; padding:2px 6px; border-radius:4px; font-size:.7rem; font-weight:700; background:rgba(255,255,255,.08); }
-    .ok { color:var(--green); } .err { color:var(--red); } .warn { color:#fbbf24; }
+    .badge { display:inline-block; padding:2px 6px; border-radius:4px; font-size:.69rem; font-weight:700; background:rgba(255,255,255,.08); }
+    .ok { color:var(--green); } .err { color:var(--red); } .warn { color:var(--amber); } .muted { color:var(--muted); }
     .auth-box { max-width:420px; margin:12vh auto; text-align:center; }
-    .toast { position:fixed; bottom:18px; right:18px; background:#1e1911; border:1px solid var(--gold); padding:10px 14px; border-radius:8px; font-size:.85rem; z-index:50; }
+    .toast { position:fixed; bottom:18px; right:18px; background:#1e1911; border:1px solid var(--gold); padding:10px 14px; border-radius:8px; font-size:.85rem; z-index:200; box-shadow:0 8px 28px rgba(0,0,0,.6); }
+    .toast.err { border-color:var(--red); color:#fecaca; }
+
+    /* Full Account Editor Modal */
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.78); display:flex; align-items:flex-start; justify-content:center; padding:24px 12px; z-index:100; overflow-y:auto; backdrop-filter:blur(4px); }
+    .modal { width:100%; max-width:980px; background:var(--card); border:1px solid var(--gold); border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,.85); overflow:hidden; margin-bottom:24px; }
+    .modal-head { display:flex; justify-content:space-between; align-items:center; padding:14px 18px; border-bottom:1px solid var(--border); background:#120e09; }
+    .modal-head h2 { margin:0; font-size:1.05rem; color:var(--gold); }
+    .modal-body { padding:16px 18px; max-height:76vh; overflow-y:auto; }
+    .modal-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 18px; border-top:1px solid var(--border); background:#120e09; flex-wrap:wrap; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; }
+    .grid-3 { display:grid; grid-template-columns:repeat(auto-fit,minmax(160px,1fr)); gap:10px; }
+    .field { display:flex; flex-direction:column; gap:4px; }
+    .field label { font-size:.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:.05em; }
+    .field input[type="checkbox"] { width:auto; margin-right:6px; }
+    .check-row { display:flex; align-items:center; gap:6px; font-size:.86rem; padding:6px 0; cursor:pointer; }
+    .section-title { font-size:.78rem; color:var(--gold); letter-spacing:.08em; text-transform:uppercase; margin:14px 0 8px; padding-bottom:4px; border-bottom:1px solid rgba(244,210,122,.2); }
+    .card-thumb { width:34px; height:49px; object-fit:cover; border-radius:4px; border:1px solid rgba(244,210,122,.3); background:#000; }
+    .danger-zone { margin-top:18px; padding:12px; border:1px solid #ef4444; background:rgba(127,29,29,.18); border-radius:8px; }
+    .pill { padding:2px 8px; border-radius:999px; font-size:.72rem; font-weight:700; }
+    .pill-ok { background:rgba(74,222,128,.16); color:var(--green); border:1px solid rgba(74,222,128,.4); }
+    .pill-err { background:rgba(248,113,113,.16); color:var(--red); border:1px solid rgba(248,113,113,.4); }
   </style>
 </head>
 <body>
   <div id="loginView" class="card auth-box">
     <h2 style="color:var(--gold);margin-top:0;">🛡️ ADMIN CONSOLE</h2>
-    <p style="color:var(--muted);font-size:.85rem;">Digite a chave secreta do servidor (<code>ADMIN_SECRET_KEY</code>) para acessar logs e controles totais.</p>
+    <p class="muted" style="font-size:.85rem;">Digite a chave secreta do servidor (<code>ADMIN_SECRET_KEY</code>) para acessar logs, economia e edição completa de contas.</p>
     <div class="row" style="justify-content:center;">
       <input id="adminKeyInput" type="password" placeholder="Admin Secret Key" style="width:100%;" />
       <button id="loginBtn" class="btn-gold" style="width:100%;">Desbloquear Painel</button>
@@ -48,22 +80,48 @@
 
   <div id="appView" class="hidden">
     <header>
-      <h1>🛡️ DUEL WORLD — ADMIN &amp; AUDIT LOGS</h1>
+      <h1>🛡️ DUEL WORLD — ADMIN CONSOLE</h1>
       <div class="row">
-        <button id="refreshAllBtn" class="btn-cyan">🔄 Atualizar</button>
-        <button id="logoutBtn" class="btn-red">Sair</button>
+        <button id="refreshAllBtn" class="btn-cyan btn-sm">🔄 Atualizar</button>
+        <button id="logoutBtn" class="btn-red btn-sm">Sair</button>
       </div>
     </header>
     <main>
       <div class="kpis" id="kpiGrid"></div>
 
       <div class="tabs">
-        <button class="tab active" data-tab="logs">📜 Logs do Servidor</button>
-        <button class="tab" data-tab="accounts">👥 Jogadores &amp; Poderes</button>
-        <button class="tab" data-tab="broadcast">📣 Anúncio Global</button>
+        <button class="tab active" data-tab="accounts">👥 Jogadores &amp; Edição</button>
+        <button class="tab" data-tab="logs">📜 Logs do Servidor</button>
+        <button class="tab" data-tab="market">🏪 Mercado</button>
+        <button class="tab" data-tab="tournaments">🏆 Torneios</button>
+        <button class="tab" data-tab="broadcast">📣 Anúncios</button>
       </div>
 
-      <section id="tab-logs" class="card">
+      <!-- ACCOUNTS TAB -->
+      <section id="tab-accounts" class="card">
+        <div class="row" style="margin-bottom:12px;">
+          <input id="acctSearch" placeholder="Buscar por nome, e-mail, UUID ou Duelist ID..." style="flex:1;min-width:240px;" />
+          <button id="searchAcctBtn" class="btn-gold">Buscar</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Duelista</th>
+                <th>Rank / Lv / W-L</th>
+                <th>Carteira</th>
+                <th>VIP</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="accountsBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- LOGS TAB -->
+      <section id="tab-logs" class="card hidden">
         <div class="row" style="margin-bottom:10px;">
           <input id="logSearch" placeholder="Buscar rota, IP, conta ou resumo..." style="flex:1;min-width:200px;" />
           <select id="logCategory">
@@ -85,9 +143,10 @@
             <option value="500">Críticos (5xx)</option>
           </select>
           <button id="filterLogsBtn" class="btn-gold">Filtrar</button>
-          <label style="font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:4px;">
+          <label class="muted" style="font-size:.78rem;display:flex;align-items:center;gap:4px;">
             <input type="checkbox" id="autoLogRefresh" /> Auto (5s)
           </label>
+          <button id="purgeLogsBtn" class="btn-red btn-sm">🧹 Limpar Antigos</button>
         </div>
         <div class="table-wrap">
           <table>
@@ -97,25 +156,200 @@
         </div>
       </section>
 
-      <section id="tab-accounts" class="card hidden">
-        <div class="row" style="margin-bottom:10px;">
-          <input id="acctSearch" placeholder="Buscar por nome, e-mail ou ID..." style="flex:1;min-width:220px;" />
-          <button id="searchAcctBtn" class="btn-gold">Buscar</button>
+      <!-- MARKET TAB -->
+      <section id="tab-market" class="card hidden">
+        <div class="row" style="margin-bottom:12px;">
+          <select id="marketStatus">
+            <option value="active">Ativos</option>
+            <option value="sold">Vendidos</option>
+            <option value="cancelled">Cancelados</option>
+            <option value="all">Todos</option>
+          </select>
+          <button id="loadMarketBtn" class="btn-gold">Atualizar Mercado</button>
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Duelista</th><th>Rank / Lv</th><th>Carteira</th><th>VIP</th><th>Status</th><th>Ações</th></tr></thead>
-            <tbody id="accountsBody"></tbody>
+            <thead><tr><th>Carta</th><th>Vendedor</th><th>Qtd</th><th>Preço (DP)</th><th>Status</th><th>Criado em</th><th>Ação</th></tr></thead>
+            <tbody id="marketBody"></tbody>
           </table>
         </div>
       </section>
 
+      <!-- TOURNAMENTS TAB -->
+      <section id="tab-tournaments" class="card hidden">
+        <div class="row" style="margin-bottom:12px;justify-content:space-between;">
+          <span class="muted" style="font-size:.82rem;">Gerencie torneios comunitários. Cancelar um torneio aberto devolve o DP de inscrição a todos os participantes.</span>
+          <button id="loadTournBtn" class="btn-gold btn-sm">Atualizar Torneios</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Nome</th><th>Jogadores</th><th>Entrada</th><th>Prêmio</th><th>Status</th><th>Vencedor</th><th>Ação</th></tr></thead>
+            <tbody id="tournBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- BROADCAST TAB -->
       <section id="tab-broadcast" class="card hidden">
         <h3 style="margin-top:0;color:var(--gold);">📣 Enviar Anúncio Global no Feed</h3>
         <textarea id="broadcastMsg" rows="3" placeholder="Ex.: Evento 2x DP neste fim de semana!" style="width:100%;margin-bottom:10px;"></textarea>
         <button id="sendBroadcastBtn" class="btn-gold">Enviar Anúncio</button>
+        <div class="section-title" style="margin-top:20px;">Histórico de Anúncios</div>
+        <div id="announcementsList" class="muted" style="font-size:.84rem;"></div>
       </section>
     </main>
+  </div>
+
+  <!-- FULL ACCOUNT EDITOR MODAL -->
+  <div id="editorModal" class="modal-backdrop hidden">
+    <div class="modal">
+      <div class="modal-head">
+        <div>
+          <h2 id="edTitle">Editar Conta</h2>
+          <div id="edSubtitle" class="muted" style="font-size:.74rem;"></div>
+        </div>
+        <button id="edCloseBtn" class="btn-muted btn-sm">✕ Fechar</button>
+      </div>
+      <div class="modal-body">
+        <div class="mtabs">
+          <button class="mtab active" data-mtab="profile">👤 Perfil &amp; Segurança</button>
+          <button class="mtab" data-mtab="stats">💰 Carteira, Rank &amp; VIP</button>
+          <button class="mtab" data-mtab="cards">🃏 Cartas do Jogador</button>
+          <button class="mtab" data-mtab="meta">📋 Decks &amp; Logs</button>
+        </div>
+
+        <!-- PROFILE -->
+        <div id="mtab-profile">
+          <div class="grid">
+            <div class="field"><label>Username</label><input id="edUsername" maxlength="32" /></div>
+            <div class="field"><label>E-mail</label><input id="edEmail" type="email" /></div>
+            <div class="field"><label>Nova Senha (deixe vazio p/ manter)</label><input id="edPassword" type="password" placeholder="Mínimo 6 caracteres" /></div>
+            <div class="field"><label>IP / Cadastro (somente leitura)</label><input id="edMetaInfo" readonly style="opacity:.75;" /></div>
+          </div>
+          <div class="row" style="margin-top:12px;gap:18px;">
+            <label class="check-row"><input type="checkbox" id="edEmailVerified" /> E-mail verificado</label>
+            <label class="check-row"><input type="checkbox" id="edIsAlt" /> Conta secundária (Alt)</label>
+            <label class="check-row"><input type="checkbox" id="edIsBanned" /> <span class="err">Conta BANIDA</span></label>
+          </div>
+          <div class="field" style="margin-top:8px;">
+            <label>Motivo do Banimento (se banida)</label>
+            <input id="edBanReason" placeholder="Ex.: uso de exploit / multi-account" />
+          </div>
+
+          <div class="danger-zone">
+            <div style="font-weight:700;color:var(--red);font-size:.82rem;margin-bottom:6px;">⚠️ Zona de Perigo — Excluir Conta Permanentemente</div>
+            <div class="row">
+              <input id="edDeleteConfirm" placeholder="Digite o username exato para confirmar" style="flex:1;min-width:220px;" />
+              <button id="edDeleteBtn" class="btn-red btn-sm">🗑️ Excluir Conta</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- WALLET / PROGRESSION / VIP -->
+        <div id="mtab-stats" class="hidden">
+          <div class="section-title">💰 Carteira (Valores Exatos)</div>
+          <div class="grid-3">
+            <div class="field"><label>Duel Points (DP)</label><input id="edDP" type="number" min="0" /></div>
+            <div class="field"><label>Soul Crystals (SC)</label><input id="edSC" type="number" min="0" /></div>
+            <div class="field"><label>Card Dust</label><input id="edDust" type="number" min="0" /></div>
+            <div class="field"><label>Card Fragments</label><input id="edFrag" type="number" min="0" /></div>
+            <div class="field"><label>Shadow Essence</label><input id="edEss" type="number" min="0" /></div>
+          </div>
+
+          <div class="section-title">🏅 Progressão &amp; Rank</div>
+          <div class="grid-3">
+            <div class="field"><label>Nível do Duelista</label><input id="edLevel" type="number" min="1" /></div>
+            <div class="field"><label>XP do Duelista</label><input id="edXP" type="number" min="0" /></div>
+            <div class="field"><label>Rank Tier</label>
+              <select id="edRankTier">
+                <option value="Rookie">Rookie</option>
+                <option value="Bronze">Bronze</option>
+                <option value="Silver">Silver</option>
+                <option value="Gold">Gold</option>
+                <option value="Platinum">Platinum</option>
+                <option value="Diamond">Diamond</option>
+                <option value="Master">Master</option>
+                <option value="King of Games">King of Games</option>
+              </select>
+            </div>
+            <div class="field"><label>Divisão (1-5)</label><input id="edRankDiv" type="number" min="1" max="5" /></div>
+            <div class="field"><label>Rank Points</label><input id="edRankPts" type="number" min="0" /></div>
+            <div class="field"><label>Peak Rank Tier</label>
+              <select id="edPeakRank">
+                <option value="Rookie">Rookie</option>
+                <option value="Bronze">Bronze</option>
+                <option value="Silver">Silver</option>
+                <option value="Gold">Gold</option>
+                <option value="Platinum">Platinum</option>
+                <option value="Diamond">Diamond</option>
+                <option value="Master">Master</option>
+                <option value="King of Games">King of Games</option>
+              </select>
+            </div>
+            <div class="field"><label>Vitórias Totais</label><input id="edWins" type="number" min="0" /></div>
+            <div class="field"><label>Derrotas Totais</label><input id="edLosses" type="number" min="0" /></div>
+          </div>
+
+          <div class="section-title">👑 VIP (Por Tempo)</div>
+          <div class="grid-3">
+            <div class="field"><label>Nível VIP (0 = sem VIP)</label><input id="edVIPLevel" type="number" min="0" max="5" /></div>
+            <div class="field"><label>Data de Expiração</label><input id="edVIPExpires" type="date" /></div>
+            <div class="field"><label>Atalhos Rápidos</label>
+              <div class="row">
+                <button type="button" class="btn-cyan btn-sm" data-vip-quick="7">+7d</button>
+                <button type="button" class="btn-cyan btn-sm" data-vip-quick="30">+30d</button>
+                <button type="button" class="btn-gold btn-sm" data-vip-quick="90">+90d</button>
+                <button type="button" class="btn-red btn-sm" data-vip-quick="0">Remover</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CARDS MANAGER -->
+        <div id="mtab-cards" class="hidden">
+          <div class="section-title">➕ Adicionar / Entregar Carta ao Jogador</div>
+          <div class="row" style="margin-bottom:8px;">
+            <input id="cardCatalogQuery" placeholder="Buscar carta por nome ou ID (ex: Dark Magician)" style="flex:1;min-width:220px;" />
+            <button type="button" id="cardCatalogBtn" class="btn-cyan btn-sm">🔍 Buscar Carta</button>
+          </div>
+          <div id="cardCatalogResults" style="margin-bottom:14px;"></div>
+
+          <div class="section-title">📦 Coleção do Jogador (<span id="edCardsCount">0</span> tipos exibidos)</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Carta</th><th>Tipo</th><th>Qtd</th><th>Foil</th><th>Troca</th><th>Ações</th></tr></thead>
+              <tbody id="edCardsBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- DECKS & LOGS -->
+        <div id="mtab-meta" class="hidden">
+          <div class="section-title">🗂️ Decks do Jogador</div>
+          <div class="table-wrap" style="margin-bottom:14px;">
+            <table>
+              <thead><tr><th>Slot</th><th>Nome</th><th>Estratégia</th><th>Cartas</th><th>Ativo</th></tr></thead>
+              <tbody id="edDecksBody"></tbody>
+            </table>
+          </div>
+          <div class="section-title">📜 Últimas 25 Ações desta Conta</div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Hora</th><th>Cat</th><th>Resumo</th><th>Status</th></tr></thead>
+              <tbody id="edLogsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <span class="muted" style="font-size:.76rem;">As alterações de Perfil, Carteira, Progressão e VIP são salvas em uma única transação segura.</span>
+        <div class="row">
+          <button id="edCancelBtn" class="btn-muted">Cancelar</button>
+          <button id="edSaveBtn" class="btn-gold">💾 Salvar Alterações</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div id="toast" class="toast hidden"></div>
@@ -125,10 +359,16 @@
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     let adminKey = sessionStorage.getItem('dw_admin_key') || '';
     let autoTimer = null;
+    let activeEditId = null;
+    let activeEditUsername = '';
 
-    function notify(msg) {
-      const el = $('toast'); el.textContent = msg; el.classList.remove('hidden');
-      clearTimeout(window._at); window._at = setTimeout(() => el.classList.add('hidden'), 3000);
+    function notify(msg, isErr = false) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.toggle('err', isErr);
+      el.classList.remove('hidden');
+      clearTimeout(window._at);
+      window._at = setTimeout(() => el.classList.add('hidden'), 3500);
     }
 
     async function api(path, method = 'GET', body = null) {
@@ -153,7 +393,7 @@
 
     async function loadLogs() {
       const qs = new URLSearchParams({
-        limit: '120',
+        limit: '150',
         category: $('logCategory').value,
         status_min: $('logStatus').value,
         q: $('logSearch').value.trim(),
@@ -165,65 +405,305 @@
           <td style="white-space:nowrap;">${new Date(l.created_at).toLocaleString()}</td>
           <td><span class="badge">${esc(l.category)}</span></td>
           <td>${esc(l.method)}</td>
-          <td><code>${esc(l.path)}</code><div style="color:var(--muted);font-size:.74rem;">${esc(l.summary)}</div></td>
+          <td><code>${esc(l.path)}</code><div class="muted" style="font-size:.73rem;">${esc(l.summary)}</div></td>
           <td class="${scCls}"><strong>${l.status_code}</strong></td>
           <td>${l.duration_ms}ms</td>
           <td>${esc(l.ip_address)}</td>
-          <td style="font-size:.72rem;color:var(--muted);">${esc((l.account_id || '').slice(0, 8))}</td>
+          <td class="muted" style="font-size:.72rem;">${esc((l.account_id || '').slice(0, 8))}</td>
         </tr>`;
-      }).join('') || '<tr><td colspan="8" style="color:var(--muted);">Nenhum log encontrado.</td></tr>';
+      }).join('') || '<tr><td colspan="8" class="muted">Nenhum log encontrado.</td></tr>';
     }
 
     async function loadAccounts() {
       const q = encodeURIComponent($('acctSearch').value.trim());
-      const { accounts } = await api('/accounts?q=' + q);
+      const { accounts } = await api('/accounts?limit=100&q=' + q);
       $('accountsBody').innerHTML = (accounts || []).map(a => `
         <tr>
-          <td><strong>${esc(a.username)}</strong><div style="color:var(--muted);font-size:.72rem;">${esc(a.email)}</div></td>
-          <td>${esc(a.rank_tier)} • Lv.${a.duelist_level}</td>
-          <td style="font-size:.76rem;">DP: ${Number(a.duel_points).toLocaleString()} • SC: ${a.soul_crystals}<br/>Dust: ${a.card_dust} • Ess: ${a.shadow_essence}</td>
-          <td>VIP ${a.vip_level}${a.vip_expires_at ? `<div style="font-size:.7rem;color:var(--muted);">${new Date(a.vip_expires_at).toLocaleDateString()}</div>` : ''}</td>
-          <td class="${a.is_banned ? 'err' : 'ok'}">${a.is_banned ? 'BANIDO' : 'ATIVO'}</td>
-          <td class="row">
-            <button class="btn-cyan" data-wallet="${a.id}">💰 Saldo</button>
-            <button class="btn-gold" data-vip="${a.id}">👑 VIP</button>
-            <button class="${a.is_banned ? 'btn-gold' : 'btn-red'}" data-ban="${a.id}" data-next="${!a.is_banned}">${a.is_banned ? 'Desbanir' : 'Banir'}</button>
+          <td>
+            <strong>${esc(a.username)}</strong>
+            <span class="muted" style="font-size:.7rem;">#${a.duelist_id || 0}</span>
+            <div class="muted" style="font-size:.72rem;">${esc(a.email)}</div>
           </td>
-        </tr>`).join('') || '<tr><td colspan="6" style="color:var(--muted);">Nenhuma conta encontrada.</td></tr>';
+          <td>${esc(a.rank_tier)} ${a.rank_division} • Lv.${a.duelist_level}<div class="muted" style="font-size:.72rem;">${a.total_wins}V / ${a.total_losses}D</div></td>
+          <td style="font-size:.76rem;">DP: <strong>${Number(a.duel_points).toLocaleString()}</strong> • SC: <strong>${a.soul_crystals}</strong><br/><span class="muted">Dust: ${a.card_dust} • Frag: ${a.card_fragments || 0} • Ess: ${a.shadow_essence}</span></td>
+          <td>VIP ${a.vip_level}${a.vip_expires_at ? `<div class="muted" style="font-size:.7rem;">${new Date(a.vip_expires_at).toLocaleDateString()}</div>` : ''}</td>
+          <td>${a.is_banned ? '<span class="pill pill-err">BANIDO</span>' : '<span class="pill pill-ok">ATIVO</span>'}</td>
+          <td>
+            <div class="row">
+              <button class="btn-gold btn-sm" data-edit="${a.id}">✏️ Editar</button>
+              <button class="${a.is_banned ? 'btn-green' : 'btn-red'} btn-sm" data-ban="${a.id}" data-next="${!a.is_banned}">${a.is_banned ? 'Desbanir' : 'Banir'}</button>
+            </div>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhuma conta encontrada.</td></tr>';
 
+      $('accountsBody').querySelectorAll('[data-edit]').forEach(b => {
+        b.onclick = () => openEditor(b.dataset.edit);
+      });
       $('accountsBody').querySelectorAll('[data-ban]').forEach(b => {
         b.onclick = async () => {
           const banned = b.dataset.next === 'true';
-          const reason = prompt(banned ? 'Motivo do banimento:' : 'Motivo do desbanimento:', 'admin_action') ?? '';
-          await api('/accounts/' + b.dataset.ban + '/ban', 'POST', { banned, reason });
-          notify(banned ? 'Conta banida.' : 'Conta desbanida.');
-          refreshAll();
-        };
-      });
-      $('accountsBody').querySelectorAll('[data-wallet]').forEach(b => {
-        b.onclick = async () => {
-          const dp = parseInt(prompt('Delta DP (ex: 1000 ou -500):', '0') || '0', 10);
-          const sc = parseInt(prompt('Delta SC:', '0') || '0', 10);
-          const dust = parseInt(prompt('Delta Dust:', '0') || '0', 10);
-          const ess = parseInt(prompt('Delta Shadow Essence:', '0') || '0', 10);
-          await api('/accounts/' + b.dataset.wallet + '/wallet', 'POST', { duel_points: dp, soul_crystals: sc, card_dust: dust, shadow_essence: ess, reason: 'admin_panel' });
-          notify('Carteira atualizada!');
-          refreshAll();
-        };
-      });
-      $('accountsBody').querySelectorAll('[data-vip]').forEach(b => {
-        b.onclick = async () => {
-          const days = parseInt(prompt('Dias de VIP (0 para remover):', '30') || '0', 10);
-          const level = parseInt(prompt('Nível VIP (1-5):', '3') || '3', 10);
-          await api('/accounts/' + b.dataset.vip + '/vip', 'POST', { days, level });
-          notify('VIP atualizado!');
-          refreshAll();
+          const reason = prompt(banned ? 'Motivo do banimento:' : 'Motivo do desbanimento:', 'admin_action');
+          if (reason === null) return;
+          try {
+            await api('/accounts/' + b.dataset.ban + '/ban', 'POST', { banned, reason });
+            notify(banned ? 'Conta banida.' : 'Conta desbanida.');
+            refreshAll();
+          } catch (e) { notify(e.message, true); }
         };
       });
     }
 
+    async function loadMarket() {
+      const status = encodeURIComponent($('marketStatus').value);
+      const { listings } = await api('/market?status=' + status + '&limit=80');
+      $('marketBody').innerHTML = (listings || []).map(l => `
+        <tr>
+          <td><strong>${esc(l.card_name)}</strong> <span class="muted" style="font-size:.7rem;">#${l.card_id}</span></td>
+          <td>${esc(l.seller_name)}</td>
+          <td>${l.quantity}x</td>
+          <td>${Number(l.price_dp).toLocaleString()} DP</td>
+          <td><span class="badge">${esc(l.status)}</span></td>
+          <td class="muted" style="font-size:.75rem;">${new Date(l.created_at).toLocaleString()}</td>
+          <td>${l.status === 'active' ? `<button class="btn-red btn-sm" data-cancel-listing="${l.id}">Cancelar &amp; Reembolsar</button>` : '—'}</td>
+        </tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum anúncio encontrado.</td></tr>';
+      $('marketBody').querySelectorAll('[data-cancel-listing]').forEach(b => {
+        b.onclick = async () => {
+          if (!confirm('Cancelar este anúncio e devolver a carta ao vendedor?')) return;
+          try {
+            await api('/market/' + b.dataset.cancelListing + '/cancel', 'POST');
+            notify('Anúncio cancelado e carta devolvida.');
+            loadMarket(); loadOverview();
+          } catch (e) { notify(e.message, true); }
+        };
+      });
+    }
+
+    async function loadTournaments() {
+      const { tournaments } = await api('/tournaments?limit=60');
+      $('tournBody').innerHTML = (tournaments || []).map(t => `
+        <tr>
+          <td><strong>${esc(t.name)}</strong></td>
+          <td>${t.players_count}/${t.max_players}</td>
+          <td>${Number(t.entry_fee_dp).toLocaleString()} DP</td>
+          <td>${Number(t.prize_pool_dp).toLocaleString()} DP</td>
+          <td><span class="badge">${esc(t.status)}</span></td>
+          <td>${esc(t.winner_name || '—')}</td>
+          <td>${t.status === 'open' ? `<button class="btn-red btn-sm" data-cancel-tourn="${t.id}">Cancelar &amp; Reembolsar</button>` : '—'}</td>
+        </tr>`).join('') || '<tr><td colspan="7" class="muted">Nenhum torneio encontrado.</td></tr>';
+      $('tournBody').querySelectorAll('[data-cancel-tourn]').forEach(b => {
+        b.onclick = async () => {
+          if (!confirm('Cancelar torneio aberto e devolver DP aos participantes?')) return;
+          try {
+            const res = await api('/tournaments/' + b.dataset.cancelTourn + '/cancel', 'POST');
+            notify(`Torneio cancelado (${res.refunded_players || 0} reembolsados).`);
+            loadTournaments(); loadOverview();
+          } catch (e) { notify(e.message, true); }
+        };
+      });
+    }
+
+    async function loadAnnouncements() {
+      const { announcements } = await api('/announcements?limit=30');
+      $('announcementsList').innerHTML = (announcements || []).map(a =>
+        `<div style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,.07);">
+          <strong style="color:var(--text);">${esc(a.summary)}</strong>
+          <div class="muted" style="font-size:.72rem;">${new Date(a.created_at).toLocaleString()}</div>
+        </div>`
+      ).join('') || '<div class="muted">Nenhum anúncio ainda.</div>';
+    }
+
+    /* ---------- FULL ACCOUNT EDITOR ---------- */
+    function switchModalTab(name) {
+      document.querySelectorAll('.mtab').forEach(b => b.classList.toggle('active', b.dataset.mtab === name));
+      ['profile', 'stats', 'cards', 'meta'].forEach(t => $('mtab-' + t).classList.toggle('hidden', t !== name));
+    }
+
+    async function openEditor(id) {
+      try {
+        const { account: d } = await api('/accounts/' + id);
+        activeEditId = d.id;
+        activeEditUsername = d.username;
+        $('edTitle').textContent = `✏️ Editar: ${d.username} (#${d.duelist_id || 0})`;
+        $('edSubtitle').textContent = `UUID: ${d.id}`;
+        $('edUsername').value = d.username || '';
+        $('edEmail').value = d.email || '';
+        $('edPassword').value = '';
+        $('edMetaInfo').value = `${d.ip_address || 'sem IP'} • ${new Date(d.created_at).toLocaleDateString()}`;
+        $('edEmailVerified').checked = !!d.email_verified;
+        $('edIsAlt').checked = !!d.is_alt;
+        $('edIsBanned').checked = !!d.is_banned;
+        $('edBanReason').value = d.ban_reason || '';
+        $('edDeleteConfirm').value = '';
+
+        $('edDP').value = d.duel_points ?? 0;
+        $('edSC').value = d.soul_crystals ?? 0;
+        $('edDust').value = d.card_dust ?? 0;
+        $('edFrag').value = d.card_fragments ?? 0;
+        $('edEss').value = d.shadow_essence ?? 0;
+
+        $('edLevel').value = d.duelist_level ?? 1;
+        $('edXP').value = d.duelist_xp ?? 0;
+        $('edRankTier').value = d.rank_tier || 'Rookie';
+        $('edRankDiv').value = d.rank_division ?? 5;
+        $('edRankPts').value = d.rank_points ?? 0;
+        $('edPeakRank').value = d.peak_rank_tier || d.rank_tier || 'Rookie';
+        $('edWins').value = d.total_wins ?? 0;
+        $('edLosses').value = d.total_losses ?? 0;
+
+        $('edVIPLevel').value = d.vip_level ?? 0;
+        $('edVIPExpires').value = d.vip_expires_at ? new Date(d.vip_expires_at).toISOString().slice(0, 10) : '';
+
+        renderEditorCards(d.cards || []);
+        $('edDecksBody').innerHTML = (d.decks || []).map(dk => `
+          <tr><td>${dk.slot}</td><td><strong>${esc(dk.name)}</strong></td><td>${esc(dk.strategy)}</td><td>${dk.card_count}</td><td>${dk.is_active ? '✅' : '—'}</td></tr>`
+        ).join('') || '<tr><td colspan="5" class="muted">Nenhum deck criado.</td></tr>';
+        $('edLogsBody').innerHTML = (d.recent_logs || []).map(l => {
+          const scCls = l.status_code >= 500 ? 'err' : (l.status_code >= 400 ? 'warn' : 'ok');
+          return `<tr>
+            <td style="white-space:nowrap;">${new Date(l.created_at).toLocaleString()}</td>
+            <td><span class="badge">${esc(l.category)}</span></td>
+            <td style="font-size:.76rem;">${esc(l.summary)}</td>
+            <td class="${scCls}">${l.status_code}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="4" class="muted">Sem logs recentes.</td></tr>';
+
+        $('cardCatalogResults').innerHTML = '';
+        switchModalTab('profile');
+        $('editorModal').classList.remove('hidden');
+      } catch (e) {
+        notify(e.message, true);
+      }
+    }
+
+    function renderEditorCards(cards) {
+      $('edCardsCount').textContent = cards.length;
+      $('edCardsBody').innerHTML = cards.map(c => `
+        <tr>
+          <td><div class="row" style="flex-wrap:nowrap;">
+            ${c.image_url_small ? `<img class="card-thumb" src="${esc(c.image_url_small)}" loading="lazy" />` : ''}
+            <div><strong>${esc(c.name)}</strong><div class="muted" style="font-size:.7rem;">ID: ${c.card_id}</div></div>
+          </div></td>
+          <td style="font-size:.75rem;">${esc(c.card_type)}</td>
+          <td><strong>${c.quantity}x</strong></td>
+          <td>${c.foil_level}</td>
+          <td>${c.is_tradeable ? '✅' : '🔒'}</td>
+          <td>
+            <div class="row">
+              <button type="button" class="btn-green btn-sm" data-card-add="${c.card_id}" data-foil="${c.foil_level}" data-delta="1">+1</button>
+              <button type="button" class="btn-muted btn-sm" data-card-add="${c.card_id}" data-foil="${c.foil_level}" data-delta="-1">-1</button>
+              <button type="button" class="btn-red btn-sm" data-card-del="${c.card_id}">🗑️</button>
+            </div>
+          </td>
+        </tr>`).join('') || '<tr><td colspan="6" class="muted">Nenhuma carta na coleção.</td></tr>';
+
+      $('edCardsBody').querySelectorAll('[data-card-add]').forEach(b => {
+        b.onclick = async () => {
+          try {
+            await api(`/accounts/${activeEditId}/cards`, 'POST', {
+              card_id: Number(b.dataset.cardAdd),
+              quantity: Number(b.dataset.delta),
+              mode: 'add',
+              foil_level: Number(b.dataset.foil),
+            });
+            notify('Quantidade atualizada!');
+            openEditorKeepTab(activeEditId, 'cards');
+          } catch (e) { notify(e.message, true); }
+        };
+      });
+      $('edCardsBody').querySelectorAll('[data-card-del]').forEach(b => {
+        b.onclick = async () => {
+          try {
+            await api(`/accounts/${activeEditId}/cards/${b.dataset.cardDel}`, 'DELETE');
+            notify('Carta removida.');
+            openEditorKeepTab(activeEditId, 'cards');
+          } catch (e) { notify(e.message, true); }
+        };
+      });
+    }
+
+    async function openEditorKeepTab(id, tab) {
+      await openEditor(id);
+      switchModalTab(tab);
+    }
+
+    async function searchCatalog() {
+      const q = $('cardCatalogQuery').value.trim();
+      if (!q) return;
+      try {
+        const { cards } = await api('/cards/search?q=' + encodeURIComponent(q));
+        $('cardCatalogResults').innerHTML = (cards || []).length
+          ? `<div class="table-wrap"><table><tbody>${cards.map(c => `
+              <tr>
+                <td><div class="row" style="flex-wrap:nowrap;">
+                  ${c.image_url_small ? `<img class="card-thumb" src="${esc(c.image_url_small)}" loading="lazy" />` : ''}
+                  <div><strong>${esc(c.name)}</strong><div class="muted" style="font-size:.7rem;">ID: ${c.id} • ${esc(c.card_type)}</div></div>
+                </div></td>
+                <td>
+                  <div class="row" style="justify-content:flex-end;">
+                    <input type="number" min="1" max="99" value="1" id="grantQty-${c.id}" style="width:62px;" />
+                    <select id="grantFoil-${c.id}">
+                      <option value="0">Normal</option><option value="1">Foil 1</option><option value="2">Foil 2</option><option value="3">Prismatic</option>
+                    </select>
+                    <button type="button" class="btn-gold btn-sm" data-grant-card="${c.id}">➕ Dar</button>
+                  </div>
+                </td>
+              </tr>`).join('')}</tbody></table></div>`
+          : '<div class="muted" style="font-size:.82rem;">Nenhuma carta encontrada no catálogo.</div>';
+
+        $('cardCatalogResults').querySelectorAll('[data-grant-card]').forEach(b => {
+          b.onclick = async () => {
+            const cid = Number(b.dataset.grantCard);
+            const qty = parseInt($('grantQty-' + cid).value || '1', 10);
+            const foil = parseInt($('grantFoil-' + cid).value || '0', 10);
+            try {
+              await api(`/accounts/${activeEditId}/cards`, 'POST', { card_id: cid, quantity: qty, mode: 'add', foil_level: foil, is_tradeable: true });
+              notify(`+${qty}x carta entregue!`);
+              openEditorKeepTab(activeEditId, 'cards');
+            } catch (e) { notify(e.message, true); }
+          };
+        });
+      } catch (e) { notify(e.message, true); }
+    }
+
+    async function saveEditor() {
+      if (!activeEditId) return;
+      const payload = {
+        username: $('edUsername').value.trim(),
+        email: $('edEmail').value.trim(),
+        email_verified: $('edEmailVerified').checked,
+        is_alt: $('edIsAlt').checked,
+        is_banned: $('edIsBanned').checked,
+        ban_reason: $('edBanReason').value.trim(),
+        new_password: $('edPassword').value,
+        duel_points: parseInt($('edDP').value || '0', 10),
+        soul_crystals: parseInt($('edSC').value || '0', 10),
+        card_dust: parseInt($('edDust').value || '0', 10),
+        card_fragments: parseInt($('edFrag').value || '0', 10),
+        shadow_essence: parseInt($('edEss').value || '0', 10),
+        duelist_level: parseInt($('edLevel').value || '1', 10),
+        duelist_xp: parseInt($('edXP').value || '0', 10),
+        rank_tier: $('edRankTier').value,
+        rank_division: parseInt($('edRankDiv').value || '5', 10),
+        rank_points: parseInt($('edRankPts').value || '0', 10),
+        peak_rank_tier: $('edPeakRank').value,
+        total_wins: parseInt($('edWins').value || '0', 10),
+        total_losses: parseInt($('edLosses').value || '0', 10),
+        update_vip: true,
+        vip_level: parseInt($('edVIPLevel').value || '0', 10),
+        vip_expires_at: $('edVIPExpires').value || '',
+      };
+      try {
+        await api('/accounts/' + activeEditId, 'PUT', payload);
+        notify('Conta salva com sucesso!');
+        $('editorModal').classList.add('hidden');
+        refreshAll();
+      } catch (e) {
+        notify(e.message, true);
+      }
+    }
+
     async function refreshAll() {
-      await Promise.all([loadOverview(), loadLogs(), loadAccounts()]);
+      await Promise.all([loadOverview(), loadAccounts(), loadLogs()]);
     }
 
     async function tryLogin(key) {
@@ -240,31 +720,89 @@
       }
     }
 
+    // Event bindings
     $('loginBtn').onclick = () => tryLogin($('adminKeyInput').value);
     $('adminKeyInput').onkeydown = (e) => { if (e.key === 'Enter') tryLogin($('adminKeyInput').value); };
     $('logoutBtn').onclick = () => { sessionStorage.removeItem('dw_admin_key'); adminKey = ''; location.reload(); };
     $('refreshAllBtn').onclick = refreshAll;
-    $('filterLogsBtn').onclick = loadLogs;
     $('searchAcctBtn').onclick = loadAccounts;
+    $('acctSearch').onkeydown = (e) => { if (e.key === 'Enter') loadAccounts(); };
+    $('filterLogsBtn').onclick = loadLogs;
+    $('logSearch').onkeydown = (e) => { if (e.key === 'Enter') loadLogs(); };
     $('autoLogRefresh').onchange = (e) => {
       clearInterval(autoTimer);
       if (e.target.checked) autoTimer = setInterval(() => { loadOverview(); loadLogs(); }, 5000);
     };
+    $('purgeLogsBtn').onclick = async () => {
+      const days = prompt('Apagar logs com mais de quantos dias? (0 = apagar TODOS)', '30');
+      if (days === null) return;
+      const n = parseInt(days, 10);
+      if (isNaN(n) || n < 0) return notify('Número inválido.', true);
+      try {
+        const res = await api('/logs?older_than_days=' + n, 'DELETE');
+        notify(`${res.deleted || 0} logs removidos.`);
+        loadLogs(); loadOverview();
+      } catch (e) { notify(e.message, true); }
+    };
+    $('loadMarketBtn').onclick = loadMarket;
+    $('marketStatus').onchange = loadMarket;
+    $('loadTournBtn').onclick = loadTournaments;
     $('sendBroadcastBtn').onclick = async () => {
       const message = $('broadcastMsg').value.trim();
-      if (message.length < 3) return notify('Digite ao menos 3 caracteres.');
-      await api('/announcements', 'POST', { message });
-      $('broadcastMsg').value = '';
-      notify('Anúncio enviado ao feed!');
-      loadLogs();
+      if (message.length < 3) return notify('Digite ao menos 3 caracteres.', true);
+      try {
+        await api('/announcements', 'POST', { message });
+        $('broadcastMsg').value = '';
+        notify('Anúncio enviado ao feed!');
+        loadAnnouncements(); loadLogs();
+      } catch (e) { notify(e.message, true); }
     };
+
+    // Main Tabs
     document.querySelectorAll('.tab').forEach(btn => {
       btn.onclick = () => {
         document.querySelectorAll('.tab').forEach(x => x.classList.remove('active'));
         btn.classList.add('active');
-        ['logs', 'accounts', 'broadcast'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab));
+        ['accounts', 'logs', 'market', 'tournaments', 'broadcast'].forEach(t => $('tab-' + t).classList.toggle('hidden', t !== btn.dataset.tab));
+        if (btn.dataset.tab === 'market') loadMarket();
+        if (btn.dataset.tab === 'tournaments') loadTournaments();
+        if (btn.dataset.tab === 'broadcast') loadAnnouncements();
+        if (btn.dataset.tab === 'logs') loadLogs();
       };
     });
+
+    // Modal bindings
+    $('edCloseBtn').onclick = () => $('editorModal').classList.add('hidden');
+    $('edCancelBtn').onclick = () => $('editorModal').classList.add('hidden');
+    $('edSaveBtn').onclick = saveEditor;
+    $('cardCatalogBtn').onclick = searchCatalog;
+    $('cardCatalogQuery').onkeydown = (e) => { if (e.key === 'Enter') searchCatalog(); };
+    document.querySelectorAll('.mtab').forEach(b => { b.onclick = () => switchModalTab(b.dataset.mtab); });
+    document.querySelectorAll('[data-vip-quick]').forEach(b => {
+      b.onclick = () => {
+        const days = Number(b.dataset.vipQuick);
+        if (days === 0) {
+          $('edVIPLevel').value = 0;
+          $('edVIPExpires').value = '';
+        } else {
+          if (Number($('edVIPLevel').value || 0) < 1) $('edVIPLevel').value = 3;
+          const base = $('edVIPExpires').value ? new Date($('edVIPExpires').value + 'T00:00:00') : new Date();
+          const start = base > new Date() ? base : new Date();
+          start.setDate(start.getDate() + days);
+          $('edVIPExpires').value = start.toISOString().slice(0, 10);
+        }
+      };
+    });
+    $('edDeleteBtn').onclick = async () => {
+      const confirmName = $('edDeleteConfirm').value.trim();
+      if (confirmName !== activeEditUsername) return notify('Digite o username exato para confirmar a exclusão.', true);
+      try {
+        await api('/accounts/' + activeEditId, 'DELETE', { confirm_username: confirmName });
+        notify('Conta excluída permanentemente.');
+        $('editorModal').classList.add('hidden');
+        refreshAll();
+      } catch (e) { notify(e.message, true); }
+    };
 
     if (adminKey) tryLogin(adminKey);
   </script>
