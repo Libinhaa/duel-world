@@ -145,9 +145,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221c",
+			"version":    "20261221d",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221d",
+					"date":    "2026-12-20",
+					"title":   "VIP Center & Shop Cleanup",
+					"items": []string{
+						"Removed stale 'VIP Perk Rework Coming Soon' placeholders and updated VIP tier summaries to match active perks (Speed, Offline Cap, DP Bonus & Drop Bonus)",
+						"Removed USD/Stripe labels ($9.99 / $19.99 / STRIPE) from the Shop UI to match the in-game currency model",
+					},
+				},
 				{
 					"version": "20261221c",
 					"date":    "2026-12-20",

@@ -23,12 +23,12 @@ type VIPTierInfo struct {
 }
 
 var VIPTiers = []VIPTierInfo{
-	{Level: 0, Name: "Free Duelist", RequiredPoints: 0, FarmSpeedMult: 1.0, OfflineCapHours: 12, DPBonusPct: 0, DropBonusPct: 0, AutoFarmLoop: false, AutoCollectIdle: false, LoopSpeedMs: 0, PerksSummary: "Standard 1.0x Idle Farm • 12h Offline Cap"},
-	{Level: 1, Name: "Silver VIP", RequiredPoints: 100, FarmSpeedMult: 1.25, OfflineCapHours: 18, DPBonusPct: 10, DropBonusPct: 5, AutoFarmLoop: true, AutoCollectIdle: false, LoopSpeedMs: 1400, PerksSummary: "Unlocks Continuous Auto-Farm Loop • 1.25x Farm Speed • 18h Cap • +10% DP"},
-	{Level: 2, Name: "Gold VIP", RequiredPoints: 250, FarmSpeedMult: 1.5, OfflineCapHours: 24, DPBonusPct: 20, DropBonusPct: 10, AutoFarmLoop: true, AutoCollectIdle: true, LoopSpeedMs: 1000, PerksSummary: "Unlocks Auto-Collect Idle Farm • 1.5x Speed • 24h Cap • +20% DP"},
-	{Level: 3, Name: "Platinum VIP", RequiredPoints: 500, FarmSpeedMult: 2.0, OfflineCapHours: 36, DPBonusPct: 35, DropBonusPct: 20, AutoFarmLoop: true, AutoCollectIdle: true, LoopSpeedMs: 750, PerksSummary: "2.0x Farm Speed • 36h Cap • +35% DP • +20% Drop Rate"},
-	{Level: 4, Name: "Diamond VIP", RequiredPoints: 1000, FarmSpeedMult: 2.5, OfflineCapHours: 48, DPBonusPct: 50, DropBonusPct: 30, AutoFarmLoop: true, AutoCollectIdle: true, LoopSpeedMs: 550, PerksSummary: "Turbo Auto-Farm • 2.5x Speed • 48h Cap • +50% DP • +30% Drop Rate"},
-	{Level: 5, Name: "King of Games VIP", RequiredPoints: 2000, FarmSpeedMult: 3.0, OfflineCapHours: 72, DPBonusPct: 75, DropBonusPct: 50, AutoFarmLoop: true, AutoCollectIdle: true, LoopSpeedMs: 400, PerksSummary: "Max 3.0x Farm Speed • 72h Cap • +75% DP • +50% Drop Rate • Ultra-Fast Loop"},
+	{Level: 0, Name: "Free Duelist", RequiredPoints: 0, FarmSpeedMult: 1.0, OfflineCapHours: 12, DPBonusPct: 0, DropBonusPct: 0, AutoFarmLoop: false, AutoCollectIdle: false, LoopSpeedMs: 0, PerksSummary: "1.0x Idle Farm • 12h Cap"},
+	{Level: 1, Name: "Silver VIP", RequiredPoints: 100, FarmSpeedMult: 1.25, OfflineCapHours: 18, DPBonusPct: 10, DropBonusPct: 5, AutoFarmLoop: false, AutoCollectIdle: false, LoopSpeedMs: 0, PerksSummary: "1.25x Idle Farm • 18h Cap • +10% DP • +5% Drops"},
+	{Level: 2, Name: "Gold VIP", RequiredPoints: 250, FarmSpeedMult: 1.5, OfflineCapHours: 24, DPBonusPct: 20, DropBonusPct: 10, AutoFarmLoop: false, AutoCollectIdle: true, LoopSpeedMs: 0, PerksSummary: "1.5x Idle Farm • 24h Cap • +20% DP • +10% Drops"},
+	{Level: 3, Name: "Platinum VIP", RequiredPoints: 500, FarmSpeedMult: 2.0, OfflineCapHours: 36, DPBonusPct: 35, DropBonusPct: 20, AutoFarmLoop: false, AutoCollectIdle: true, LoopSpeedMs: 0, PerksSummary: "2.0x Idle Farm • 36h Cap • +35% DP • +20% Drops"},
+	{Level: 4, Name: "Diamond VIP", RequiredPoints: 1000, FarmSpeedMult: 2.5, OfflineCapHours: 48, DPBonusPct: 50, DropBonusPct: 30, AutoFarmLoop: false, AutoCollectIdle: true, LoopSpeedMs: 0, PerksSummary: "2.5x Idle Farm • 48h Cap • +50% DP • +30% Drops"},
+	{Level: 5, Name: "King of Games VIP", RequiredPoints: 2000, FarmSpeedMult: 3.0, OfflineCapHours: 72, DPBonusPct: 75, DropBonusPct: 50, AutoFarmLoop: false, AutoCollectIdle: true, LoopSpeedMs: 0, PerksSummary: "3.0x Idle Farm • 72h Cap • +75% DP • +50% Drops"},
 }
 
 func ComputeVIPLevel(points int) VIPTierInfo {

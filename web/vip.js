@@ -24,10 +24,10 @@
             <div class="muted" style="font-size:0.78rem;margin-top:2px;">${nextStr}</div>
           </div>
           <div class="btn-row">
-            <span class="pve-pill hot">⚡ ${v.farm_speed_mult.toFixed(2)}x Farm Speed</span>
+            <span class="pve-pill hot">⚡ ${v.farm_speed_mult.toFixed(2)}x Farm</span>
             <span class="pve-pill">⏳ ${v.offline_cap_hours}h Cap</span>
             <span class="pve-pill ok">+${v.dp_bonus_pct}% DP</span>
-            <span class="pve-pill">🔜 VIP Perk Rework Coming Soon</span>
+            ${v.drop_bonus_pct ? `<span class="pve-pill ok">+${v.drop_bonus_pct}% Drops</span>` : ''}
           </div>
         </div>
         <div class="vip-progress-track"><div class="vip-progress-fill" style="width:${pct}%;"></div></div>
@@ -54,9 +54,9 @@
             <strong class="cinzel" style="color:${isCurrent ? 'var(--gold-bright)' : unlocked ? 'var(--cyan)' : '#fff'};">VIP ${t.level} • ${escapeHtml(t.name)}</strong>
             <span class="pve-pill ${isCurrent ? 'hot' : unlocked ? 'ok' : ''}">${isCurrent ? 'ACTIVE' : unlocked ? 'UNLOCKED' : `${t.required_points} Pts`}</span>
           </div>
-          <div class="muted" style="font-size:0.75rem;margin:6px 0;">⚡ ${t.farm_speed_mult}x Idle Farm • ⏳ ${t.offline_cap_hours}h Offline Cap • +${t.dp_bonus_pct}% DP${t.drop_bonus_pct ? ` • +${t.drop_bonus_pct}% Drops` : ''}</div>
+          <div class="muted" style="font-size:0.75rem;margin:6px 0;">⚡ ${t.farm_speed_mult}x Farm • ⏳ ${t.offline_cap_hours}h • +${t.dp_bonus_pct}% DP${t.drop_bonus_pct ? ` • +${t.drop_bonus_pct}% Drops` : ''}</div>
           <div class="row-between" style="margin-top:8px;font-size:0.74rem;">
-            <span class="muted">${t.level >= 1 ? '🔜 Exclusive VIP Perk (Coming Soon)' : 'Free Duelist Tier'}</span>
+            <span class="muted">${t.level >= 1 ? (unlocked ? '✓ Active perks' : `${needed} pts to unlock`) : 'Free Duelist'}</span>
             ${needed > 0 && needed <= 5000
               ? `<button class="btn-gold sm vip-quick-up" data-sc="${Math.max(50, needed)}">Unlock (${Math.max(50, needed)} SC)</button>`
               : ''}
