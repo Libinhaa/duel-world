@@ -155,9 +155,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221l",
+			"version":    "20261221m",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221m",
+					"date":    "2026-12-20",
+					"title":   "Simplified AUTO Button & Instant Toggle",
+					"items": []string{
+						"Simplified Auto-Duel toggle button label to clean 'AUTO' (visual glow shows ON/OFF state)",
+						"Removed unnecessary pause/resume confirmation when toggling AUTO during an active duel",
+					},
+				},
 				{
 					"version": "20261221l",
 					"date":    "2026-12-20",

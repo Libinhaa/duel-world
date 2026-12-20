@@ -1496,12 +1496,14 @@ let matchPaused = false;
 let manualAutoTimer = null;
 
 function updateAutoSwitchUI() {
-  const label = manualAutoOn ? '🤖 AUTO-DUEL: ON' : '🤖 AUTO-DUEL: OFF';
+  const label = 'AUTO';
   ['manualAutoToggleBtn', 'autoDuelSwitchBtn'].forEach(id => {
     const btn = document.getElementById(id);
     if (!btn) return;
     btn.textContent = label;
+    btn.classList.toggle('active', manualAutoOn);
     btn.classList.toggle('auto-on', manualAutoOn);
+    btn.title = manualAutoOn ? 'AUTO: ON' : 'AUTO: OFF';
   });
   const pauseBanner = document.getElementById('matchPauseBanner');
   const pauseText = document.getElementById('matchPauseText');
@@ -1591,8 +1593,8 @@ async function runManualAutoStep() {
   }
 }
 
-document.getElementById('manualAutoToggleBtn')?.addEventListener('click', () => setManualAutoMode(!manualAutoOn, false, true));
-document.getElementById('autoDuelSwitchBtn')?.addEventListener('click', () => setManualAutoMode(!manualAutoOn, false, true));
+document.getElementById('manualAutoToggleBtn')?.addEventListener('click', () => setManualAutoMode(!manualAutoOn, false, false));
+document.getElementById('autoDuelSwitchBtn')?.addEventListener('click', () => setManualAutoMode(!manualAutoOn, false, false));
 document.getElementById('resumeMatchBtn')?.addEventListener('click', () => {
   playSFX('click');
   setMatchPaused(false);
