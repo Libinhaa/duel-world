@@ -2587,8 +2587,8 @@ async function loadStore() {
       div.querySelector('button').onclick = async (e) => {
         const ok = await dwConfirm({
           title: `Purchase ${b.name}`,
-          message: `Purchase ${b.name} (${b.soul_crystals}${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus' : ''} SC) for $${(b.price_usd_cents/100).toFixed(2)}?`,
-          okLabel: `Buy ($${(b.price_usd_cents/100).toFixed(2)})`,
+          message: `Claim ${b.name} (${b.soul_crystals}${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus' : ''} SC)?`,
+          okLabel: `Confirm`,
         });
         if (!ok) return;
         await withBtnLoading(e.currentTarget, async () => {
@@ -2599,7 +2599,7 @@ async function loadStore() {
               toast(`Credited +${r.credited_sc} SC (sandbox)!`);
               refreshHUD();
             } else {
-              toast(r.message || 'Stripe Checkout session ready.');
+              toast(r.message || 'Bundle checkout session ready.');
             }
           } catch (err) { toast(err.message); }
         });
@@ -2617,7 +2617,7 @@ document.getElementById('dailyBonusBtn').onclick = async (e) => {
 document.getElementById('subGoldPassBtn').onclick = async (e) => {
   const ok = await dwConfirm({
     title: 'Activate Gold Duel Pass',
-    message: 'Activate Gold Duel Pass ($9.99 / +500 Soul Crystals immediately)?',
+    message: 'Activate Gold Duel Pass (+500 Soul Crystals immediately)?',
     okLabel: 'Activate Gold Pass',
   });
   if (!ok) return;
@@ -2629,7 +2629,7 @@ document.getElementById('subGoldPassBtn').onclick = async (e) => {
 document.getElementById('subShadowPassBtn').onclick = async (e) => {
   const ok = await dwConfirm({
     title: 'Activate Shadow Duel Pass',
-    message: 'Activate Shadow Duel Pass ($19.99 / +1000 Soul Crystals immediately)?',
+    message: 'Activate Shadow Duel Pass (+1000 Soul Crystals immediately)?',
     okLabel: 'Activate Shadow Pass',
   });
   if (!ok) return;

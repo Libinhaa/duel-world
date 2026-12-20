@@ -134,6 +134,16 @@ func main() {
 		return c.JSON(fiber.Map{"status": "ok", "service": "duelworld-api"})
 	})
 
+	// Prevent stale browser caching of index.html so versioned (?v=...) assets always update cleanly
+	app.Use(func(c *fiber.Ctx) error {
+		p := c.Path()
+		if p == "/" || p == "/index.html" {
+			c.Set("Cache-Control", "no-store, no-cache, must-revalidate")
+			c.Set("Pragma", "no-cache")
+			c.Set("Expires", "0")
+		}
+		return c.Next()
+	})
 	// Serve playable web client
 	app.Static("/", cfg.WebDir)
 
@@ -145,9 +155,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221d",
+			"version":    "20261221e",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221e",
+					"date":    "2026-12-20",
+					"title":   "Anti-Cache Headers & Final Shop USD/Stripe Cleanup",
+					"items": []string{
+						"Added Cache-Control: no-store on index.html so browsers always load the latest versioned scripts and styles automatically",
+						"Removed remaining $9.99, $19.99, and Stripe text inside Shop confirmation dialogs in app.js",
+					},
+				},
 				{
 					"version": "20261221d",
 					"date":    "2026-12-20",
