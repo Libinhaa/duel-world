@@ -194,6 +194,9 @@
         ? ` • ${st.rank_points_delta >= 0 ? '+' : ''}${st.rank_points_delta || 0} RP${st.streak_bonus_rp ? ` (+${st.streak_bonus_rp} 🔥)` : ''}${st.promoted_to ? ` • 🎉 ${st.promoted_to} (+${st.promotion_sc} SC)` : ''}`
         : ` • Casual (0 RP Risk) • +${st.xp_awarded || 0} XP`;
       $('outcomeSub').textContent = `+${st.dp_awarded || 0} DP${rpPart}`;
+      if (typeof window.setupDuelOutcomeActions === 'function') {
+        window.setupDuelOutcomeActions(st, true);
+      }
       playSFX(st.player_won ? 'victory' : 'defeat');
       if (st.promoted_to) toast(`🎉 PROMOTED TO ${st.promoted_to}! +${st.promotion_sc} Soul Crystals!`);
       closeSocket(false);

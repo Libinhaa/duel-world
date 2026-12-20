@@ -1447,6 +1447,9 @@ function renderManualBoard(st, playFX = true) {
     }
     const subEl = document.getElementById('outcomeSub');
     if (subEl) subEl.textContent = outcomeSub;
+    if (typeof window.setupDuelOutcomeActions === 'function') {
+      window.setupDuelOutcomeActions(st, false);
+    }
     if (playFX) {
       playSFX(st.player_won ? 'victory' : 'defeat');
       if (st.card_dropped) toast(`🎁 Manual Duel Drop: ${st.card_dropped.name}!`);
@@ -2650,3 +2653,155 @@ document.addEventListener('keydown', (e) => {
 });
 
 if (token) enterApp();
+
+// ==================== FLOATING POST-DUEL ACTION BUTTONS (REMATCH / CONTINUE / EXIT) ====================
+window.setupDuelOutcomeActions = function (st, isLivePvP = false) {
+  const rematchBtn = document.getElementById('outcomeRematchBtn');
+  const continueBtn = document.getElementById('outcomeContinueBtn');
+  const exitBtn = document.getElementById('outcomeExitBtn');
+  const outEl = document.getElementById('duelOutcomeOverlay');
+  if (!rematchBtn || !continueBtn || !exitBtn || !outEl) return;
+
+  const lang = (window.getLang ? window.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+  const L = (en, pt, es) => (lang.startsWith('pt') ? pt : (lang.startsWith('es') ? es : en));
+
+  const hideOutcome = () => outEl.classList.add('hidden');
+  const launchManualDuel = async (url, toastMsg) => {
+    try {
+      hideOutcome();
+      const logEl = document.getElementById('duelLog');
+      if (logEl) logEl.textContent = '';
+      if (typeof playSFX === 'function') playSFX('turnChange');
+      const { duel } = await api(url, 'POST', {});
+      if (typeof switchTab === 'function') switchTab('farm');
+      renderManualBoard(duel);
+      document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (toastMsg && typeof toast === 'function') toast(toastMsg);
+    } catch (e) {
+      if (typeof playSFX === 'function') playSFX('error');
+      if (typeof toast === 'function') toast(e.message || 'Could not start duel');
+    }
+  };
+
+  rematchBtn.textContent = L('🔁 Rematch', '🔁 Revanche', '🔁 Revancha');
+  exitBtn.textContent = L('🏠 Exit', '🏠 Sair', '🏠 Salir');
+  rematchBtn.classList.remove('hidden');
+  continueBtn.classList.remove('hidden');
+  exitBtn.classList.remove('hidden');
+
+  if (isLivePvP) {
+    if (st.mode === 'friendly') {
+      rematchBtn.classList.add('hidden');
+    } else {
+      rematchBtn.onclick = (e) => {
+        e.stopPropagation();
+        hideOutcome();
+        window.LivePvP?.startQueue(st.mode === 'casual' ? 'casual' : 'ranked');
+      };
+    }
+    continueBtn.classList.add('hidden');
+    exitBtn.onclick = (e) => {
+      e.stopPropagation();
+      hideOutcome();
+      if (typeof switchTab === 'function') switchTab('pvp');
+    };
+    return;
+  }
+
+  if (st.tower_floor > 0) {
+    const isBossCleared = st.player_won && (st.tower_floor % 5 === 0);
+    const isTowerDone = st.player_won && st.tower_floor >= 50;
+    rematchBtn.textContent = st.player_won
+      ? L('🔁 Rematch', '🔁 Revanche', '🔁 Revancha')
+      : L('🔁 Restart F1', '🔁 Recomeçar F1', '🔁 Reiniciar F1');
+    rematchBtn.onclick = (e) => {
+      e.stopPropagation();
+      launchManualDuel('/pve/tower/duel', L('🗼 Millennium Tower duel started!', '🗼 Duelo na Torre iniciado!', '¡Duelo en la Torre iniciado!'));
+    };
+    if (st.player_won && !isTowerDone) {
+      continueBtn.textContent = isBossCleared
+        ? L('🏛️ Sanctuary Blessing', '🏛️ Escolher Bênção', '🏛️ Bendición')
+        : L(`➡️ Floor ${st.tower_floor + 1}`, `➡️ Andar ${st.tower_floor + 1}`, `➡️ Piso ${st.tower_floor + 1}`);
+      continueBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (isBossCleared) {
+          hideOutcome();
+          if (typeof switchTab === 'function') switchTab('tower');
+        } else {
+          launchManualDuel('/pve/tower/duel', `🗼 Floor ${st.tower_floor + 1}!`);
+        }
+      };
+    } else {
+      continueBtn.classList.add('hidden');
+    }
+    exitBtn.onclick = (e) => {
+      e.stopPropagation();
+      hideOutcome();
+      if (typeof switchTab === 'function') switchTab('tower');
+    };
+    return;
+  }
+
+  if (st.raid_id) {
+    rematchBtn.onclick = (e) => {
+      e.stopPropagation();
+      launchManualDuel('/pve/raid/duel', L('👹 Challenging Shadow Boss again!', '👹 Enfrentando o Boss novamente!', '¡Desafiando al Jefe de nuevo!'));
+    };
+    continueBtn.textContent = L('👹 View Raid & Chests', '👹 Ver Raid e Baús', '👹 Ver Raid y Cofres');
+    continueBtn.onclick = (e) => {
+      e.stopPropagation();
+      hideOutcome();
+      if (typeof switchTab === 'function') switchTab('raid');
+    };
+    exitBtn.onclick = (e) => {
+      e.stopPropagation();
+      hideOutcome();
+      if (typeof switchTab === 'function') switchTab('farm');
+    };
+    return;
+  }
+
+  if (st.puzzle_id) {
+    rematchBtn.onclick = (e) => {
+      e.stopPropagation();
+      launchManualDuel(`/pve/puzzles/${st.puzzle_id}/start`, L('🧩 Puzzle restarted!', '🧩 Puzzle reiniciado!', '¡Puzzle reiniciado!'));
+    };
+    if (st.player_won) {
+      continueBtn.textContent = L('➡️ Next Puzzle', '➡️ Próximo Puzzle', '➡️ Siguiente Puzzle');
+      continueBtn.onclick = (e) => {
+        e.stopPropagation();
+        hideOutcome();
+        if (typeof switchTab === 'function') switchTab('puzzles');
+      };
+    } else {
+      continueBtn.classList.add('hidden');
+    }
+    exitBtn.onclick = (e) => {
+      e.stopPropagation();
+      hideOutcome();
+      if (typeof switchTab === 'function') switchTab('puzzles');
+    };
+    return;
+  }
+
+  // Standard Arena / Campaign PvE duel
+  rematchBtn.onclick = (e) => {
+    e.stopPropagation();
+    hideOutcome();
+    document.getElementById('startDuelBtn')?.click();
+  };
+  if (st.player_won) {
+    continueBtn.textContent = L('➡️ Campaign', '➡️ Prosseguir', '➡️ Continuar');
+    continueBtn.onclick = (e) => {
+      e.stopPropagation();
+      hideOutcome();
+      if (typeof switchTab === 'function') switchTab('campaign');
+    };
+  } else {
+    continueBtn.classList.add('hidden');
+  }
+  exitBtn.onclick = (e) => {
+    e.stopPropagation();
+    hideOutcome();
+  };
+};

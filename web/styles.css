@@ -3758,3 +3758,26 @@ html, body {
 .tut-quiz-opt.correct { background: rgba(22, 163, 74, 0.35); border-color: #4ade80; color: #dcfce7; }
 .tut-quiz-opt.wrong { background: rgba(185, 28, 28, 0.35); border-color: #f87171; color: #fee2e2; }
 .tut-quiz-feedback { font-size: 0.78rem; margin-top: 6px; min-height: 16px; }
+
+/* ==================== FLOATING POST-DUEL ACTION BUTTONS ==================== */
+.outcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: rgba(12, 10, 8, 0.72);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(6px);
+}
+.outcome-actions button {
+  min-width: 124px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+}
+.outcome-actions button.hidden { display: none !important; }

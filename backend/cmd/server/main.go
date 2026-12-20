@@ -145,9 +145,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220z",
+			"version":    "20261221a",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221a",
+					"date":    "2026-12-20",
+					"title":   "Floating Post-Duel Action Buttons (Rematch / Continue / Exit)",
+					"items": []string{
+						"Added floating Rematch, contextual Continue, and Exit buttons on the post-duel overlay (EN / PT-BR / ES)",
+						"Supports Arena, Campaign, Millennium Tower (next floor / Sanctuary blessing), Shadow Boss Raid, Duel Puzzles & Live PvP",
+					},
+				},
 				{
 					"version": "20261220z",
 					"date":    "2026-12-20",
