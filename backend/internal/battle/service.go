@@ -718,21 +718,63 @@ func (s *Service) loadNPCDeck(ctx context.Context, archetype string, tier int) [
 		}
 	}
 	if s.db != nil {
-		// Pull a real 40-card Season 1 monster pool so Raid & Tower bosses always play full decks with artwork
+		// Fix PostgreSQL rule: ORDER BY RANDOM() must wrap SELECT DISTINCT in a subquery.
+		// First try loading an authentic 2004 Season 1 Champion (LOB–IOC Chaos Control) deck for bosses!
+		championNames := []string{
+			"Black Luster Soldier - Envoy of the Beginning", "Chaos Emperor Dragon - Envoy of the End",
+			"Jinzo", "Dark Magician of Chaos", "Breaker the Magical Warrior", "Tribe-Infecting Virus",
+			"D.D. Warrior Lady", "Kycoo the Ghost Destroyer", "Bazoo the Soul-Eater", "Gemini Elf",
+			"Vorse Raider", "Dark Ruler Ha Des", "Summoned Skull", "Blue-Eyes White Dragon",
+			"Dark Magician", "Red-Eyes Black Dragon", "Goblin Attack Force", "Archfiend Soldier",
+			"Giant Orc", "Zombyra the Dark", "Mad Dog of Darkness", "Luster Dragon",
+			"Blade Knight", "Injection Fairy Lily", "Asura Priest", "Don Zaloog",
+			"Shining Angel", "Mystic Tomato", "Sangan", "Witch of the Black Forest",
+			"Magician of Faith", "Cyber Jar", "Fiber Jar", "Sinister Serpent",
+			"Man-Eater Bug", "Wall of Illusion", "Penguin Soldier", "Kuriboh",
+			"Harpie's Brother", "La Jinn the Mystical Genie of the Lamp",
+		}
+		champRows, champErr := s.db.Query(ctx, `
+			SELECT id, name, COALESCE(name_pt,''), COALESCE(name_es,''), card_type,
+			       COALESCE(atk, 0), COALESCE(def, 0), COALESCE(level, 0),
+			       COALESCE(archetype,''), COALESCE(description,''), COALESCE(description_pt,''), COALESCE(description_es,''),
+			       COALESCE(image_url_small,'')
+			FROM cards
+			WHERE name = ANY($1)
+			  AND card_type ILIKE '%Monster%'
+			  AND atk IS NOT NULL`, championNames)
+		if champErr == nil {
+			var champPool []duelCard
+			for champRows.Next() {
+				var c duelCard
+				if champRows.Scan(&c.ID, &c.Name, &c.NamePT, &c.NameES, &c.CardType, &c.ATK, &c.DEF, &c.Level,
+					&c.Archetype, &c.Desc, &c.DescPT, &c.DescES, &c.ImageURL) == nil {
+					champPool = append(champPool, c)
+				}
+			}
+			champRows.Close()
+			if len(champPool) >= 15 {
+				rand.Shuffle(len(champPool), func(i, j int) { champPool[i], champPool[j] = champPool[j], champPool[i] })
+				return champPool
+			}
+		}
+
+		// Generic Season 1 DB pool fallback (valid PostgreSQL subquery for DISTINCT + RANDOM())
 		rows, err := s.db.Query(ctx, `
-			SELECT DISTINCT c.id, c.name, COALESCE(c.name_pt,''), COALESCE(c.name_es,''), c.card_type,
-			       COALESCE(c.atk, 0), COALESCE(c.def, 0), COALESCE(c.level, 0),
-			       COALESCE(c.archetype,''), COALESCE(c.description,''), COALESCE(c.description_pt,''), COALESCE(c.description_es,''),
-			       COALESCE(c.image_url_small,'')
-			FROM cards c
-			JOIN card_set_membership csm ON csm.card_id = c.id
-			JOIN editions e ON e.set_name = csm.set_name
-			WHERE e.is_unlocked = TRUE
-			  AND c.card_type ILIKE '%Monster%'
-			  AND c.card_type NOT ILIKE '%Fusion%' AND c.card_type NOT ILIKE '%Synchro%'
-			  AND c.card_type NOT ILIKE '%XYZ%' AND c.card_type NOT ILIKE '%Link%'
-			  AND c.atk IS NOT NULL
-			  AND c.level BETWEEN 1 AND 8
+			SELECT * FROM (
+				SELECT DISTINCT c.id, c.name, COALESCE(c.name_pt,''), COALESCE(c.name_es,''), c.card_type,
+				       COALESCE(c.atk, 0), COALESCE(c.def, 0), COALESCE(c.level, 0),
+				       COALESCE(c.archetype,''), COALESCE(c.description,''), COALESCE(c.description_pt,''), COALESCE(c.description_es,''),
+				       COALESCE(c.image_url_small,'')
+				FROM cards c
+				JOIN card_set_membership csm ON csm.card_id = c.id
+				JOIN editions e ON e.set_name = csm.set_name
+				WHERE e.is_unlocked = TRUE
+				  AND c.card_type ILIKE '%Monster%'
+				  AND c.card_type NOT ILIKE '%Fusion%' AND c.card_type NOT ILIKE '%Synchro%'
+				  AND c.card_type NOT ILIKE '%XYZ%' AND c.card_type NOT ILIKE '%Link%'
+				  AND c.atk IS NOT NULL
+				  AND c.level BETWEEN 1 AND 8
+			) sub
 			ORDER BY RANDOM() LIMIT 40`)
 		if err == nil {
 			var pool []duelCard
