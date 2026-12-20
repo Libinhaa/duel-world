@@ -1219,6 +1219,15 @@
     [/^You have unsaved deck changes\. Close without saving\?$/i, 'Você tem alterações não salvas no deck. Fechar sem salvar?', 'Tienes cambios sin guardar en el mazo. ¿Cerrar sin guardar?'],
     [/^Forfeit this Live PvP match\?$/i, 'Desistir desta partida PvP ao vivo?', '¿Rendirse en esta partida PvP en vivo?'],
     [/^Disenchant Card$/i, 'Desencantar Carta', 'Desencantar Carta'],
+    [/^active duel not found$/i, 'Duelo ativo não encontrado.', 'Duelo activo no encontrado.'],
+    [/^manual duel session not found or expired$/i, 'Sessão do duelo não encontrada ou expirada.', 'Sesión de duelo no encontrada o expirada.'],
+    [/^match not found$/i, 'Partida não encontrada.', 'Partida no encontrada.'],
+    [/^duel not found$/i, 'Duelo não encontrado.', 'Duelo no encontrado.'],
+    [/^session not found or expired$/i, 'Sessão não encontrada ou expirada.', 'Sesión no encontrada o expirada.'],
+    [/^Load failed$/i, 'Falha ao carregar.', 'Error al cargar.'],
+    [/^HUD synchronized!$/i, 'HUD sincronizado!', '¡HUD sincronizado!'],
+    [/^Sound FX enabled$/i, 'Efeitos sonoros ativados', 'Efectos de sonido activados'],
+    [/^Sound FX muted$/i, 'Efeitos sonoros silenciados', 'Efectos de sonido silenciados'],
   ];
 
   // Case-insensitive + emoji-stripped lookup index built once so buttons/headings

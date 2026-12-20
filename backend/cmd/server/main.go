@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221v",
+			"version":    "20261221w",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221w",
+					"date":    "2026-12-20",
+					"title":   "Seamless Duel Resume Fix & Translated Duel Errors",
+					"items": []string{
+						"Fixed checkResumeActiveDuel() to call renderManualBoard() when restoring a saved duel after restart",
+						"Added automatic recovery retry in runManualAutoStep if a deploy restarts the server mid-duel",
+						"Translated duel not-found/expired errors and system toasts into PT-BR and ES",
+					},
+				},
 				{
 					"version": "20261221v",
 					"date":    "2026-12-20",

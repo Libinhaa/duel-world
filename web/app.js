@@ -1531,7 +1531,7 @@ async function checkResumeActiveDuel() {
     manualState = res.duel;
     matchPaused = false;
     if (typeof switchTab === 'function') switchTab('arena');
-    if (typeof renderManualState === 'function') renderManualState();
+    if (typeof renderManualBoard === 'function') renderManualBoard(res.duel);
     const lang = window.DW_I18N ? window.DW_I18N.getLang() : 'en';
     if (res.auto_mode) {
       toast(lang === 'pt-BR'
@@ -1641,6 +1641,19 @@ async function runManualAutoStep() {
       if (infoEl && !duel.finished) infoEl.textContent = ai_decision.reason;
     }
   } catch (e) {
+    const em = String(e?.message || '').toLowerCase();
+    if (em.includes('not found') || em.includes('expired')) {
+      try {
+        const rec = await api('/duels/pve/manual/active');
+        if (rec && rec.duel && !rec.duel.finished) {
+          renderManualBoard(rec.duel);
+          if (manualAutoOn && !matchPaused) {
+            manualAutoTimer = setTimeout(runManualAutoStep, 500);
+          }
+          return;
+        }
+      } catch (_) {}
+    }
     playSFX('error');
     toast(e.message);
     setMatchPaused(true);
