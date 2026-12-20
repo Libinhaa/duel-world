@@ -2189,3 +2189,320 @@ button:disabled {
 .subzone-pill.live-sub {
   box-shadow: 0 0 10px rgba(52, 211, 153, 0.35);
 }
+
+
+/* ============================================================================
+   MILLENNIUM HOLO-ARMOR HUD v2 — COMPLETE OFFICIAL VISUAL & COLOR OVERHAUL
+   Inspired by Yu-Gi-Oh! Master Duel & Duel Links
+   ============================================================================ */
+:root {
+  --bg: #04070f;
+  --obsidian: rgba(9, 14, 28, 0.90);
+  --steel: rgba(16, 25, 48, 0.94);
+  --armor-hi: rgba(25, 39, 74, 0.92);
+  --border-gold: rgba(232, 184, 75, 0.52);
+  --border-cyan: rgba(34, 211, 238, 0.42);
+  --border-shadow: rgba(180, 105, 255, 0.46);
+  --border: rgba(110, 142, 205, 0.28);
+  --text: #f1f5ff;
+  --muted: #8ea4cc;
+  --gold: #e8b84b;
+  --gold-bright: #ffe27a;
+  --gold-deep: #9b6b12;
+  --cyan: #22d3ee;
+  --cyan-deep: #0891b2;
+  --green: #10b981;
+  --red: #f43f5e;
+  --purple: #b469ff;
+}
+
+/* Richer arena backdrop with dual-tone official lighting */
+.arena-backdrop {
+  background:
+    radial-gradient(ellipse 80% 45% at 50% 0%, rgba(232, 184, 75, 0.12), transparent 65%),
+    radial-gradient(ellipse 65% 50% at 88% 85%, rgba(34, 211, 238, 0.10), transparent 62%),
+    radial-gradient(ellipse 55% 45% at 12% 88%, rgba(180, 105, 255, 0.10), transparent 60%),
+    linear-gradient(180deg, rgba(4, 7, 15, 0.72) 0%, rgba(5, 9, 20, 0.85) 55%, rgba(3, 6, 13, 0.97) 100%),
+    url('assets/bg-arena.jpg') center/cover no-repeat;
+  filter: saturate(1.2) contrast(1.04);
+}
+
+/* ---------- TOP MILLENNIUM COMMAND BAR ---------- */
+.hud-topbar.ygo-hud {
+  padding: 9px 18px;
+  gap: 12px;
+  background:
+    linear-gradient(180deg, rgba(13, 20, 40, 0.98) 0%, rgba(7, 11, 24, 0.96) 100%);
+  border-bottom: 1px solid rgba(232, 184, 75, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 153, 0.18),
+    inset 0 -1px 0 rgba(34, 211, 238, 0.22),
+    0 10px 32px rgba(0, 0, 0, 0.72);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+}
+.hud-topbar.ygo-hud::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0; height: 2px;
+  background: linear-gradient(90deg, transparent 0%, var(--gold) 22%, var(--cyan) 50%, var(--purple) 78%, transparent 100%);
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.hud-holo-line {
+  background: linear-gradient(90deg, transparent, rgba(34, 211, 238, 0.55), rgba(255, 226, 122, 0.75), rgba(34, 211, 238, 0.55), transparent) !important;
+  opacity: 0.65;
+}
+
+/* Duelist Avatar Crest + Rotating Millennium Halo */
+.hud-crest-wrap {
+  width: 48px; height: 48px;
+  filter: drop-shadow(0 0 10px rgba(34, 211, 238, 0.28));
+}
+.xp-ring-bg { stroke: rgba(148, 163, 184, 0.18); stroke-width: 3.2; }
+.xp-ring-fg {
+  stroke: url(#eyeGold);
+  stroke: var(--cyan);
+  stroke-width: 3.2;
+  filter: drop-shadow(0 0 4px rgba(34, 211, 238, 0.75));
+}
+.hud-avatar-img {
+  inset: 5.5px; width: 37px; height: 37px;
+  border: 1.5px solid var(--gold-bright);
+  box-shadow: 0 0 12px rgba(232, 184, 75, 0.4);
+}
+.hud-lvl-tag {
+  background: linear-gradient(145deg, #fff3a6 0%, #e8b84b 55%, #9b6b12 100%);
+  color: #160d00;
+  border: 1px solid #fff8d1;
+  box-shadow: 0 2px 8px rgba(232, 184, 75, 0.55);
+  font-weight: 800;
+}
+
+/* Duelist Identity & XP Gauge */
+.hud-username {
+  color: #ffffff;
+  text-shadow: 0 1px 10px rgba(34, 211, 238, 0.25);
+  letter-spacing: 0.04em;
+}
+.hud-id-tag {
+  color: rgba(142, 164, 204, 0.85);
+  background: rgba(15, 23, 42, 0.75);
+  border: 1px solid rgba(110, 142, 205, 0.25);
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+}
+.xp-bar-bg {
+  height: 6px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid rgba(34, 211, 238, 0.25);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.65);
+}
+.xp-bar-fill {
+  background: linear-gradient(90deg, #0891b2 0%, #22d3ee 60%, #ffe27a 100%);
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.6);
+}
+
+/* Official-Style Rank Emblem Plate */
+.hud-rank-plate {
+  padding: 6px 15px;
+  background:
+    linear-gradient(135deg, rgba(232, 184, 75, 0.18) 0%, rgba(16, 25, 48, 0.94) 55%, rgba(34, 211, 238, 0.10) 100%);
+  border: 1px solid var(--border-gold);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 236, 153, 0.22),
+    0 4px 16px rgba(0, 0, 0, 0.45);
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+}
+.rank-title {
+  color: var(--gold-bright);
+  text-shadow: 0 0 10px rgba(232, 184, 75, 0.42);
+  letter-spacing: 0.08em;
+}
+
+/* High-Contrast Currency Plates with Energy Stripe */
+.hud-currencies { gap: 7px; }
+.cur-plate {
+  position: relative;
+  padding: 4px 11px 4px 9px;
+  background: linear-gradient(160deg, rgba(19, 30, 58, 0.94), rgba(9, 14, 28, 0.94));
+  border: 1px solid rgba(110, 142, 205, 0.30);
+  border-radius: 7px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 3px 10px rgba(0, 0, 0, 0.4);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.cur-plate:hover {
+  transform: translateY(-1px);
+}
+.cur-plate::before {
+  content: "";
+  position: absolute; left: 0; top: 0; bottom: 0; width: 2.5px;
+  background: var(--gold);
+}
+.cur-plate.dp { border-color: rgba(232, 184, 75, 0.42); color: #fff7d6; }
+.cur-plate.dp::before { background: linear-gradient(180deg, #ffe27a, #b45309); }
+.cur-plate.sc { border-color: rgba(34, 211, 238, 0.48); color: #e0f9ff; }
+.cur-plate.sc::before { background: linear-gradient(180deg, #67e8f9, #0891b2); }
+.cur-plate.dust { border-color: rgba(251, 191, 36, 0.42); color: #fef3c7; }
+.cur-plate.dust::before { background: linear-gradient(180deg, #fde68a, #d97706); }
+.cur-plate.ess { border-color: rgba(180, 105, 255, 0.52); color: #f3e8ff; }
+.cur-plate.ess::before { background: linear-gradient(180deg, #d8b4fe, #7e22ce); }
+
+/* VIP & Pass Badges */
+.vip-hud-badge {
+  background: linear-gradient(135deg, rgba(232, 184, 75, 0.24), rgba(155, 107, 18, 0.28));
+  border: 1px solid rgba(255, 226, 122, 0.58);
+  color: var(--gold-bright);
+  font-family: 'Rajdhani', sans-serif;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 209, 0.22), 0 0 12px rgba(232, 184, 75, 0.18);
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.vip-hud-badge:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 1px 0 rgba(255, 248, 209, 0.35), 0 0 16px rgba(232, 184, 75, 0.38);
+}
+.pass-badge {
+  background: linear-gradient(135deg, #4338ca 0%, #7c3aed 65%, #9333ea 100%);
+  border: 1px solid rgba(216, 180, 254, 0.58);
+  color: #f5f3ff;
+  box-shadow: 0 0 14px rgba(124, 58, 237, 0.35);
+}
+
+/* Tactical Icon Buttons */
+.icon-btn {
+  background: linear-gradient(160deg, rgba(22, 34, 64, 0.92), rgba(10, 16, 34, 0.94));
+  border: 1px solid rgba(110, 142, 205, 0.32);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+.icon-btn:hover {
+  border-color: var(--gold-bright);
+  box-shadow: 0 0 12px rgba(232, 184, 75, 0.32);
+}
+.icon-btn.danger:hover {
+  border-color: var(--red);
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.38);
+}
+
+/* ---------- LEFT ARMOR NAVIGATION SIDEBAR ---------- */
+.sidebar {
+  background:
+    linear-gradient(180deg, rgba(9, 14, 29, 0.92) 0%, rgba(5, 8, 18, 0.96) 100%);
+  border-right: 1px solid rgba(232, 184, 75, 0.22);
+  box-shadow: inset -1px 0 0 rgba(34, 211, 238, 0.08), 6px 0 26px rgba(0, 0, 0, 0.38);
+}
+.sidebar-head {
+  border-bottom: 1px solid rgba(232, 184, 75, 0.20);
+}
+.sidebar-brand {
+  color: var(--gold);
+  letter-spacing: 0.18em;
+}
+.nav-group-label {
+  color: rgba(142, 164, 204, 0.68);
+  padding-top: 8px;
+  border-top: 1px solid rgba(110, 142, 205, 0.12);
+}
+.side-btn {
+  border: 1px solid transparent;
+  border-radius: 8px;
+  transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.14s ease;
+}
+.side-btn:hover {
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.14), rgba(16, 25, 48, 0.65));
+  border-color: rgba(34, 211, 238, 0.28);
+  color: #ffffff;
+}
+.side-btn.active {
+  background: linear-gradient(90deg, rgba(232, 184, 75, 0.22) 0%, rgba(34, 211, 238, 0.10) 100%);
+  border-color: rgba(232, 184, 75, 0.45);
+  color: var(--gold-bright);
+  box-shadow: inset 3px 0 0 var(--gold-bright), 0 4px 14px rgba(0, 0, 0, 0.35);
+}
+.side-btn.active .si {
+  color: var(--gold-bright);
+  filter: drop-shadow(0 0 6px rgba(232, 184, 75, 0.55));
+}
+
+/* ---------- PANELS & PRIMARY BUTTONS ---------- */
+.chamfer-panel {
+  background:
+    linear-gradient(165deg, rgba(14, 22, 44, 0.90) 0%, rgba(7, 12, 25, 0.94) 100%);
+  border: 1px solid rgba(110, 142, 205, 0.32);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(34, 211, 238, 0.10),
+    0 14px 40px rgba(0, 0, 0, 0.58);
+}
+.chamfer-panel::before {
+  background: linear-gradient(90deg, var(--gold-bright) 0%, var(--cyan) 52%, transparent 100%);
+  opacity: 0.85;
+}
+.panel-title {
+  color: var(--gold-bright);
+  text-shadow: 0 2px 12px rgba(232, 184, 75, 0.35);
+}
+
+.btn-gold {
+  background: linear-gradient(180deg, #ffe588 0%, #e8b84b 52%, #b57c16 100%);
+  color: #191000;
+  border: 1px solid #fff3bd;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.55), 0 4px 14px rgba(232, 184, 75, 0.35);
+  font-weight: 800;
+}
+.btn-gold:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7), 0 6px 20px rgba(232, 184, 75, 0.55);
+}
+
+.btn-cyan {
+  background: linear-gradient(180deg, #67e8f9 0%, #06b6d4 52%, #0e7490 100%);
+  color: #03151d;
+  border: 1px solid #cffafe;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 4px 14px rgba(34, 211, 238, 0.32);
+  font-weight: 800;
+}
+.btn-cyan:hover:not(:disabled) {
+  filter: brightness(1.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65), 0 6px 20px rgba(34, 211, 238, 0.52);
+}
+
+/* ---------- DUEL ARENA OFFICIAL LP GAUGES & HUD PLATES ---------- */
+.lp-gauge {
+  background: rgba(5, 8, 18, 0.92);
+  border: 1px solid rgba(232, 184, 75, 0.42);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.78), 0 0 12px rgba(0, 0, 0, 0.4);
+}
+.lp-fill {
+  background: linear-gradient(90deg, #059669 0%, #10b981 55%, #34d399 100%);
+  box-shadow: 0 0 12px rgba(16, 185, 129, 0.55);
+}
+.lp-fill.opp {
+  background: linear-gradient(90deg, #be123c 0%, #f43f5e 55%, #fb7185 100%);
+  box-shadow: 0 0 12px rgba(244, 63, 94, 0.55);
+}
+.duel-log {
+  background: rgba(4, 7, 15, 0.92);
+  border: 1px solid rgba(34, 211, 238, 0.28);
+  box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.65);
+}
+
+/* ---------- RESPONSIVE HUD POLISH ---------- */
+@media (max-width: 900px) {
+  .hud-topbar.ygo-hud {
+    padding: 8px 12px;
+    gap: 8px;
+  }
+  .hud-rank-plate {
+    padding: 4px 10px;
+  }
+  .cur-plate {
+    padding: 3px 8px;
+    font-size: 0.82rem;
+  }
+}
