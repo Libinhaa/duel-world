@@ -3781,3 +3781,147 @@ html, body {
   cursor: pointer;
 }
 .outcome-actions button.hidden { display: none !important; }
+
+/* ==================== STYLIZED ARENA CONTROLS (RIVAL / DIFFICULTY / SPEED BUTTONS) ==================== */
+.arena-native-hidden { display: none !important; }
+.arena-rich-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  width: 100%;
+  margin: 6px 0 8px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: linear-gradient(160deg, rgba(28, 22, 14, 0.92), rgba(14, 12, 10, 0.94));
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  box-shadow: inset 0 1px 0 rgba(255, 224, 140, 0.14), 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+.arena-ctrl-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.arena-rival-group { flex: 1 1 210px; min-width: 190px; }
+.arena-ctrl-label {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #d4b872;
+  text-transform: uppercase;
+}
+.arena-rival-dropdown { position: relative; }
+.arena-rival-trigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(46, 36, 22, 0.96), rgba(24, 19, 12, 0.98));
+  border: 1px solid rgba(212, 175, 55, 0.55);
+  color: #f8e3a1;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.arena-rival-trigger:hover {
+  border-color: #f6d365;
+  box-shadow: 0 0 14px rgba(244, 210, 122, 0.25);
+}
+.arena-caret { color: #f4d27a; font-size: 0.85rem; }
+.arena-rival-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  max-height: 260px;
+  overflow-y: auto;
+  z-index: 60;
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  border-radius: 9px;
+  background: rgba(15, 12, 9, 0.98);
+  border: 1px solid rgba(212, 175, 55, 0.6);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.72);
+}
+.arena-rival-menu.hidden { display: none !important; }
+.arena-rival-opt {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  padding: 7px 10px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid transparent;
+  color: #e6dec8;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
+}
+.arena-rival-opt:hover { background: rgba(212, 175, 55, 0.14); border-color: rgba(212, 175, 55, 0.35); }
+.arena-rival-opt.active { background: rgba(212, 175, 55, 0.24); border-color: #f4d27a; color: #fff3c4; }
+.aro-icon { color: #f4d27a; font-size: 0.8rem; }
+.arena-rival-empty { padding: 10px; font-size: 0.78rem; color: #9ca3af; text-align: center; }
+
+.arena-seg-group {
+  display: flex;
+  gap: 5px;
+  padding: 3px;
+  border-radius: 8px;
+  background: rgba(8, 7, 5, 0.78);
+  border: 1px solid rgba(212, 175, 55, 0.28);
+}
+.arena-seg-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #bfb59f;
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+.arena-seg-btn small {
+  font-size: 0.66rem;
+  opacity: 0.8;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.arena-seg-btn:hover { background: rgba(255, 255, 255, 0.07); color: #f8fafc; }
+.arena-seg-btn.diff-normal.active {
+  background: linear-gradient(180deg, rgba(22, 163, 74, 0.34), rgba(20, 83, 45, 0.45));
+  border-color: #4ade80;
+  color: #dcfce7;
+  box-shadow: 0 0 12px rgba(74, 222, 128, 0.25);
+}
+.arena-seg-btn.diff-hard.active {
+  background: linear-gradient(180deg, rgba(217, 119, 6, 0.38), rgba(120, 53, 15, 0.5));
+  border-color: #fbbf24;
+  color: #fef3c7;
+  box-shadow: 0 0 12px rgba(251, 191, 36, 0.28);
+}
+.arena-seg-btn.diff-shadow.active {
+  background: linear-gradient(180deg, rgba(168, 85, 247, 0.38), rgba(88, 28, 135, 0.55));
+  border-color: #e879f9;
+  color: #fae8ff;
+  box-shadow: 0 0 14px rgba(232, 121, 249, 0.35);
+}
+.arena-seg-btn.speed-btn.active {
+  background: linear-gradient(180deg, rgba(212, 175, 55, 0.32), rgba(146, 107, 25, 0.42));
+  border-color: #f4d27a;
+  color: #fff3c4;
+  box-shadow: 0 0 10px rgba(244, 210, 122, 0.25);
+}

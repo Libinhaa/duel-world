@@ -155,9 +155,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221e",
+			"version":    "20261221f",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221f",
+					"date":    "2026-12-20",
+					"title":   "Stylized Arena Rival, Difficulty & Speed Button Controls",
+					"items": []string{
+						"Replaced rustic native Arena dropdowns with a stylized bronze/gold control bar featuring a rich Rival selector menu, glowing Difficulty buttons (Normal/Hard/Shadow), and Speed toggle buttons (1x/2x/4x)",
+						"Fully localized in EN / PT-BR / ES while keeping native selects synced underneath for 100% compatibility",
+					},
+				},
 				{
 					"version": "20261221e",
 					"date":    "2026-12-20",
