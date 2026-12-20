@@ -936,11 +936,19 @@ func (s *Service) loadFallbackAIDeck(ctx context.Context) []LiveCard {
 	return deck
 }
 
-// HandleWS runs the live WebSocket matchmaking + real-time PvP match loop for a connected player.
-func (h *LiveHub) HandleWS(c *websocket.Conn, accountID, mode string) {
-	if mode != "casual" {
-		mode = "ranked"
+func resolveLiveQueueKey(mode, room string) (matchMode, queueKey string, isPrivateRoom bool) {
+	if mode == "friendly" && len(room) > 0 && len(room) <= 64 {
+		return "casual", "friendly:" + room, true
 	}
+	if mode == "casual" {
+		return "casual", "casual", false
+	}
+	return "ranked", "ranked", false
+}
+
+// HandleWS runs the live WebSocket matchmaking + real-time PvP match loop for a connected player.
+func (h *LiveHub) HandleWS(c *websocket.Conn, accountID, mode, room string) {
+	matchMode, queueKey, isPrivateRoom := resolveLiveQueueKey(mode, room)
 	ctx := context.Background()
 
 	var username, rankTier string
@@ -969,7 +977,7 @@ func (h *LiveHub) HandleWS(c *websocket.Conn, accountID, mode string) {
 
 	// Try to match immediately with another queued human player
 	h.mu.Lock()
-	q := h.queues[mode]
+	q := h.queues[queueKey]
 	matchIdx := -1
 	for i, qe := range q {
 		if !qe.Matched && qe.Player.AccountID != accountID {
@@ -981,36 +989,39 @@ func (h *LiveHub) HandleWS(c *websocket.Conn, accountID, mode string) {
 		oppEntry := q[matchIdx]
 		oppEntry.Matched = true
 		close(oppEntry.CancelCh)
-		h.queues[mode] = append(q[:matchIdx], q[matchIdx+1:]...)
+		h.queues[queueKey] = append(q[:matchIdx], q[matchIdx+1:]...)
 		h.mu.Unlock()
 
-		activeMatch = h.createMatch(mode, oppEntry.Player, me)
+		activeMatch = h.createMatch(matchMode, oppEntry.Player, me)
 		mySeat = 1
 		h.broadcastState(activeMatch, "match_found", [2]*MatchResult{})
 	} else {
-		myEntry = &queuedEntry{Player: me, Mode: mode, JoinedAt: time.Now(), CancelCh: make(chan struct{})}
-		h.queues[mode] = append(h.queues[mode], myEntry)
-		qLen := len(h.queues[mode])
+		myEntry = &queuedEntry{Player: me, Mode: queueKey, JoinedAt: time.Now(), CancelCh: make(chan struct{})}
+		h.queues[queueKey] = append(h.queues[queueKey], myEntry)
+		qLen := len(h.queues[queueKey])
 		h.mu.Unlock()
 
 		me.sendJSON(map[string]interface{}{
-			"type":            "queued",
-			"mode":            mode,
+			"type":             "queued",
+			"mode":             mode,
+			"room":             room,
 			"players_in_queue": qLen,
-			"ai_fallback_sec": aiFallbackSecs,
+			"ai_fallback_sec":  map[bool]int{true: 0, false: aiFallbackSecs}[isPrivateRoom],
 		})
 
-		// Start 15-second Tactical AI fallback timer if no human joins
-		go func(entry *queuedEntry) {
-			timer := time.NewTimer(aiFallbackSecs * time.Second)
-			defer timer.Stop()
-			select {
-			case <-entry.CancelCh:
-				return
-			case <-timer.C:
-				h.pairWithAI(entry)
-			}
-		}(myEntry)
+		// Start 15-second Tactical AI fallback timer ONLY for public queues (never private 1v1 rooms!)
+		if !isPrivateRoom {
+			go func(entry *queuedEntry) {
+				timer := time.NewTimer(aiFallbackSecs * time.Second)
+				defer timer.Stop()
+				select {
+				case <-entry.CancelCh:
+					return
+				case <-timer.C:
+					h.pairWithAI(entry)
+				}
+			}(myEntry)
+		}
 	}
 
 	// Read loop for client messages
@@ -1057,10 +1068,10 @@ func (h *LiveHub) HandleWS(c *websocket.Conn, accountID, mode string) {
 		if !myEntry.Matched {
 			myEntry.Matched = true
 			close(myEntry.CancelCh)
-			q := h.queues[mode]
+			q := h.queues[queueKey]
 			for i, qe := range q {
 				if qe == myEntry {
-					h.queues[mode] = append(q[:i], q[i+1:]...)
+					h.queues[queueKey] = append(q[:i], q[i+1:]...)
 					break
 				}
 			}

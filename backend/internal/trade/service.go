@@ -383,7 +383,15 @@ func (s *Service) ConfirmTrade(ctx context.Context, accountID, tradeID string) (
 	t.Status = "completed"
 	now := time.Now()
 	t.CompletedAt = &now
-	return &t, tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	_, _ = s.db.Exec(ctx, `
+		INSERT INTO social_activity_feed (account_id, username, guild_id, event_type, summary)
+		SELECT a.id, a.username, (SELECT guild_id FROM guild_members WHERE account_id = a.id LIMIT 1),
+		       'trade_completed', 'completed a direct escrow trade!'
+		FROM accounts a WHERE a.id = $1::uuid`, t.InitiatorID)
+	return &t, nil
 }
 
 func (s *Service) CancelTrade(ctx context.Context, accountID, tradeID string) error {

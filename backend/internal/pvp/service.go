@@ -364,6 +364,14 @@ func (s *Service) playPvP(ctx context.Context, accountID string, ranked bool) (*
 	if ranked && s.rdb != nil {
 		s.rdb.ZAdd(ctx, leaderboardKey, redis.Z{Score: float64(newRP), Member: accountID})
 	}
+	if promotedTo != "" {
+		_, _ = s.db.Exec(ctx, `
+			INSERT INTO social_activity_feed (account_id, username, guild_id, event_type, summary)
+			SELECT a.id, a.username, (SELECT guild_id FROM guild_members WHERE account_id = a.id LIMIT 1),
+			       'rank_promotion', $2
+			FROM accounts a WHERE a.id = $1::uuid`,
+			accountID, fmt.Sprintf("was promoted to %s in Ranked PvP!", promotedTo))
+	}
 
 	return &MatchResult{
 		DuelID:          duelID,

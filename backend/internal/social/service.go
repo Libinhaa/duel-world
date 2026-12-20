@@ -377,7 +377,7 @@ func (s *Service) ListChallenges(ctx context.Context, callerID string) ([]Friend
 		LEFT JOIN guild_members gm ON gm.account_id = a.id
 		LEFT JOIN guilds g ON g.id = gm.guild_id
 		WHERE (fc.challenger_id = $1::uuid OR fc.opponent_id = $1::uuid)
-		  AND fc.status = 'pending' AND fc.expires_at > NOW()
+		  AND fc.status IN ('pending', 'accepted') AND fc.expires_at > NOW()
 		ORDER BY fc.created_at DESC`, callerID)
 	if err != nil {
 		return nil, err

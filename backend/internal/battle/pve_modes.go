@@ -425,6 +425,14 @@ func (s *Service) FightTowerFloor(ctx context.Context, accountID string) (*Tower
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
 	}
+	if won && cleared%5 == 0 {
+		_, _ = s.db.Exec(ctx, `
+			INSERT INTO social_activity_feed (account_id, username, guild_id, event_type, summary)
+			SELECT a.id, a.username, (SELECT guild_id FROM guild_members WHERE account_id = a.id LIMIT 1),
+			       'tower_boss', $2
+			FROM accounts a WHERE a.id = $1::uuid`,
+			accountID, fmt.Sprintf("conquered Millennium Tower Boss Floor %d (%s)!", cleared, oppName))
+	}
 
 	tStatus, _ := s.GetTowerStatus(ctx, accountID)
 	summary := fmt.Sprintf("🗼 Cleared Floor %d vs %s! Carry-over LP: %d (+%d DP%s)", cleared, oppName, pLP, dp,
@@ -875,6 +883,14 @@ func (s *Service) AttackBossRaid(ctx context.Context, accountID string) (*BossRa
 
 	if err := tx.Commit(ctx); err != nil {
 		return nil, err
+	}
+	if len(opened) > 0 {
+		_, _ = s.db.Exec(ctx, `
+			INSERT INTO social_activity_feed (account_id, username, guild_id, event_type, summary)
+			SELECT a.id, a.username, (SELECT guild_id FROM guild_members WHERE account_id = a.id LIMIT 1),
+			       'raid_milestone', $2
+			FROM accounts a WHERE a.id = $1::uuid`,
+			accountID, fmt.Sprintf("dealt %d DMG to %s and unlocked a Shadow Raid chest!", totalDmg, status.Name))
 	}
 	updatedRaid, _ := s.GetBossRaidStatus(ctx, accountID)
 	return &BossRaidAttackResult{

@@ -183,16 +183,21 @@
     }
   }
 
-  function startLiveQueue(mode) {
+  function startLiveQueue(mode, roomId = '') {
     if (!token) { toast('Sign in first!'); return; }
     closeSocket(true);
 
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const url = `${proto}//${location.host}/api/v1/pvp/ws?token=${encodeURIComponent(token)}&mode=${encodeURIComponent(mode)}`;
+    const roomQS = roomId ? `&room=${encodeURIComponent(roomId)}` : '';
+    const url = `${proto}//${location.host}/api/v1/pvp/ws?token=${encodeURIComponent(token)}&mode=${encodeURIComponent(mode)}${roomQS}`;
 
-    $('pvpQueueTitle').textContent = mode === 'casual' ? '🎲 CASUAL MATCHMAKING' : '👑 RANKED PvP MATCHMAKING';
-    $('pvpQueueStatus').textContent = 'Connecting to Live Duel Server...';
-    $('pvpQueueTimer').textContent = '0:15';
+    $('pvpQueueTitle').textContent = mode === 'friendly'
+      ? '⚔️ PRIVATE 1v1 FRIENDLY DUEL'
+      : (mode === 'casual' ? '🎲 CASUAL MATCHMAKING' : '👑 RANKED PvP MATCHMAKING');
+    $('pvpQueueStatus').textContent = mode === 'friendly'
+      ? 'Waiting for your friend to join the private room...'
+      : 'Connecting to Live Duel Server...';
+    $('pvpQueueTimer').textContent = mode === 'friendly' ? '1v1' : '0:15';
     $('pvpQueueModal')?.classList.remove('hidden');
 
     ws = new WebSocket(url);
@@ -201,6 +206,12 @@
       try { msg = JSON.parse(ev.data); } catch (_) { return; }
 
       if (msg.type === 'queued') {
+        if (msg.mode === 'friendly') {
+          $('pvpQueueStatus').textContent = 'Private 1v1 Room ready — waiting for your friend...';
+          $('pvpQueueTimer').textContent = '1v1';
+          clearQueueTimer();
+          return;
+        }
         queueCountdown = msg.ai_fallback_sec || 15;
         $('pvpQueueStatus').textContent = `Searching for Live ${mode.toUpperCase()} Opponent (${msg.players_in_queue || 1} in queue)...`;
         $('pvpQueueTimer').textContent = `0:${String(queueCountdown).padStart(2, '0')}`;
@@ -267,6 +278,8 @@
 
   window.LivePvP = {
     startQueue: startLiveQueue,
+    startCasual: () => startLiveQueue('casual'),
+    startFriendly: (roomId) => startLiveQueue('friendly', roomId),
     cancel: () => closeSocket(true),
     isActive: () => !!(liveState && !liveState.finished),
   };

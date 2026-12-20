@@ -142,7 +142,23 @@ func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req Ope
 		}
 	}
 
-	return pulled, tx.Commit(ctx)
+	if err := tx.Commit(ctx); err != nil {
+		return nil, err
+	}
+	for _, c := range pulled {
+		if c.Rarity == RarityUltraRare || c.Rarity == RaritySecretRare {
+			_, _ = s.db.Exec(ctx, `
+				INSERT INTO social_activity_feed (account_id, username, guild_id, event_type, summary, card_id)
+				SELECT a.id, a.username, (SELECT guild_id FROM guild_members WHERE account_id = a.id LIMIT 1),
+				       $2, $3, $4
+				FROM accounts a WHERE a.id = $1::uuid`,
+				accountID,
+				"rarity_pull",
+				fmt.Sprintf("pulled a %s: %s!", c.Rarity, c.Name),
+				c.ID)
+		}
+	}
+	return pulled, nil
 }
 
 // DisenchantCard permanently destroys owned copies in exchange for rarity-scaled Card Dust.

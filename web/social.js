@@ -102,15 +102,23 @@
         } catch (e) { toast(e.message); }
       };
     });
+    root.querySelectorAll('[data-join-room]').forEach(el => {
+      el.onclick = () => {
+        playSFX('turnChange');
+        toast('⚔️ Joining private 1v1 friendly duel room...');
+        if (window.LivePvP?.startFriendly) window.LivePvP.startFriendly(el.dataset.joinRoom);
+      };
+    });
     root.querySelectorAll('[data-resp-ch]').forEach(el => {
       el.onclick = async () => {
         const accept = el.dataset.respAccept === 'true';
+        const roomId = el.dataset.respCh;
         try {
-          await api(`/social/challenges/${el.dataset.respCh}/respond`, 'PUT', { accept });
+          await api(`/social/challenges/${roomId}/respond`, 'PUT', { accept });
           if (accept) {
             playSFX('turnChange');
-            toast('⚔️ Challenge accepted! Opening Live Casual Arena...');
-            if (window.LivePvP?.startCasual) window.LivePvP.startCasual();
+            toast('⚔️ Entering private 1v1 friendly duel room!');
+            if (window.LivePvP?.startFriendly) window.LivePvP.startFriendly(roomId);
           } else {
             toast('Challenge declined.');
           }
@@ -161,11 +169,16 @@
       const chBox = $('friendlyChallengesBox');
       if (chBox) {
         chBox.innerHTML = challenges.length
-          ? challenges.map(c => renderDuelistRow(c.other_duelist, c.direction === 'incoming'
-            ? `<button class="btn-gold sm" data-resp-ch="${escapeHtml(c.id)}" data-resp-accept="true">⚔️ Accept</button>
-               <button class="btn-ghost sm" data-resp-ch="${escapeHtml(c.id)}" data-resp-accept="false">Decline</button>`
-            : `<span class="pve-pill hot">Waiting...</span>`
-          )).join('')
+          ? challenges.map(c => {
+            if (c.status === 'accepted') {
+              return renderDuelistRow(c.other_duelist, `<button class="btn-gold sm" data-join-room="${escapeHtml(c.id)}">⚔️ Join Room</button>`);
+            }
+            return renderDuelistRow(c.other_duelist, c.direction === 'incoming'
+              ? `<button class="btn-gold sm" data-resp-ch="${escapeHtml(c.id)}" data-resp-accept="true">⚔️ Accept</button>
+                 <button class="btn-ghost sm" data-resp-ch="${escapeHtml(c.id)}" data-resp-accept="false">Decline</button>`
+              : `<span class="pve-pill hot">Waiting...</span>`
+            );
+          }).join('')
           : '<div class="muted">No active friendly duel challenges.</div>';
         bindSocialClicks(chBox);
       }

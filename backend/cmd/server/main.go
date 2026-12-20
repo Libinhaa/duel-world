@@ -207,6 +207,7 @@ func main() {
 	p.Use("/pvp/ws", func(c *fiber.Ctx) error {
 		if websocket.IsWebSocketUpgrade(c) {
 			c.Locals("ws_mode", c.Query("mode", "ranked"))
+			c.Locals("ws_room", c.Query("room", ""))
 			return c.Next()
 		}
 		return fiber.ErrUpgradeRequired
@@ -214,7 +215,8 @@ func main() {
 	p.Get("/pvp/ws", websocket.New(func(c *websocket.Conn) {
 		acctID, _ := c.Locals("account_id").(string)
 		mode, _ := c.Locals("ws_mode").(string)
-		livePvPHub.HandleWS(c, acctID, mode)
+		room, _ := c.Locals("ws_room").(string)
+		livePvPHub.HandleWS(c, acctID, mode, room)
 	}))
 	p.Post("/pvp/match",          pvpH.PlayMatch)
 	p.Post("/pvp/casual",         pvpH.PlayCasualMatch)
