@@ -322,7 +322,7 @@ function tickFarmDock() {
   const startDate = st?.active && st.session?.last_collected ? new Date(st.session.last_collected) : hudFarmStart;
   const capHrs = st?.active ? (st.session?.offline_cap_hours || 12) : (hudFarmCapHrs || 12);
   const capSec = capHrs * 3600;
-  const minSec = st?.min_collect_seconds || 5;
+  const minSec = st?.min_collect_seconds || 1800;
 
   if (!active || !startDate) {
     setStableText(dockTimer, '00:00:00');
@@ -352,18 +352,19 @@ function tickFarmDock() {
   const fillPct = capSec > 0 ? Math.min(100, Math.round((elapsedSec / capSec) * 100)) : 0;
   const canCollect = elapsedSec >= minSec;
   const waitSec = Math.max(0, minSec - elapsedSec);
+  const waitMMSS = `${String(Math.floor(waitSec / 60)).padStart(2, '0')}:${String(waitSec % 60).padStart(2, '0')}`;
 
   setStableText(dockTimer, formatHMS(elapsedSec));
   setStableText(dockEst, `~+${pendDP.toLocaleString()} DP`);
 
   if (!farmCollecting) {
     if (dockBtn) {
-      dockBtn.disabled = false;
-      setStableText(dockBtn, canCollect ? 'COLLECT' : `⏳ ${waitSec}s`);
+      dockBtn.disabled = !canCollect;
+      setStableText(dockBtn, canCollect ? 'COLLECT' : `⏳ ${waitMMSS}`);
     }
     if (mainBtn) {
-      mainBtn.disabled = false;
-      setStableText(mainBtn, canCollect ? '🌾 COLLECT REWARDS' : `⏳ Gathering (${waitSec}s)...`);
+      mainBtn.disabled = !canCollect;
+      setStableText(mainBtn, canCollect ? '🌾 COLLECT REWARDS' : `⏳ ${waitMMSS}`);
     }
   }
 

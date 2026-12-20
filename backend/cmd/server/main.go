@@ -155,9 +155,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221k",
+			"version":    "20261221l",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221l",
+					"date":    "2026-12-20",
+					"title":   "Offline Farm 30-Minute Collect Cooldown",
+					"items": []string{
+						"Updated AFK/Offline Farm reward collect interval to 30 minutes (1800s) with clean MM:SS countdown on Collect buttons",
+					},
+				},
 				{
 					"version": "20261221k",
 					"date":    "2026-12-20",

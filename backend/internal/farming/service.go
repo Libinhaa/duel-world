@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	minCollectSeconds = 5 // Quick 5s anti-spam guard so players can collect rewards anytime
+	minCollectSeconds = 1800 // Players can collect offline farm rewards every 30 minutes
 	baseDPPerHour     = 500.0
 	baseDustPerHour   = 15.0 // Consolidated Card Dust (10 base + 5 former shards)
 	baseEssPerHour    = 1.0
