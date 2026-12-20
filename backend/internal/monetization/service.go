@@ -20,10 +20,26 @@ var CatalogItems = []StoreItem{
 }
 
 var CatalogBundles = []SCBundle{
-	{Code: "starter_pack", Name: "Starter Pack", SoulCrystals: 100, BonusSC: 0, PriceUSDCents: 99},
-	{Code: "duelist_pack", Name: "Duelist Pack", SoulCrystals: 500, BonusSC: 50, PriceUSDCents: 499},
-	{Code: "champion_pack", Name: "Champion Pack", SoulCrystals: 1200, BonusSC: 200, PriceUSDCents: 999},
-	{Code: "kings_hoard", Name: "King's Hoard", SoulCrystals: 2800, BonusSC: 800, PriceUSDCents: 1999},
+	{
+		Code: "starter_pack", Name: "Starter Pack", SoulCrystals: 100, BonusSC: 0,
+		PriceUSDCents: 99, PriceBRLCents: 490,
+		PaymentMethodsBR: []string{"Pix", "Cartão"}, PaymentMethodsIntl: []string{"Card", "PayPal"},
+	},
+	{
+		Code: "duelist_pack", Name: "Duelist Pack", SoulCrystals: 500, BonusSC: 50,
+		PriceUSDCents: 499, PriceBRLCents: 2490,
+		PaymentMethodsBR: []string{"Pix", "Cartão"}, PaymentMethodsIntl: []string{"Card", "PayPal"},
+	},
+	{
+		Code: "champion_pack", Name: "Champion Pack", SoulCrystals: 1200, BonusSC: 200,
+		PriceUSDCents: 999, PriceBRLCents: 4990,
+		PaymentMethodsBR: []string{"Pix", "Cartão"}, PaymentMethodsIntl: []string{"Card", "PayPal"},
+	},
+	{
+		Code: "kings_hoard", Name: "King's Hoard", SoulCrystals: 2800, BonusSC: 800,
+		PriceUSDCents: 1999, PriceBRLCents: 9990,
+		PaymentMethodsBR: []string{"Pix", "Cartão"}, PaymentMethodsIntl: []string{"Card", "PayPal"},
+	},
 }
 
 type Service struct {

@@ -17,7 +17,9 @@ import (
 )
 
 type CheckoutRequest struct {
-	BundleCode string `json:"bundle_code"` // starter_pack, duelist_pack, champion_pack, kings_hoard
+	BundleCode    string `json:"bundle_code"`    // starter_pack, duelist_pack, champion_pack, kings_hoard
+	Currency      string `json:"currency"`       // "BRL" | "USD"
+	PaymentMethod string `json:"payment_method"` // "pix" | "card"
 }
 
 func findBundleByCode(code string) *SCBundle {
@@ -97,11 +99,34 @@ func (h *Handler) CreateStripeCheckout(c *fiber.Ctx) error {
 		})
 	}
 
+	currency := strings.ToUpper(strings.TrimSpace(req.Currency))
+	if currency != "BRL" {
+		currency = "USD"
+	}
+	method := strings.ToLower(strings.TrimSpace(req.PaymentMethod))
+	if method == "" {
+		if currency == "BRL" {
+			method = "pix"
+		} else {
+			method = "card"
+		}
+	}
+	priceCents := bundle.PriceUSDCents
+	provider := "stripe_intl"
+	if currency == "BRL" {
+		priceCents = bundle.PriceBRLCents
+		provider = "br_pix_card"
+	}
 	return c.JSON(fiber.Map{
-		"mode":            "stripe_live_ready",
+		"mode":            "checkout_ready",
+		"provider":        provider,
 		"bundle":          bundle.Name,
+		"currency":        currency,
+		"payment_method":  method,
+		"price_cents":     priceCents,
 		"price_usd_cents": bundle.PriceUSDCents,
-		"message":         "Stripe key detected — redirect to hosted Stripe Checkout session",
+		"price_brl_cents": bundle.PriceBRLCents,
+		"message":         fmt.Sprintf("%s checkout ready (%s / %s).", bundle.Name, currency, strings.ToUpper(method)),
 	})
 }
 

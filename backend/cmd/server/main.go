@@ -155,9 +155,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221j",
+			"version":    "20261221k",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221k",
+					"date":    "2026-12-20",
+					"title":   "Shop Booster Packs, Official Pack Art, Timed VIP & BRL/USD Checkout",
+					"items": []string{
+						"Added all Season 1 Booster Packs directly inside the Shop with official Konami pack artwork (LOB, MRD, SRL, PSV, LON, IOC)",
+						"Converted VIP to time-based passes (7 Days / 30 Days / 90 Days) with live remaining-time display and vip_expires_at DB migration 026",
+						"Prepared Soul Crystal bundles for both Brazil (BRL / Pix & Cartão) and International (USD / Card & PayPal) with a live currency switcher",
+					},
+				},
 				{
 					"version": "20261221j",
 					"date":    "2026-12-20",
@@ -583,6 +593,7 @@ func main() {
 	p.Post("/store/spend",         monH.SpendSC)
 	p.Get("/vip/status",           monH.GetVIPStatus)
 	p.Post("/vip/upgrade",         monH.UpgradeVIP)
+	p.Post("/vip/activate-pass",   monH.ActivateVIPPass)
 	p.Post("/vip/autofarm/toggle", monH.ToggleVIPAutoFarm)
 	p.Post("/vip/daily-claim",     monH.ClaimDailyVIP)
 	p.Get("/pass/status",          monH.GetDuelPass)

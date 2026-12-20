@@ -10,11 +10,14 @@ type StoreItem struct {
 }
 
 type SCBundle struct {
-	Code          string `json:"code"`
-	Name          string `json:"name"`
-	SoulCrystals  int    `json:"soul_crystals"`
-	BonusSC       int    `json:"bonus_sc"`
-	PriceUSDCents int64  `json:"price_usd_cents"`
+	Code               string   `json:"code"`
+	Name               string   `json:"name"`
+	SoulCrystals       int      `json:"soul_crystals"`
+	BonusSC            int      `json:"bonus_sc"`
+	PriceUSDCents      int64    `json:"price_usd_cents"`
+	PriceBRLCents      int64    `json:"price_brl_cents"`
+	PaymentMethodsBR   []string `json:"payment_methods_br"`
+	PaymentMethodsIntl []string `json:"payment_methods_intl"`
 }
 
 type SpendSCRequest struct {

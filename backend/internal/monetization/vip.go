@@ -41,38 +41,80 @@ func ComputeVIPLevel(points int) VIPTierInfo {
 	return tier
 }
 
+type VIPPassOffer struct {
+	Code        string `json:"code"`
+	Name        string `json:"name"`
+	DurationDay int    `json:"duration_days"`
+	CostSC      int    `json:"cost_sc"`
+	Level       int    `json:"level"`
+	Badge       string `json:"badge"`
+}
+
+var VIPPasses = []VIPPassOffer{
+	{Code: "vip_7d", Name: "VIP 7 Days", DurationDay: 7, CostSC: 150, Level: 2, Badge: "Starter"},
+	{Code: "vip_30d", Name: "VIP 30 Days", DurationDay: 30, CostSC: 450, Level: 3, Badge: "Popular"},
+	{Code: "vip_90d", Name: "VIP 90 Days", DurationDay: 90, CostSC: 1100, Level: 4, Badge: "Best Value"},
+}
+
 type VIPStatus struct {
-	VIPLevel         int           `json:"vip_level"`
-	TierName         string        `json:"tier_name"`
-	VIPPoints        int           `json:"vip_points"`
-	NextTierPoints   int           `json:"next_tier_points"`
-	FarmSpeedMult    float64       `json:"farm_speed_mult"`
-	OfflineCapHours  int           `json:"offline_cap_hours"`
-	DPBonusPct       int           `json:"dp_bonus_pct"`
-	DropBonusPct     int           `json:"drop_bonus_pct"`
-	AutoFarmUnlocked bool          `json:"autofarm_unlocked"`
-	AutoFarmEnabled  bool          `json:"autofarm_enabled"`
-	AutoCollect      bool          `json:"auto_collect"`
-	LoopSpeedMs      int           `json:"loop_speed_ms"`
-	CanDailyClaim    bool          `json:"can_daily_claim"`
-	Tiers            []VIPTierInfo `json:"tiers"`
+	VIPLevel         int            `json:"vip_level"`
+	TierName         string         `json:"tier_name"`
+	VIPPoints        int            `json:"vip_points"`
+	NextTierPoints   int            `json:"next_tier_points"`
+	IsActive         bool           `json:"is_active"`
+	ExpiresAt        *time.Time     `json:"expires_at,omitempty"`
+	DaysRemaining    int            `json:"days_remaining"`
+	FarmSpeedMult    float64        `json:"farm_speed_mult"`
+	OfflineCapHours  int            `json:"offline_cap_hours"`
+	DPBonusPct       int            `json:"dp_bonus_pct"`
+	DropBonusPct     int            `json:"drop_bonus_pct"`
+	AutoFarmUnlocked bool           `json:"autofarm_unlocked"`
+	AutoFarmEnabled  bool           `json:"autofarm_enabled"`
+	AutoCollect      bool           `json:"auto_collect"`
+	LoopSpeedMs      int            `json:"loop_speed_ms"`
+	CanDailyClaim    bool           `json:"can_daily_claim"`
+	Passes           []VIPPassOffer `json:"passes"`
+	Tiers            []VIPTierInfo  `json:"tiers"`
 }
 
 func (s *Service) GetVIPStatus(ctx context.Context, accountID string) (*VIPStatus, error) {
 	_, _ = s.db.Exec(ctx, `INSERT INTO player_vip (account_id) VALUES ($1) ON CONFLICT DO NOTHING`, accountID)
 
-	var pts int
+	var pts, storedLvl int
 	var afEnabled, autoCol bool
-	var lastClaim *time.Time
+	var lastClaim, expiresAt *time.Time
 	err := s.db.QueryRow(ctx, `
-		SELECT vip_points, autofarm_enabled, auto_collect, last_daily_vip_claim
+		SELECT vip_points, vip_level, autofarm_enabled, auto_collect, last_daily_vip_claim, vip_expires_at
 		FROM player_vip WHERE account_id = $1`, accountID,
-	).Scan(&pts, &afEnabled, &autoCol, &lastClaim)
+	).Scan(&pts, &storedLvl, &afEnabled, &autoCol, &lastClaim, &expiresAt)
 	if err != nil {
 		return nil, err
 	}
 
-	tier := ComputeVIPLevel(pts)
+	now := time.Now()
+	isActive := expiresAt != nil && expiresAt.After(now)
+	daysRem := 0
+	if isActive {
+		daysRem = int(expiresAt.Sub(now).Hours()/24) + 1
+	}
+
+	// Time-based VIP: if active, grant at least Gold/Platinum perks (or higher if legacy tier earned);
+	// if expired/unset, cleanly fall back to Free Duelist (VIP 0) unless legacy points still exist.
+	tier := VIPTiers[0]
+	if isActive {
+		lvl := storedLvl
+		if lvl < 2 {
+			lvl = 2
+		}
+		if lvl >= len(VIPTiers) {
+			lvl = len(VIPTiers) - 1
+		}
+		tier = VIPTiers[lvl]
+	} else if expiresAt == nil && pts >= 100 {
+		tier = ComputeVIPLevel(pts)
+		isActive = true
+	}
+
 	nextPts := 0
 	if tier.Level+1 < len(VIPTiers) {
 		nextPts = VIPTiers[tier.Level+1].RequiredPoints
@@ -84,6 +126,9 @@ func (s *Service) GetVIPStatus(ctx context.Context, accountID string) (*VIPStatu
 		TierName:         tier.Name,
 		VIPPoints:        pts,
 		NextTierPoints:   nextPts,
+		IsActive:         isActive,
+		ExpiresAt:        expiresAt,
+		DaysRemaining:    daysRem,
 		FarmSpeedMult:    tier.FarmSpeedMult,
 		OfflineCapHours:  tier.OfflineCapHours,
 		DPBonusPct:       tier.DPBonusPct,
@@ -93,8 +138,68 @@ func (s *Service) GetVIPStatus(ctx context.Context, accountID string) (*VIPStatu
 		AutoCollect:      autoCol && tier.AutoCollectIdle,
 		LoopSpeedMs:      tier.LoopSpeedMs,
 		CanDailyClaim:    canClaim,
+		Passes:           VIPPasses,
 		Tiers:            VIPTiers,
 	}, nil
+}
+
+// ActivateVIPPass purchases or extends a time-based VIP subscription using Soul Crystals.
+func (s *Service) ActivateVIPPass(ctx context.Context, accountID, passCode string) (*VIPStatus, int, error) {
+	var offer *VIPPassOffer
+	for i := range VIPPasses {
+		if VIPPasses[i].Code == passCode {
+			offer = &VIPPasses[i]
+			break
+		}
+	}
+	if offer == nil {
+		return nil, 0, fmt.Errorf("unknown VIP pass %q (choose vip_7d, vip_30d, or vip_90d)", passCode)
+	}
+
+	tx, err := s.db.Begin(ctx)
+	if err != nil {
+		return nil, 0, err
+	}
+	defer tx.Rollback(ctx)
+
+	var balAfter int
+	if err := tx.QueryRow(ctx, `
+		UPDATE account_wallets SET soul_crystals = soul_crystals - $1, updated_at = NOW()
+		WHERE account_id = $2 AND soul_crystals >= $1
+		RETURNING soul_crystals`, offer.CostSC, accountID).Scan(&balAfter); err != nil {
+		return nil, 0, fmt.Errorf("insufficient Soul Crystals (need %d SC)", offer.CostSC)
+	}
+
+	if _, err := tx.Exec(ctx, `INSERT INTO player_vip (account_id) VALUES ($1) ON CONFLICT DO NOTHING`, accountID); err != nil {
+		return nil, 0, err
+	}
+	if _, err := tx.Exec(ctx, `
+		UPDATE player_vip
+		SET vip_level = GREATEST(vip_level, $1),
+		    vip_expires_at = GREATEST(NOW(), COALESCE(vip_expires_at, NOW())) + make_interval(days => $2),
+		    updated_at = NOW()
+		WHERE account_id = $3`, offer.Level, offer.DurationDay, accountID); err != nil {
+		return nil, 0, err
+	}
+	tier := VIPTiers[offer.Level]
+	if _, err := tx.Exec(ctx, `
+		UPDATE player_farm_sessions
+		SET offline_cap_hours = GREATEST(offline_cap_hours, $1),
+		    speed_multiplier = GREATEST(speed_multiplier, $2)
+		WHERE account_id = $3 AND is_active = TRUE`,
+		tier.OfflineCapHours, tier.FarmSpeedMult, accountID); err != nil {
+		return nil, 0, err
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason)
+		VALUES ($1, $2, $3, $4)`, accountID, -offer.CostSC, balAfter, "vip_pass_"+offer.Code); err != nil {
+		return nil, 0, err
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return nil, 0, err
+	}
+	st, err := s.GetVIPStatus(ctx, accountID)
+	return st, balAfter, err
 }
 
 // UpgradeVIP spends Soul Crystals (1 SC = 1 VIP Point) to advance VIP Tier and immediately
@@ -238,6 +343,20 @@ func (h *Handler) ToggleVIPAutoFarm(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	return c.JSON(fiber.Map{"vip": st})
+}
+
+func (h *Handler) ActivateVIPPass(c *fiber.Ctx) error {
+	var req struct {
+		PassCode string `json:"pass_code"`
+	}
+	if err := c.BodyParser(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid request body")
+	}
+	st, bal, err := h.svc.ActivateVIPPass(c.Context(), c.Locals("account_id").(string), req.PassCode)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(fiber.Map{"vip": st, "soul_crystals": bal})
 }
 
 func (h *Handler) ClaimDailyVIP(c *fiber.Ctx) error {

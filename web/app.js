@@ -1757,18 +1757,25 @@ async function loadEditions() {
     shelf.innerHTML = '';
     upcoming.innerHTML = '';
 
+    const packArtUrl = (code) => `https://images.ygoprodeck.com/images/sets/${encodeURIComponent(String(code || 'LOB').toUpperCase())}.jpg`;
     (editions || []).forEach(ed => {
       const card = document.createElement('div');
       card.className = `edition-card ${ed.is_unlocked ? '' : 'locked'} ${ed.code === selectedEdition.code ? 'selected' : ''}`;
+      card.style.display = 'flex';
+      card.style.gap = '10px';
+      card.style.alignItems = 'center';
       card.innerHTML = `
-        <div>
-          <span class="edition-code" style="background:${ed.accent_color}">${ed.code}</span>
-          <strong style="font-size:0.86rem;">${ed.set_name}</strong>
+        <img src="${packArtUrl(ed.code)}" alt="${escapeHtml(ed.code)}" loading="lazy" onerror="this.src='assets/booster-pack.jpg'" style="width:52px;height:76px;object-fit:contain;border-radius:5px;flex-shrink:0;box-shadow:0 4px 12px rgba(0,0,0,0.5);" />
+        <div style="flex:1;min-width:0;">
+          <div>
+            <span class="edition-code" style="background:${ed.accent_color}">${ed.code}</span>
+            <strong style="font-size:0.86rem;">${ed.set_name}</strong>
+          </div>
+          <div class="muted" style="font-size:0.74rem;margin-top:3px;">
+            S${ed.season} • ${ed.era} ${ed.is_unlocked ? `• ${ed.card_count} cards • ${ed.pack_cost_dp} DP` : '• 🔒 Coming Soon'}
+          </div>
+          <div class="edition-chase">${ed.headline_cards}</div>
         </div>
-        <div class="muted" style="font-size:0.74rem;margin-top:3px;">
-          S${ed.season} • ${ed.era} ${ed.is_unlocked ? `• ${ed.card_count} cards • ${ed.pack_cost_dp} DP` : '• 🔒 Coming Soon'}
-        </div>
-        <div class="edition-chase">${ed.headline_cards}</div>
       `;
       if (ed.is_unlocked) {
         card.onclick = () => {
@@ -1789,6 +1796,11 @@ async function loadEditions() {
 
 function updateSelectedEditionUI() {
   const ed = selectedEdition;
+  const foilImg = document.getElementById('packFoilImg');
+  if (foilImg && ed.code) {
+    foilImg.onerror = () => { foilImg.onerror = null; foilImg.src = 'assets/booster-pack.jpg'; };
+    foilImg.src = `https://images.ygoprodeck.com/images/sets/${encodeURIComponent(String(ed.code).toUpperCase())}.jpg`;
+  }
   document.getElementById('selectedEditionBanner').innerHTML = `
     <strong style="color:${ed.accent_color || 'var(--gold-bright)'};">[${ed.code}] ${ed.set_name}</strong>
     <div class="muted">Season ${ed.season} • ${ed.era}${ed.card_count ? ` • ${ed.card_count} Official Cards` : ''}</div>
@@ -2570,8 +2582,47 @@ document.getElementById('sendTradeBtn').onclick = async (e) => {
 };
 
 // ==================== 8. STORE & DUEL PASS ====================
+async function loadStorePacks() {
+  const grid = document.getElementById('storePacksGrid');
+  if (!grid) return;
+  try {
+    const { editions } = await api('/editions');
+    const unlocked = (editions || []).filter(e => e.is_unlocked);
+    grid.innerHTML = '';
+    unlocked.forEach(ed => {
+      const art = `https://images.ygoprodeck.com/images/sets/${encodeURIComponent(String(ed.code).toUpperCase())}.jpg`;
+      const card = document.createElement('div');
+      card.className = 'edition-card';
+      card.style.cssText = 'display:flex;gap:12px;align-items:center;padding:12px;';
+      card.innerHTML = `
+        <img src="${art}" alt="${escapeHtml(ed.code)}" loading="lazy" onerror="this.src='assets/booster-pack.jpg'" style="width:62px;height:90px;object-fit:contain;border-radius:6px;flex-shrink:0;box-shadow:0 6px 16px rgba(0,0,0,0.55);" />
+        <div style="flex:1;min-width:0;">
+          <span class="edition-code" style="background:${ed.accent_color}">${escapeHtml(ed.code)}</span>
+          <div style="font-weight:700;font-size:0.86rem;margin-top:4px;color:#fff;">${escapeHtml(ed.set_name)}</div>
+          <div class="btn-row" style="margin-top:8px;gap:6px;flex-wrap:wrap;">
+            <button type="button" class="btn-cyan sm shop-open-dp">🎴 ${ed.pack_cost_dp} DP</button>
+            <button type="button" class="btn-gold sm shop-open-sc">💎 ${ed.pack_cost_sc} SC</button>
+          </div>
+        </div>
+      `;
+      const buyFromShop = async (currency) => {
+        selectedEdition = ed;
+        updateSelectedEditionUI();
+        if (typeof switchTab === 'function') switchTab('collection');
+        await openPack(currency);
+      };
+      card.querySelector('.shop-open-dp').onclick = () => buyFromShop('DP');
+      card.querySelector('.shop-open-sc').onclick = () => buyFromShop('SC');
+      grid.appendChild(card);
+    });
+  } catch (e) { console.warn('Store packs:', e); }
+}
+
+let scMarketCurrency = ((window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase().startsWith('pt')) ? 'BRL' : 'USD';
+
 async function loadStore() {
   window.VIPHub?.loadVIP();
+  loadStorePacks();
   const [cat, pass] = await Promise.all([api('/store/catalog'), api('/pass/status')]);
   document.getElementById('duelPassBox').innerHTML = `Season ${pass.season} • Active Tier: <strong style="color:var(--gold-bright)">${escapeHtml(pass.tier.toUpperCase())}</strong> • Level ${pass.tier_reached}`;
   const box = document.getElementById('storeItemsList');
@@ -2594,23 +2645,44 @@ async function loadStore() {
     };
     box.appendChild(div);
   });
-  const bBox = document.getElementById('scBundlesList');
-  if (bBox) {
+
+  const renderBundles = () => {
+    const bBRL = document.getElementById('scMktBRL');
+    const bUSD = document.getElementById('scMktUSD');
+    if (bBRL) {
+      bBRL.className = scMarketCurrency === 'BRL' ? 'btn-gold sm' : 'btn-ghost sm';
+      bBRL.onclick = () => { scMarketCurrency = 'BRL'; renderBundles(); };
+    }
+    if (bUSD) {
+      bUSD.className = scMarketCurrency === 'USD' ? 'btn-gold sm' : 'btn-ghost sm';
+      bUSD.onclick = () => { scMarketCurrency = 'USD'; renderBundles(); };
+    }
+    const bBox = document.getElementById('scBundlesList');
+    if (!bBox) return;
     bBox.innerHTML = '';
     (cat.sc_bundles || []).forEach(b => {
+      const isBR = scMarketCurrency === 'BRL';
+      const priceLabel = isBR
+        ? `R$ ${((b.price_brl_cents || Math.round(b.price_usd_cents * 5)) / 100).toFixed(2).replace('.', ',')}`
+        : `$${(b.price_usd_cents / 100).toFixed(2)}`;
+      const methodsTxt = isBR ? 'Pix • Cartão' : 'Card • PayPal';
       const div = document.createElement('div');
       div.className = 'list-item';
-      div.innerHTML = `<div><strong>${escapeHtml(b.name)}</strong><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus SC' : ''}</div></div><button class="btn-gold sm">$${(b.price_usd_cents/100).toFixed(2)}</button>`;
+      div.innerHTML = `<div><strong>${escapeHtml(b.name)}</strong> <span class="pve-pill">${methodsTxt}</span><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ` + ${b.bonus_sc} Bonus SC` : ''}</div></div><button class="btn-gold sm">${priceLabel}</button>`;
       div.querySelector('button').onclick = async (e) => {
         const ok = await dwConfirm({
-          title: `Purchase ${b.name}`,
-          message: `Claim ${b.name} (${b.soul_crystals}${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus' : ''} SC)?`,
-          okLabel: `Confirm`,
+          title: b.name,
+          message: `${b.name} (${b.soul_crystals}${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus' : ''} SC) — ${priceLabel} (${methodsTxt})?`,
+          okLabel: priceLabel,
         });
         if (!ok) return;
         await withBtnLoading(e.currentTarget, async () => {
           try {
-            const r = await api('/stripe/checkout', 'POST', { bundle_code: b.code });
+            const r = await api('/stripe/checkout', 'POST', {
+              bundle_code: b.code,
+              currency: scMarketCurrency,
+              payment_method: isBR ? 'pix' : 'card',
+            });
             if (r.mode === 'sandbox') {
               playSFX('packTear');
               toast(`Credited +${r.credited_sc} SC (sandbox)!`);
@@ -2623,7 +2695,8 @@ async function loadStore() {
       };
       bBox.appendChild(div);
     });
-  }
+  };
+  renderBundles();
 }
 document.getElementById('dailyBonusBtn').onclick = async (e) => {
   await withBtnLoading(e.currentTarget, async () => {
