@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221x",
+			"version":    "20261221y",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221y",
+					"date":    "2026-12-20",
+					"title":   "Live Arena AUTO Status in Bottom Bar",
+					"items": []string{
+						"Replaced the legacy offline farm display in the bottom status dock with a live Arena AUTO indicator showing active status, session W/L record, DP earned, and a quick ARENA shortcut",
+					},
+				},
 				{
 					"version": "20261221x",
 					"date":    "2026-12-20",

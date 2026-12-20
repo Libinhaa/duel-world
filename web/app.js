@@ -283,8 +283,8 @@ document.querySelectorAll('.side-btn').forEach(btn => {
 document.getElementById('dockDeckBtn').onclick = () => switchTab('decks');
 document.getElementById('dockCardsBtn').onclick = () => switchTab('collection');
 document.getElementById('dockQuestsBtn').onclick = () => switchTab('missions');
-document.getElementById('dockFarmText')?.addEventListener('click', () => switchTab('idlefarm'));
-document.getElementById('dockCollectBtn').onclick = () => collectIdleFarmRewards();
+document.getElementById('dockAutoText')?.addEventListener('click', () => switchTab('arena'));
+document.getElementById('dockAutoBtn')?.addEventListener('click', () => switchTab('arena'));
 
 // ==================== MILLENNIUM HUD + LIVE AFK FARM ENGINE ====================
 const rankIcons = { 'Rookie': '🛡️', 'Bronze': '🥉', 'Silver': '🥈', 'Gold': '🥇', 'Platinum': '💠', 'Diamond': '💎', 'King of Games': '👑' };
@@ -442,17 +442,7 @@ async function refreshHUD() {
       vipBtn.classList.toggle('active-vip', (h.vip_level || 0) >= 1);
     }
 
-    if (h.active_farm_zone && h.farm_last_collected) {
-      document.getElementById('dockFarmText').textContent = `🌾 ${h.active_farm_zone} (${h.active_farm_speed.toFixed(1)}x)`;
-      hudFarmStart = new Date(h.farm_last_collected);
-      hudFarmSpeed = h.active_farm_speed || 1.0;
-      hudFarmCapHrs = h.farm_offline_cap_hours || 12;
-      tickFarmDock();
-    } else {
-      document.getElementById('dockFarmText').textContent = '🌾 Idle Farm: Inactive';
-      hudFarmStart = null;
-      tickFarmDock();
-    }
+    if (typeof window.syncArenaFarmBar === 'function') window.syncArenaFarmBar();
     document.getElementById('dockDeckName').textContent = h.active_deck_name ? `${h.active_deck_name} (${h.active_deck_strategy})` : 'No Active Deck';
     document.getElementById('dockCardsCount').textContent = h.total_cards_owned;
     document.getElementById('dockQuestsCount').textContent = h.quests_ready_count;
@@ -1564,6 +1554,7 @@ function updateAutoSwitchUI() {
     btn.title = manualAutoOn ? 'AUTO: ON' : 'AUTO: OFF';
   });
   const pauseBanner = document.getElementById('matchPauseBanner');
+  if (typeof window.syncArenaFarmBar === 'function') window.syncArenaFarmBar();
   const pauseText = document.getElementById('matchPauseText');
   const activeDuel = !!(manualState && !manualState.finished);
   if (pauseBanner) pauseBanner.classList.toggle('hidden', !(matchPaused && activeDuel));
@@ -3083,6 +3074,29 @@ window.syncArenaFarmBar = function () {
   if (dpEl) dpEl.textContent = `+${arenaFarmStats.dp.toLocaleString()} DP`;
   if (xpEl) xpEl.textContent = `+${arenaFarmStats.xp.toLocaleString()} XP`;
   if (drEl) drEl.textContent = `🎁 ${arenaFarmStats.drops}`;
+
+  // Keep persistent bottom dock synced with live Arena AUTO session stats
+  const dockText = document.getElementById('dockAutoText');
+  const dockRec = document.getElementById('dockAutoRecord');
+  const dockDP = document.getElementById('dockAutoDP');
+  const dockDot = document.getElementById('dockAutoDot');
+  if (dockText || dockRec || dockDP) {
+    const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+    const isPT = lang.startsWith('pt');
+    const isES = lang.startsWith('es');
+    if (dockText) {
+      dockText.textContent = manualAutoOn
+        ? (isPT ? '🤖 Arena AUTO: ATIVO' : (isES ? '🤖 Arena AUTO: ACTIVO' : '🤖 Arena AUTO: ON'))
+        : (isPT ? '⏸ Arena AUTO: Inativo' : (isES ? '⏸ Arena AUTO: Inactivo' : '⏸ Arena AUTO: OFF'));
+    }
+    if (dockRec) {
+      dockRec.textContent = isPT
+        ? `${arenaFarmStats.wins}V / ${arenaFarmStats.losses}D`
+        : `${arenaFarmStats.wins}W / ${arenaFarmStats.losses}L`;
+    }
+    if (dockDP) dockDP.textContent = `+${arenaFarmStats.dp.toLocaleString()} DP`;
+    if (dockDot) dockDot.style.background = manualAutoOn ? '#4ade80' : '#a99f8b';
+  }
 };
 window.recordArenaFarmDuel = function (st) {
   if (!st) return;
