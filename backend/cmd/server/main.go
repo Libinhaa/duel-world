@@ -155,9 +155,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221n",
+			"version":    "20261221o",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221o",
+					"date":    "2026-12-20",
+					"title":   "Continuous Auto-Duel Farm Loop in Arena",
+					"items": []string{
+						"When AUTO is enabled in the Duel Arena, winning or losing automatically launches the next duel after 1.4s while accumulating real rewards",
+						"Added live Arena Farm Session Bar showing Wins/Losses, DP gained, XP gained & Card Drops with one-click reset",
+					},
+				},
 				{
 					"version": "20261221n",
 					"date":    "2026-12-20",

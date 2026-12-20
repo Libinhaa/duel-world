@@ -3922,3 +3922,24 @@ html, body {
   color: #fff3c4;
   box-shadow: 0 0 10px rgba(244, 210, 122, 0.25);
 }
+
+/* ==================== ARENA CONTINUOUS AUTO-DUEL FARM SESSION BAR ==================== */
+.arena-farm-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(22, 163, 74, 0.14), rgba(212, 175, 55, 0.12));
+  border: 1px solid rgba(74, 222, 128, 0.42);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #f3ede0;
+}
+.arena-farm-bar.hidden { display: none !important; }
+.afb-left { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.afb-dp { color: #f4d27a; }
+.afb-xp { color: #38bdf8; }

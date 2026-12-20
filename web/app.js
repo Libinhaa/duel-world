@@ -1453,10 +1453,25 @@ function renderManualBoard(st, playFX = true) {
   }
 
   if (st.finished) {
+    const isFarmableDuel = !st.puzzle_id && !st.tower_floor && !st.raid_id;
+    const keepAutoFarm = manualAutoOn && isFarmableDuel;
     clearPendingDuelFX();
-    setManualAutoMode(false, true);
+    if (!keepAutoFarm) {
+      setManualAutoMode(false, true);
+    }
     setMatchPaused(false);
     document.getElementById('manualHandTray').classList.add('hidden');
+    if (playFX && isFarmableDuel && typeof window.recordArenaFarmDuel === 'function') {
+      window.recordArenaFarmDuel(st, keepAutoFarm);
+    }
+    if (keepAutoFarm && playFX) {
+      clearTimeout(window._autoNextDuelTimer);
+      window._autoNextDuelTimer = setTimeout(() => {
+        if (!manualAutoOn) return;
+        document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+        document.getElementById('startDuelBtn')?.click();
+      }, 1400);
+    }
     const outEl = document.getElementById('duelOutcomeOverlay');
     outEl.className = `duel-outcome ${st.player_won ? '' : 'defeat'}`;
     document.getElementById('outcomeTitle').textContent = st.player_won ? 'VICTORY' : 'DEFEAT';
@@ -1608,8 +1623,24 @@ async function runManualAutoStep() {
   }
 }
 
-document.getElementById('manualAutoToggleBtn')?.addEventListener('click', () => setManualAutoMode(!manualAutoOn, false, false));
-document.getElementById('autoDuelSwitchBtn')?.addEventListener('click', () => setManualAutoMode(!manualAutoOn, false, false));
+document.getElementById('manualAutoToggleBtn')?.addEventListener('click', () => {
+  const next = !manualAutoOn;
+  if (!next && window._autoNextDuelTimer) {
+    clearTimeout(window._autoNextDuelTimer);
+    window._autoNextDuelTimer = null;
+  }
+  setManualAutoMode(next, false, false);
+  if (typeof window.syncArenaFarmBar === 'function') window.syncArenaFarmBar();
+});
+document.getElementById('autoDuelSwitchBtn')?.addEventListener('click', () => {
+  const next = !manualAutoOn;
+  if (!next && window._autoNextDuelTimer) {
+    clearTimeout(window._autoNextDuelTimer);
+    window._autoNextDuelTimer = null;
+  }
+  setManualAutoMode(next, false, false);
+  if (typeof window.syncArenaFarmBar === 'function') window.syncArenaFarmBar();
+});
 document.getElementById('resumeMatchBtn')?.addEventListener('click', () => {
   playSFX('click');
   setMatchPaused(false);
@@ -2913,3 +2944,47 @@ window.setupDuelOutcomeActions = function (st, isLivePvP = false) {
     hideOutcome();
   };
 };
+
+// ==================== ARENA CONTINUOUS AUTO-DUEL FARM SESSION STATS ====================
+const arenaFarmStats = { wins: 0, losses: 0, dp: 0, xp: 0, drops: 0 };
+window.syncArenaFarmBar = function () {
+  const bar = document.getElementById('arenaFarmSessionBar');
+  if (!bar) return;
+  const total = arenaFarmStats.wins + arenaFarmStats.losses;
+  bar.classList.toggle('hidden', !manualAutoOn && total === 0);
+  const pill = document.getElementById('afbStatusPill');
+  if (pill) {
+    const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+    const isPT = lang.startsWith('pt');
+    const isES = lang.startsWith('es');
+    pill.textContent = manualAutoOn
+      ? (isPT ? '🤖 FARMANDO' : (isES ? '🤖 FARMEANDO' : '🤖 FARMING'))
+      : (isPT ? '⏸ PAUSADO' : (isES ? '⏸ PAUSADO' : '⏸ PAUSED'));
+    pill.className = `pve-pill ${manualAutoOn ? 'ok' : ''}`;
+  }
+  const rec = document.getElementById('afbRecord');
+  const dpEl = document.getElementById('afbDP');
+  const xpEl = document.getElementById('afbXP');
+  const drEl = document.getElementById('afbDrops');
+  if (rec) rec.textContent = `${arenaFarmStats.wins}W / ${arenaFarmStats.losses}L`;
+  if (dpEl) dpEl.textContent = `+${arenaFarmStats.dp.toLocaleString()} DP`;
+  if (xpEl) xpEl.textContent = `+${arenaFarmStats.xp.toLocaleString()} XP`;
+  if (drEl) drEl.textContent = `🎁 ${arenaFarmStats.drops}`;
+};
+window.recordArenaFarmDuel = function (st) {
+  if (!st) return;
+  if (st.player_won) arenaFarmStats.wins++;
+  else arenaFarmStats.losses++;
+  arenaFarmStats.dp += Number(st.dp_awarded || 0);
+  arenaFarmStats.xp += Number(st.xp_awarded || 0);
+  if (st.card_dropped) arenaFarmStats.drops++;
+  window.syncArenaFarmBar();
+};
+document.getElementById('afbResetBtn')?.addEventListener('click', () => {
+  arenaFarmStats.wins = 0;
+  arenaFarmStats.losses = 0;
+  arenaFarmStats.dp = 0;
+  arenaFarmStats.xp = 0;
+  arenaFarmStats.drops = 0;
+  window.syncArenaFarmBar();
+});
