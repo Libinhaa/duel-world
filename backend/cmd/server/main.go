@@ -155,9 +155,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221g",
+			"version":    "20261221h",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221h",
+					"date":    "2026-12-20",
+					"title":   "Fix Arena Rival Selector Clipping",
+					"items": []string{
+						"Moved the Arena Rival dropdown menu to a fixed viewport portal on document.body with smart flip positioning so parent overflow/clip-path never cuts it off",
+					},
+				},
 				{
 					"version": "20261221g",
 					"date":    "2026-12-20",

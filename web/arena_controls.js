@@ -69,8 +69,32 @@
     }
 
     const trigger = wrap.querySelector('#acRivalTrigger');
-    const menu = wrap.querySelector('#acRivalMenu');
     const curTxt = wrap.querySelector('#acRivalCurrent');
+    // Portal menu directly onto <body> so parent overflow:hidden / clip-path can NEVER clip it!
+    const oldLocalMenu = wrap.querySelector('#acRivalMenu');
+    if (oldLocalMenu) oldLocalMenu.remove();
+    const menu = document.createElement('div');
+    menu.id = 'acRivalMenu';
+    menu.className = 'arena-rival-menu hidden';
+    document.body.appendChild(menu);
+
+    function positionMenu() {
+      const rect = trigger.getBoundingClientRect();
+      const maxH = 300;
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 280) - 8))}px`;
+      menu.style.width = `${Math.min(window.innerWidth - 16, Math.max(rect.width, 280))}px`;
+      if (spaceBelow < 180 && spaceAbove > spaceBelow) {
+        menu.style.top = 'auto';
+        menu.style.bottom = `${window.innerHeight - rect.top + 6}px`;
+        menu.style.maxHeight = `${Math.min(maxH, Math.max(140, spaceAbove))}px`;
+      } else {
+        menu.style.bottom = 'auto';
+        menu.style.top = `${rect.bottom + 6}px`;
+        menu.style.maxHeight = `${Math.min(maxH, Math.max(140, spaceBelow))}px`;
+      }
+    }
 
     function syncLabels() {
       wrap.querySelector('#acRivalLbl').textContent = L('🎭 RIVAL', '🎭 DUELISTA', '🎭 RIVAL');
@@ -131,10 +155,14 @@
     trigger.addEventListener('click', (e) => {
       e.stopPropagation();
       syncRivals();
+      const opening = menu.classList.contains('hidden');
       menu.classList.toggle('hidden');
+      if (opening) positionMenu();
       if (typeof playSFX === 'function') playSFX('click');
     });
     document.addEventListener('click', () => menu.classList.add('hidden'));
+    window.addEventListener('resize', () => { if (!menu.classList.contains('hidden')) positionMenu(); });
+    window.addEventListener('scroll', () => { if (!menu.classList.contains('hidden')) positionMenu(); }, true);
 
     wrap.querySelectorAll('#acDiffGroup .arena-seg-btn').forEach(btn => {
       btn.addEventListener('click', () => {
