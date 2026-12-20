@@ -73,7 +73,8 @@ func main() {
 	battleH  := battle.NewHandler(battleSvc)
 	pvpH     := pvp.NewHandler(pvpSvc)
 	guildH   := guild.NewHandler(guildSvc)
-	socialH  := social.NewHandler(socialSvc)
+	chatHub  := social.NewChatHub(socialSvc)
+	socialH  := social.NewHandler(socialSvc, chatHub)
 	monH     := monetization.NewHandler(monSvc)
 
 	app := fiber.New(fiber.Config{
@@ -242,6 +243,20 @@ func main() {
 	p.Get("/social/challenges",           socialH.ListChallenges)
 	p.Post("/social/challenges",          socialH.CreateChallenge)
 	p.Put("/social/challenges/:id/respond", socialH.RespondChallenge)
+
+	// Social Phase 2: Real-Time Multi-Channel Chat Hub (Global, Trade, Guild, DM + Card Links)
+	p.Get("/social/chat/history", socialH.GetChatHistory)
+	p.Post("/social/chat/send",   socialH.PostChatMessage)
+	p.Use("/social/chat/ws", func(c *fiber.Ctx) error {
+		if websocket.IsWebSocketUpgrade(c) {
+			return c.Next()
+		}
+		return fiber.ErrUpgradeRequired
+	})
+	p.Get("/social/chat/ws", websocket.New(func(c *websocket.Conn) {
+		acctID, _ := c.Locals("account_id").(string)
+		chatHub.HandleWS(c, acctID)
+	}))
 
 	// Store, Duel Pass & VIP Center
 	p.Get("/store/catalog",        monH.GetCatalog)

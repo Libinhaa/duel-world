@@ -789,6 +789,16 @@
     },
     'Completed': { 'pt-BR': 'Concluídas', es: 'Completados' },
     'Unique Cards': { 'pt-BR': 'Cartas Únicas', es: 'Cartas Únicas' },
+    '💬 LIVE DUELIST CHAT HUB': { 'pt-BR': '💬 CENTRAL DE CHAT AO VIVO', es: '💬 CHAT EN VIVO DE DUELISTAS' },
+    '🌍 Global': { 'pt-BR': '🌍 Global', es: '🌍 Global' },
+    '💹 Trade': { 'pt-BR': '💹 Comércio', es: '💹 Comercio' },
+    '🛡️ Guild': { 'pt-BR': '🛡️ Guilda', es: '🛡️ Gremio' },
+    '🔒 DM': { 'pt-BR': '🔒 DM', es: '🔒 DM' },
+    '🌐 All Langs': { 'pt-BR': '🌐 Todos Idiomas', es: '🌐 Todos' },
+    '🃏 Attach card (optional)': { 'pt-BR': '🃏 Anexar carta (opcional)', es: '🃏 Adjuntar carta (opcional)' },
+    'Select a friend to DM...': { 'pt-BR': 'Selecione um amigo para DM...', es: 'Selecciona un amigo para DM...' },
+    'Type a message...': { 'pt-BR': 'Digite uma mensagem...', es: 'Escribe un mensaje...' },
+    '💬 DM': { 'pt-BR': '💬 DM', es: '💬 DM' },
   };
 
   // Parameterized regex patterns: [RegExp, pt-BR replacement, es replacement]

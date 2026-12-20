@@ -4,10 +4,11 @@ import "github.com/gofiber/fiber/v2"
 
 type Handler struct {
 	svc *Service
+	hub *ChatHub
 }
 
-func NewHandler(svc *Service) *Handler {
-	return &Handler{svc: svc}
+func NewHandler(svc *Service, hub *ChatHub) *Handler {
+	return &Handler{svc: svc, hub: hub}
 }
 
 func (h *Handler) Search(c *fiber.Ctx) error {

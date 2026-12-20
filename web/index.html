@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;800;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spectral+SC:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261220e" />
+  <link rel="stylesheet" href="styles.css?v=20261220f" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -1076,6 +1076,41 @@
               </div>
             </div>
           </div>
+
+          <!-- SOCIAL PHASE 2: REAL-TIME MULTI-CHANNEL CHAT HUB -->
+          <div class="chamfer-panel" style="margin-top:14px;">
+            <div class="row-between" style="flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+              <h2 class="panel-title" style="margin:0;">💬 LIVE DUELIST CHAT HUB</h2>
+              <div class="btn-row" id="chatChannelTabs" style="flex-wrap:wrap;">
+                <button class="filter-pill active" data-chat-ch="global">🌍 Global</button>
+                <button class="filter-pill" data-chat-ch="trade">💹 Trade</button>
+                <button class="filter-pill" data-chat-ch="guild">🛡️ Guild</button>
+                <button class="filter-pill" data-chat-ch="dm">🔒 DM</button>
+              </div>
+            </div>
+            <div class="btn-row" style="flex-wrap:wrap;gap:6px;margin-bottom:8px;align-items:center;">
+              <select id="chatLangFilter" style="max-width:130px;" title="Channel language filter">
+                <option value="all">🌐 All Langs</option>
+                <option value="pt-BR">🇧🇷 PT-BR</option>
+                <option value="en">🇺🇸 EN</option>
+                <option value="es">🇪🇸 ES</option>
+              </select>
+              <select id="chatDmPeerSelect" class="hidden" style="flex:1;min-width:160px;" title="Select friend for DM">
+                <option value="">Select a friend to DM...</option>
+              </select>
+              <span class="muted" id="chatConnStatus" style="font-size:0.74rem;margin-left:auto;">● Connecting...</span>
+            </div>
+            <div id="socialChatMessages" class="chat-feed" data-no-i18n>
+              <div class="muted">Loading messages...</div>
+            </div>
+            <div class="btn-row" style="flex-wrap:wrap;gap:6px;margin-top:8px;">
+              <select id="chatCardAttachSelect" style="max-width:190px;" title="Optional card link to share">
+                <option value="">🃏 Attach card (optional)</option>
+              </select>
+              <input id="socialChatInput" type="text" maxlength="400" placeholder="Type a message..." style="flex:1;min-width:180px;" />
+              <button class="btn-gold sm" id="socialChatSendBtn">Send</button>
+            </div>
+          </div>
         </section>
 
         <!-- TAB 7: PLAYER MARKET & DIRECT ESCROW TRADE -->
@@ -1401,14 +1436,14 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=20261220e"></script>
-  <script src="fx.js?v=20261220e"></script>
-  <script src="app.js?v=20261220e"></script>
-  <script src="deckmgr.js?v=20261220e"></script>
-  <script src="pve.js?v=20261220e"></script>
-  <script src="vip.js?v=20261220e"></script>
-  <script src="livepvp.js?v=20261220e"></script>
-  <script src="social.js?v=20261220e"></script>
-  <script src="timers.js?v=20261220e"></script>
+  <script src="i18n.js?v=20261220f"></script>
+  <script src="fx.js?v=20261220f"></script>
+  <script src="app.js?v=20261220f"></script>
+  <script src="deckmgr.js?v=20261220f"></script>
+  <script src="pve.js?v=20261220f"></script>
+  <script src="vip.js?v=20261220f"></script>
+  <script src="livepvp.js?v=20261220f"></script>
+  <script src="social.js?v=20261220f"></script>
+  <script src="timers.js?v=20261220f"></script>
 </body>
 </html>

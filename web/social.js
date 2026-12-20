@@ -74,6 +74,9 @@
     root.querySelectorAll('[data-trade-id]').forEach(el => {
       el.onclick = () => startDirectTradeWith(el.dataset.tradeId, el.dataset.tradeName);
     });
+    root.querySelectorAll('[data-dm-id]').forEach(el => {
+      el.onclick = () => openDirectMessage(el.dataset.dmId, el.dataset.dmName);
+    });
     root.querySelectorAll('[data-challenge-id]').forEach(el => {
       el.onclick = () => sendFriendlyChallenge(el.dataset.challengeId, el.dataset.challengeName);
     });
@@ -132,12 +135,14 @@
 
       friendsBox.innerHTML = friends.length
         ? friends.map(fe => renderDuelistRow(fe.duelist, `
+            <button class="btn-ghost sm" data-dm-id="${escapeHtml(fe.duelist.account_id)}" data-dm-name="${escapeHtml(fe.duelist.username)}">💬 DM</button>
             <button class="btn-cyan sm" data-challenge-id="${escapeHtml(fe.duelist.account_id)}" data-challenge-name="${escapeHtml(fe.duelist.username)}">⚔️ Challenge</button>
             <button class="btn-gold sm" data-trade-id="${escapeHtml(fe.duelist.account_id)}" data-trade-name="${escapeHtml(fe.duelist.username)}">🤝 Trade</button>
             <button class="btn-ghost sm" data-remove-fid="${escapeHtml(fe.friendship_id)}" title="Remove Friend">✕</button>
           `)).join('')
         : '<div class="muted">No friends yet — search by Duelist name or #ID above!</div>';
       bindSocialClicks(friendsBox);
+      updateChatDmFriendsList(friends);
 
       const reqBox = $('friendRequestsBox');
       if (reqBox) {
@@ -264,6 +269,244 @@
     }
   }
 
+  // ==================== SOCIAL PHASE 2: REAL-TIME MULTI-CHANNEL CHAT HUB ====================
+  let chatChannel = 'global';
+  let chatLang = 'all';
+  let chatPeerId = '';
+  let chatWS = null;
+  let chatMessagesCache = [];
+  let chatReconnectTimer = null;
+
+  function setChatStatus(text, ok = false) {
+    const el = $('chatConnStatus');
+    if (!el) return;
+    el.textContent = text;
+    el.style.color = ok ? '#86efac' : 'var(--muted)';
+  }
+
+  function formatChatTime(iso) {
+    try {
+      const d = new Date(iso);
+      return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    } catch (_) { return ''; }
+  }
+
+  function renderChatMessages() {
+    const box = $('socialChatMessages');
+    if (!box) return;
+    if (!chatMessagesCache.length) {
+      box.innerHTML = chatChannel === 'dm' && !chatPeerId
+        ? '<div class="muted">Select a friend above to start a private conversation.</div>'
+        : '<div class="muted">No messages yet — say hello!</div>';
+      return;
+    }
+    box.innerHTML = chatMessagesCache.map(m => {
+      const gTag = m.sender_guild_tag ? `<span class="guild-chip">[${escapeHtml(m.sender_guild_tag)}]</span>` : '';
+      const lTag = m.lang && m.lang !== 'all' ? `<span class="chat-lang-tag">${escapeHtml(m.lang)}</span>` : '';
+      const cardHtml = m.card_id && m.card_name
+        ? `<div><button type="button" class="chat-card-chip" data-chat-card-id="${m.card_id}">
+            ${m.card_image ? `<img src="${escapeHtml(m.card_image)}" alt="" />` : '🃏'}
+            <span>${escapeHtml(m.card_name)}</span>
+          </button></div>`
+        : '';
+      return `
+        <div class="chat-msg-row">
+          <div class="chat-msg-head">
+            ${gTag}
+            <button type="button" class="duelist-link-btn" data-profile-id="${escapeHtml(m.sender_id)}">${escapeHtml(m.sender_name)}</button>
+            <span class="hud-id-tag">#${m.sender_duelist_id || 0}</span>
+            ${lTag}
+            <span class="chat-time">${escapeHtml(formatChatTime(m.created_at))}</span>
+          </div>
+          <div>${escapeHtml(m.message || '')}</div>
+          ${cardHtml}
+        </div>
+      `;
+    }).join('');
+    box.querySelectorAll('[data-profile-id]').forEach(el => {
+      el.onclick = () => openDuelistProfile(el.dataset.profileId);
+    });
+    box.querySelectorAll('[data-chat-card-id]').forEach(el => {
+      el.onclick = async () => {
+        try {
+          const full = await api(`/cards/${el.dataset.chatCardId}`);
+          if (full && typeof openCardModal === 'function') openCardModal(full);
+        } catch (e) { toast(e.message); }
+      };
+    });
+    box.scrollTop = box.scrollHeight;
+  }
+
+  async function loadChatHistory() {
+    if (chatChannel === 'dm' && !chatPeerId) {
+      chatMessagesCache = [];
+      renderChatMessages();
+      return;
+    }
+    try {
+      const qs = `channel=${encodeURIComponent(chatChannel)}&lang=${encodeURIComponent(chatLang)}&peer_id=${encodeURIComponent(chatPeerId)}`;
+      const { messages } = await api(`/social/chat/history?${qs}`);
+      chatMessagesCache = messages || [];
+      renderChatMessages();
+    } catch (e) {
+      const box = $('socialChatMessages');
+      if (box) box.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`;
+    }
+  }
+
+  function updateChatDmFriendsList(friends) {
+    const sel = $('chatDmPeerSelect');
+    if (!sel) return;
+    const prev = sel.value || chatPeerId;
+    sel.innerHTML = '<option value="">Select a friend to DM...</option>' +
+      (friends || []).map(fe => `<option value="${escapeHtml(fe.duelist.account_id)}">${escapeHtml(fe.duelist.username)} (#${fe.duelist.duelist_id})</option>`).join('');
+    if (prev && [...sel.options].some(o => o.value === prev)) {
+      sel.value = prev;
+      chatPeerId = prev;
+    }
+  }
+
+  async function populateChatCardPicker() {
+    const sel = $('chatCardAttachSelect');
+    if (!sel || sel.options.length > 1) return;
+    try {
+      const { data } = await api('/me/cards');
+      const seen = new Set();
+      (data || []).forEach(pc => {
+        const c = pc.card;
+        if (!c || seen.has(c.id)) return;
+        seen.add(c.id);
+        const opt = document.createElement('option');
+        opt.value = String(c.id);
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    } catch (_) {}
+  }
+
+  function connectChatWS() {
+    if (typeof token === 'undefined' || !token) return;
+    if (chatWS && (chatWS.readyState === WebSocket.OPEN || chatWS.readyState === WebSocket.CONNECTING)) return;
+    clearTimeout(chatReconnectTimer);
+    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const url = `${proto}//${location.host}/api/v1/social/chat/ws?token=${encodeURIComponent(token)}`;
+    try {
+      chatWS = new WebSocket(url);
+      chatWS.onopen = () => setChatStatus('● Live', true);
+      chatWS.onmessage = (ev) => {
+        let pkg;
+        try { pkg = JSON.parse(ev.data); } catch (_) { return; }
+        if (pkg.type !== 'chat_message' || !pkg.message) return;
+        const m = pkg.message;
+        if (m.channel !== chatChannel) return;
+        if ((chatChannel === 'global' || chatChannel === 'trade') && chatLang !== 'all' && m.lang !== 'all' && m.lang !== chatLang) return;
+        if (chatChannel === 'dm') {
+          const matches = m.sender_id === chatPeerId || m.recipient_id === chatPeerId;
+          if (!matches) return;
+        }
+        if (!chatMessagesCache.some(x => x.id === m.id)) {
+          chatMessagesCache.push(m);
+          if (chatMessagesCache.length > 60) chatMessagesCache.shift();
+          renderChatMessages();
+        }
+      };
+      chatWS.onclose = () => {
+        setChatStatus('● Reconnecting...', false);
+        chatWS = null;
+        chatReconnectTimer = setTimeout(() => {
+          if (document.getElementById('tab-friends')?.classList.contains('active')) connectChatWS();
+        }, 4000);
+      };
+      chatWS.onerror = () => { try { chatWS?.close(); } catch (_) {} };
+    } catch (_) {
+      setChatStatus('● Offline', false);
+    }
+  }
+
+  function switchChatChannel(ch) {
+    chatChannel = ch;
+    document.querySelectorAll('#chatChannelTabs .filter-pill').forEach(b => b.classList.toggle('active', b.dataset.chatCh === ch));
+    $('chatDmPeerSelect')?.classList.toggle('hidden', ch !== 'dm');
+    $('chatLangFilter')?.classList.toggle('hidden', ch === 'guild' || ch === 'dm');
+    loadChatHistory();
+  }
+
+  function openDirectMessage(accountId, username) {
+    $('duelistProfileModal')?.classList.add('hidden');
+    if (typeof switchTab === 'function') switchTab('friends');
+    chatPeerId = accountId;
+    const sel = $('chatDmPeerSelect');
+    if (sel) {
+      if (![...sel.options].some(o => o.value === accountId)) {
+        const opt = document.createElement('option');
+        opt.value = accountId;
+        opt.textContent = username || accountId.slice(0, 8);
+        sel.appendChild(opt);
+      }
+      sel.value = accountId;
+    }
+    switchChatChannel('dm');
+    $('socialChatInput')?.focus();
+  }
+
+  async function sendChatMessage() {
+    const inp = $('socialChatInput');
+    const cardSel = $('chatCardAttachSelect');
+    const msg = (inp?.value || '').trim();
+    const cardId = parseInt(cardSel?.value || '0', 10) || 0;
+    if (!msg && cardId <= 0) return;
+    if (chatChannel === 'dm' && !chatPeerId) {
+      toast('Select a friend to DM first.');
+      return;
+    }
+    try {
+      const langToSend = (chatChannel === 'global' || chatChannel === 'trade')
+        ? (chatLang !== 'all' ? chatLang : (window.DW_I18N ? window.DW_I18N.getLang() : 'en'))
+        : 'all';
+      const { message } = await api('/social/chat/send', 'POST', {
+        channel: chatChannel,
+        lang: langToSend,
+        recipient_id: chatChannel === 'dm' ? chatPeerId : '',
+        message: msg,
+        card_id: cardId,
+      });
+      if (inp) inp.value = '';
+      if (cardSel) cardSel.value = '';
+      if (message && !chatMessagesCache.some(x => x.id === message.id)) {
+        chatMessagesCache.push(message);
+        renderChatMessages();
+      }
+    } catch (e) {
+      playSFX('error');
+      toast(e.message);
+    }
+  }
+
+  $('chatChannelTabs')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('button[data-chat-ch]');
+    if (!btn) return;
+    playSFX('click');
+    switchChatChannel(btn.dataset.chatCh);
+  });
+  $('chatLangFilter')?.addEventListener('change', (e) => {
+    chatLang = e.target.value || 'all';
+    loadChatHistory();
+  });
+  $('chatDmPeerSelect')?.addEventListener('change', (e) => {
+    chatPeerId = e.target.value || '';
+    loadChatHistory();
+  });
+  $('socialChatSendBtn')?.addEventListener('click', sendChatMessage);
+  $('socialChatInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') sendChatMessage(); });
+
+  const origLoadSocialHub = loadSocialHub;
+  loadSocialHub = async function () {
+    await origLoadSocialHub();
+    populateChatCardPicker();
+    connectChatWS();
+    loadChatHistory();
+  };
+
   $('socialSearchBtn')?.addEventListener('click', runSearch);
   $('socialSearchInput')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') runSearch(); });
   $('refreshSocialBtn')?.addEventListener('click', loadSocialHub);
@@ -271,6 +514,6 @@
   $('duelistProfileModal')?.addEventListener('click', (e) => { if (e.target.id === 'duelistProfileModal') e.target.classList.add('hidden'); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('duelistProfileModal')?.classList.add('hidden'); });
 
-  window.SocialHub = { loadSocialHub, openDuelistProfile, startDirectTradeWith };
+  window.SocialHub = { loadSocialHub, openDuelistProfile, startDirectTradeWith, openDirectMessage };
   window.openDuelistProfile = openDuelistProfile;
 })();
