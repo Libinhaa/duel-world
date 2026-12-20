@@ -285,8 +285,8 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 			}
 		}
 
-		// 1D. Set Traps into open S/T zones (counting both Traps and active Continuous/Equip Spells!)
-		if len(st.PlayerTraps)+len(st.PlayerContinuous) < maxSpellTrapZones {
+		// 1D. Set Traps into open S/T zones (skipping on Millennium Tower Jinzo Aura floors!)
+		if !strings.Contains(st.TowerModifier, "Jinzo Aura") && len(st.PlayerTraps)+len(st.PlayerContinuous) < maxSpellTrapZones {
 			for idx, c := range st.Hand {
 				if strings.Contains(c.CardType, "Trap") {
 					return AIDecision{
