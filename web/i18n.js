@@ -1151,6 +1151,33 @@
     [/^delete deck "(.+)"\? This cannot be undone\.$/i, 'Excluir o deck "$1"? Isso não pode ser desfeito.', '¿Eliminar el mazo "$1"? Esto no se puede deshacer.'],
   ];
 
+  // Case-insensitive + emoji-stripped lookup index built once so buttons/headings
+  // with different casing, leading emojis, or trailing colons still translate cleanly!
+  const LEADING_EMOJI_RE = /^([\p{Extended_Pictographic}\u2600-\u27BF\uFE0F\u200D]+\s*)+/u;
+  const EXACT_CI = {};
+  for (const [k, v] of Object.entries(EXACT)) {
+    const kl = k.toLowerCase();
+    if (!EXACT_CI[kl]) EXACT_CI[kl] = v;
+    const stripped = k.replace(LEADING_EMOJI_RE, '').trim();
+    if (stripped) {
+      const sl = stripped.toLowerCase();
+      if (!EXACT_CI[sl]) {
+        EXACT_CI[sl] = {
+          'pt-BR': v['pt-BR'] ? v['pt-BR'].replace(LEADING_EMOJI_RE, '').trim() : undefined,
+          es: v.es ? v.es.replace(LEADING_EMOJI_RE, '').trim() : undefined,
+        };
+      }
+    }
+  }
+
+  function matchCase(sample, translated) {
+    if (!sample || !translated) return translated;
+    if (sample.length >= 2 && sample === sample.toUpperCase() && /[A-Z]/.test(sample)) {
+      return translated.toUpperCase();
+    }
+    return translated;
+  }
+
   function translateSingle(raw, lang) {
     if (!raw || lang === 'en') return raw;
     const trimmed = raw.trim();
@@ -1160,6 +1187,23 @@
 
     if (EXACT[trimmed] && EXACT[trimmed][lang]) {
       return lead + EXACT[trimmed][lang] + trail;
+    }
+    // 1. Exact case-insensitive match
+    const ci = EXACT_CI[trimmed.toLowerCase()];
+    if (ci && ci[lang]) {
+      return lead + matchCase(trimmed, ci[lang]) + trail;
+    }
+    // 2. Strip leading emoji(s) & optional trailing colon, translate core text, reattach
+    const emojiMatch = trimmed.match(LEADING_EMOJI_RE);
+    const emojiPrefix = emojiMatch ? emojiMatch[0] : '';
+    const withoutEmoji = emojiPrefix ? trimmed.slice(emojiPrefix.length).trim() : trimmed;
+    const hasColon = withoutEmoji.endsWith(':') && withoutEmoji.length > 1;
+    const core = hasColon ? withoutEmoji.slice(0, -1).trim() : withoutEmoji;
+    if (core) {
+      const coreCI = EXACT_CI[core.toLowerCase()];
+      if (coreCI && coreCI[lang]) {
+        return lead + emojiPrefix + matchCase(core, coreCI[lang]) + (hasColon ? ':' : '') + trail;
+      }
     }
     for (let i = 0; i < PATTERNS.length; i++) {
       const [re, pt, es] = PATTERNS[i];

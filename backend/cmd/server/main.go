@@ -155,9 +155,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221h",
+			"version":    "20261221i",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221i",
+					"date":    "2026-12-20",
+					"title":   "Smart Case-Insensitive & Emoji-Aware i18n Matcher",
+					"items": []string{
+						"Upgraded i18n.js with a case-insensitive, emoji-stripped & trailing-colon-aware lookup index so uppercase headers and emoji buttons across the entire game translate cleanly in PT-BR & ES",
+					},
+				},
 				{
 					"version": "20261221h",
 					"date":    "2026-12-20",
