@@ -2896,3 +2896,281 @@ button:disabled {
 .grid-2 { gap: 12px !important; }
 .stack { gap: 8px !important; }
 .btn-row { gap: 6px !important; }
+
+
+/* ============================================================================
+   DUEL WORLD BESPOKE TYPOGRAPHY SUITE & ORNATE CARVED-BRONZE HUD v3
+   ============================================================================ */
+:root {
+  --font-title: 'Cinzel Decorative', 'Cinzel', serif;
+  --font-display: 'Spectral SC', 'Cinzel', serif;
+  --font-tactical: 'Chakra Petch', 'Rajdhani', sans-serif;
+  --font-lore: 'Cormorant Garamond', Georgia, serif;
+  --font-ui: 'Plus Jakarta Sans', system-ui, sans-serif;
+
+  --brass-hi: #f7dc8c;
+  --brass-mid: #cfa146;
+  --brass-lo: #7a581b;
+  --stone-deep: #0e0b08;
+  --stone-mid: #1a1510;
+  --stone-rim: #3b2f21;
+
+  /* Inline carved-bronze corner filigree ornament */
+  --filigree-tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M1 27V5L5 1H27' fill='none' stroke='%23d8ad52' stroke-width='1.6'/%3E%3Cpath d='M5 20V8L8 5H20' fill='none' stroke='%239b742a' stroke-width='1'/%3E%3Crect x='2.5' y='2.5' width='4' height='4' transform='rotate(45 4.5 4.5)' fill='%23f5d784'/%3E%3C/svg%3E");
+  --filigree-tr: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M27 27V5L23 1H1' fill='none' stroke='%23d8ad52' stroke-width='1.6'/%3E%3Cpath d='M23 20V8L20 5H8' fill='none' stroke='%239b742a' stroke-width='1'/%3E%3Crect x='21.5' y='2.5' width='4' height='4' transform='rotate(45 23.5 4.5)' fill='%23f5d784'/%3E%3C/svg%3E");
+  --filigree-bl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M1 1V23L5 27H27' fill='none' stroke='%23d8ad52' stroke-width='1.6'/%3E%3Cpath d='M5 8V20L8 23H20' fill='none' stroke='%239b742a' stroke-width='1'/%3E%3Crect x='2.5' y='21.5' width='4' height='4' transform='rotate(45 4.5 23.5)' fill='%23f5d784'/%3E%3C/svg%3E");
+  --filigree-br: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M27 1V23L23 27H1' fill='none' stroke='%23d8ad52' stroke-width='1.6'/%3E%3Cpath d='M23 8V20L20 23H8' fill='none' stroke='%239b742a' stroke-width='1'/%3E%3Crect x='21.5' y='21.5' width='4' height='4' transform='rotate(45 23.5 23.5)' fill='%23f5d784'/%3E%3C/svg%3E");
+}
+
+/* ---------- APPLY BESPOKE TYPOGRAPHY HIERARCHY ---------- */
+html, body {
+  font-family: var(--font-ui) !important;
+  font-feature-settings: "cv02", "cv03", "cv04";
+}
+.game-logo {
+  font-family: var(--font-title) !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.12em !important;
+  background: linear-gradient(180deg, #fff8d6 0%, #f2cf78 44%, #c28e2c 76%, #754f12 100%) !important;
+  -webkit-background-clip: text !important;
+  -webkit-text-fill-color: transparent !important;
+  filter: drop-shadow(0 3px 0 rgba(25, 16, 4, 0.95)) drop-shadow(0 8px 18px rgba(0, 0, 0, 0.85)) !important;
+}
+.game-subtitle {
+  font-family: var(--font-display) !important;
+  color: #e4c37b !important;
+  letter-spacing: 0.24em !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95) !important;
+}
+.cinzel {
+  font-family: var(--font-display) !important;
+  letter-spacing: 0.06em !important;
+}
+.rajdhani,
+.cur-plate,
+.hud-lvl-tag,
+.hud-xp-line,
+.lp-val,
+.nav-timer,
+.vip-hud-badge,
+.pass-badge,
+.pve-pill {
+  font-family: var(--font-tactical) !important;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Official card-book serif style for card effect text */
+#modalCardDesc,
+#previewCardDesc,
+.modal-card-desc {
+  font-family: var(--font-lore) !important;
+  font-size: 1.06rem !important;
+  line-height: 1.48 !important;
+  color: #f4ead4 !important;
+  letter-spacing: 0.01em;
+}
+
+/* ---------- ORNATE ENGRAVED PANELS WITH 4-CORNER FILIGREES ---------- */
+.chamfer-panel {
+  position: relative !important;
+  border-radius: 3px !important;
+  border: 1px solid #7d6130 !important;
+  outline: 1px solid rgba(15, 11, 6, 0.95);
+  outline-offset: -3px;
+  box-shadow:
+    inset 0 0 0 1px rgba(242, 207, 120, 0.16),
+    inset 0 16px 34px rgba(0, 0, 0, 0.48),
+    0 10px 28px rgba(0, 0, 0, 0.68) !important;
+  background-image:
+    var(--filigree-tl),
+    var(--filigree-tr),
+    var(--filigree-bl),
+    var(--filigree-br),
+    linear-gradient(180deg, rgba(26, 20, 14, 0.88) 0%, rgba(14, 11, 8, 0.95) 100%),
+    url('assets/hud-banner-bg.jpg') !important;
+  background-position:
+    left 2px top 2px,
+    right 2px top 2px,
+    left 2px bottom 2px,
+    right 2px bottom 2px,
+    center top,
+    center top !important;
+  background-size:
+    22px 22px,
+    22px 22px,
+    22px 22px,
+    22px 22px,
+    100% 100%,
+    cover !important;
+  background-repeat: no-repeat !important;
+}
+.chamfer-panel::before {
+  left: 24px !important;
+  right: 24px !important;
+  top: 0 !important;
+  height: 2px !important;
+  background: linear-gradient(90deg, transparent, #f2cf78 50%, transparent) !important;
+  opacity: 0.72 !important;
+}
+
+/* Engraved Panel Title with Diamond Ornament Divider */
+.panel-title {
+  position: relative;
+  font-family: var(--font-display) !important;
+  font-size: 1.08rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.09em !important;
+  padding-bottom: 8px !important;
+  margin-bottom: 12px !important;
+  background: linear-gradient(180deg, #fff4c7 0%, #e5b856 60%, #a57723 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.9));
+  border-bottom: 1px solid rgba(207, 161, 70, 0.34);
+}
+.panel-title::after {
+  content: "◆";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  transform: translateX(-50%);
+  font-size: 0.58rem;
+  color: #f2cf78;
+  -webkit-text-fill-color: #f2cf78;
+  background: #14100b;
+  padding: 0 7px;
+  line-height: 1;
+}
+
+/* ---------- ORNATE TOP BAR PLATES ---------- */
+.hud-topbar.ygo-hud {
+  border-top: 1px solid rgba(247, 220, 140, 0.25);
+  border-bottom: 2px solid #9d7329 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 240, 195, 0.22),
+    inset 0 -3px 10px rgba(0, 0, 0, 0.65),
+    0 8px 22px rgba(0, 0, 0, 0.78) !important;
+}
+.hud-username {
+  font-family: var(--font-display) !important;
+  font-size: 0.98rem !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.05em !important;
+}
+.hud-rank-plate {
+  position: relative;
+  border: 1px solid #cfa146 !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(15, 11, 6, 0.9),
+    inset 0 1px 0 rgba(255, 236, 173, 0.26),
+    0 3px 10px rgba(0, 0, 0, 0.65) !important;
+}
+.rank-title {
+  font-family: var(--font-display) !important;
+  font-size: 0.84rem !important;
+  letter-spacing: 0.08em !important;
+}
+.cur-plate {
+  border: 1px solid rgba(196, 152, 72, 0.48) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 242, 204, 0.14),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.5),
+    0 2px 6px rgba(0, 0, 0, 0.6) !important;
+}
+.cur-plate strong {
+  font-size: 0.98rem !important;
+  letter-spacing: 0.03em;
+}
+.cur-plate span {
+  font-family: var(--font-display) !important;
+  letter-spacing: 0.08em !important;
+}
+
+/* ---------- ORNATE SIDEBAR NAVIGATION ---------- */
+.sidebar {
+  border-right: 2px solid #6e5324 !important;
+  box-shadow:
+    inset -1px 0 0 rgba(242, 207, 120, 0.12),
+    inset 0 0 28px rgba(0, 0, 0, 0.55),
+    6px 0 20px rgba(0, 0, 0, 0.6) !important;
+}
+.sidebar-brand {
+  font-family: var(--font-display) !important;
+  font-size: 0.74rem !important;
+  letter-spacing: 0.2em !important;
+}
+.nav-group-label {
+  font-family: var(--font-display) !important;
+  font-size: 0.66rem !important;
+  letter-spacing: 0.16em !important;
+}
+.side-btn {
+  font-family: var(--font-tactical) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.04em !important;
+}
+.side-btn.active {
+  background:
+    linear-gradient(90deg, rgba(207, 161, 70, 0.30) 0%, rgba(58, 42, 18, 0.65) 100%) !important;
+  border: 1px solid #d4a84f !important;
+  box-shadow:
+    inset 3px 0 0 #fae094,
+    inset 0 1px 0 rgba(255, 240, 195, 0.2),
+    0 2px 10px rgba(0, 0, 0, 0.5) !important;
+}
+
+/* ---------- EMBOSSED METALLIC BUTTONS ---------- */
+.btn-gold,
+.btn-cyan,
+.btn-ghost {
+  font-family: var(--font-tactical) !important;
+  letter-spacing: 0.06em !important;
+  text-transform: uppercase;
+  border-radius: 3px !important;
+}
+.btn-gold {
+  box-shadow:
+    inset 0 0 0 1px rgba(102, 68, 12, 0.55),
+    inset 0 1px 0 rgba(255, 250, 224, 0.65),
+    0 4px 10px rgba(0, 0, 0, 0.55) !important;
+}
+.btn-cyan {
+  box-shadow:
+    inset 0 0 0 1px rgba(15, 29, 41, 0.6),
+    inset 0 1px 0 rgba(220, 238, 250, 0.28),
+    0 4px 10px rgba(0, 0, 0, 0.55) !important;
+}
+.btn-ghost {
+  background: linear-gradient(180deg, rgba(42, 34, 24, 0.85), rgba(22, 18, 13, 0.92)) !important;
+  border: 1px solid rgba(168, 139, 88, 0.42) !important;
+  color: #e8dcc4 !important;
+}
+.btn-ghost:hover:not(:disabled) {
+  border-color: #f2cf78 !important;
+  color: #fff6dc !important;
+}
+
+/* ---------- ORNATE DUEL ARENA PLAYMAT & LP PLATES ---------- */
+.duel-stage {
+  background:
+    linear-gradient(180deg, rgba(10, 8, 6, 0.34) 0%, rgba(12, 9, 6, 0.24) 50%, rgba(10, 8, 6, 0.44) 100%),
+    url('assets/arena-playmat.jpg') center/cover no-repeat !important;
+  border: 2px solid #9d7329 !important;
+  outline: 1px solid rgba(15, 11, 6, 0.95);
+  outline-offset: -4px;
+  border-radius: 4px !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(242, 207, 120, 0.28),
+    inset 0 0 60px rgba(0, 0, 0, 0.72),
+    0 12px 34px rgba(0, 0, 0, 0.78) !important;
+}
+.lp-gauge {
+  border: 1px solid #b58934 !important;
+  outline: 1px solid rgba(0, 0, 0, 0.85);
+  outline-offset: -2px;
+  border-radius: 3px !important;
+}
+.duel-outcome .outcome-title {
+  font-family: var(--font-title) !important;
+  letter-spacing: 0.14em !important;
+}
