@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222f",
+			"version":    "20261222g",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222g",
+					"date":    "2026-12-20",
+					"title":   "Replace Legacy Map Name in Offline Farm Modal",
+					"items": []string{
+						"Updated the Offline Farm Results modal header and collected view to show 'Arena de Duelos' / 'Duel Arena' instead of legacy expedition map names",
+					},
+				},
 				{
 					"version": "20261222f",
 					"date":    "2026-12-20",

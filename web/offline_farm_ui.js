@@ -216,7 +216,7 @@
       body.innerHTML = `
         <div class="off-time-box" style="text-align:center;border-color:rgba(74,222,128,0.5);">
           <div style="font-size:1.15rem;color:#4ade80;font-weight:800;">✅ ${tr('Rewards Collected!', 'Recompensas Coletadas!', '¡Recompensas Cobradas!')}</div>
-          <div style="font-size:0.8rem;color:#a99f8b;margin-top:4px;">${esc(r.zone_name || '')} • ${fmtHMS(r.elapsed_seconds || 0)}</div>
+          <div style="font-size:0.8rem;color:#a99f8b;margin-top:4px;">${tr('⚔️ Duel Arena', '⚔️ Arena de Duelos', '⚔️ Arena de Duelos')} • ${fmtHMS(r.elapsed_seconds || 0)}</div>
         </div>
         <div class="off-grid">
           <div class="off-stat"><small>Duel Points</small><strong>+${Number(r.duel_points || 0).toLocaleString()}</strong></div>
@@ -256,7 +256,7 @@
     body.innerHTML = `
       <div class="off-time-box">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-          <strong style="color:#f4d27a;font-size:0.92rem;">🗺️ ${esc(s.zone_name || 'Duelist Kingdom')}</strong>
+          <strong style="color:#f4d27a;font-size:0.92rem;">⚔️ ${tr('Duel Arena', 'Arena de Duelos', 'Arena de Duelos')}</strong>
           <span style="font-size:0.74rem;color:#38bdf8;font-weight:700;">VIP ${s.vip_level || 0} • ${(s.effective_speed || 1).toFixed(2)}x • ${capHrs}h cap</span>
         </div>
         <div class="off-bar"><div class="off-bar-fill" style="width:${t.pct}%"></div></div>
