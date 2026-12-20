@@ -479,22 +479,32 @@ let zonesCache = [];
 let activeSubZoneId = 1;
 let activeDuelistId = '';
 
+// Curated 8-duelist Arena Casual lineup (progressive learning curve; all 26 remain in Campaign & Duelists tabs)
+const ARENA_CASUAL_DUELIST_IDS = [
+  'mokuba-kaiba',
+  'tea-gardner',
+  'rex-raptor',
+  'mai-valentine',
+  'solomon-muto',
+  'espa-roba',
+  'joey-wheeler',
+  'seto-kaiba',
+];
+
 function populateRivalsForZone(zoneId) {
   const sel = document.getElementById('rivalSelect');
   if (!sel) return;
   const z = zonesCache.find(x => x.id === zoneId) || zonesCache[0];
   const subs = z?.subzones || [];
-  const animeDuelists = window.PvEHub?.getUnlockedDuelists?.() || [];
+  const allAnimeDuelists = window.PvEHub?.getUnlockedDuelists?.() || [];
+  const arenaDuelists = allAnimeDuelists.filter(d =>
+    ARENA_CASUAL_DUELIST_IDS.includes(d.id) || d.id === activeDuelistId
+  );
 
   let html = '';
-  if (subs.length > 0) {
-    html += `<optgroup label="Zone Guardians">` +
-      subs.map(sz => `<option value="sz:${sz.id}">${escapeHtml(sz.npc_name)} (${escapeHtml(sz.archetype_focus)})</option>`).join('') +
-      `</optgroup>`;
-  }
-  if (animeDuelists.length > 0) {
-    html += `<optgroup label="Anime Duelists (v1.0 — Ascending Difficulty)">` +
-      animeDuelists.map(d => {
+  if (arenaDuelists.length > 0) {
+    html += `<optgroup label="Arena Casual Duelists">` +
+      arenaDuelists.map(d => {
         const canDuel = d.can_duel !== undefined ? !!d.can_duel : !!d.unlocked;
         const lvl = d.unlock_level || 1;
         const prefix = canDuel ? '🎭' : '🔒';
@@ -502,9 +512,14 @@ function populateRivalsForZone(zoneId) {
       }).join('') +
       `</optgroup>`;
   }
+  if (subs.length > 0) {
+    html += `<optgroup label="Zone Guardians">` +
+      subs.map(sz => `<option value="sz:${sz.id}">${escapeHtml(sz.npc_name)} (${escapeHtml(sz.archetype_focus)})</option>`).join('') +
+      `</optgroup>`;
+  }
   sel.innerHTML = html;
 
-  const activeChoice = animeDuelists.find(d => d.id === activeDuelistId && (d.can_duel !== undefined ? d.can_duel : d.unlocked));
+  const activeChoice = allAnimeDuelists.find(d => d.id === activeDuelistId && (d.can_duel !== undefined ? d.can_duel : d.unlocked));
   if (activeDuelistId && activeChoice) {
     sel.value = `duelist:${activeDuelistId}`;
     document.getElementById('oppNameVal').textContent = activeChoice.name.toUpperCase();

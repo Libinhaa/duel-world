@@ -155,9 +155,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221f",
+			"version":    "20261221g",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221g",
+					"date":    "2026-12-20",
+					"title":   "Curated 8-Duelist Arena Casual Lineup",
+					"items": []string{
+						"Curated the Arena Casual selector to 8 iconic Season 1 duelists in ascending order (Mokuba, Téa, Rex, Mai, Solomon, Espa Roba, Joey & Kaiba)",
+						"All 26 unlocked Season 1 duelists remain fully available in the Duelists and Campaign tabs",
+					},
+				},
 				{
 					"version": "20261221f",
 					"date":    "2026-12-20",
