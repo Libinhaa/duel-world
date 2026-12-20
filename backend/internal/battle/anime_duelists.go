@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+
+	"github.com/duelworld/backend/internal/cards"
 )
 
 // AnimeDuelist represents a canonical Yu-Gi-Oh! anime duelist, their signature deck,
@@ -79,10 +81,12 @@ var ClassicLimitedCards = map[string]bool{
 
 // MaxAllowedCopies returns the official TCG copy limit for a card (1 for Limited cards, 3 otherwise).
 func MaxAllowedCopies(cardName string) int {
-	if ClassicLimitedCards[strings.ToLower(strings.TrimSpace(cardName))] {
+	// Single source of truth: delegate to the active Season 1 banlist ruleset
+	seasonLimit := cards.MaxCopiesForStatus(cards.EffectiveBanStatus(1, cardName, "Unlimited"))
+	if ClassicLimitedCards[strings.ToLower(strings.TrimSpace(cardName))] && seasonLimit > 1 {
 		return 1
 	}
-	return 3
+	return seasonLimit
 }
 
 // AnimeDuelistCatalog contains 63 duelists who appeared and dueled across the Yu-Gi-Oh! anime series,
