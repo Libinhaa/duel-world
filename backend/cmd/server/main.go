@@ -142,9 +142,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220w",
+			"version":    "20261220x",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261220x",
+					"date":    "2026-12-20",
+					"title":   "Interactive Mandatory Tutorial & Revisit Guide",
+					"items": []string{
+						"Added 10-step interactive spotlight tutorial (EN / PT-BR / ES) covering HUD, Decks, Expedition, Arena, Fusions, Campaign, Tower, Raid, Puzzles, PvP, Tournaments & Market",
+						"Mandatory on first login for every new account (cannot skip before completing)",
+						"Always replayable anytime via the new 🎓 button in the top HUD bar",
+					},
+				},
 				{
 					"version": "20261220w",
 					"date":    "2026-12-20",
