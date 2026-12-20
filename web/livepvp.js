@@ -65,7 +65,26 @@
     const turnTag = st.is_my_turn
       ? '🟢 YOUR TURN — Play cards or Attack!'
       : `🔴 ${st.active_player_name.toUpperCase()}'S TURN — Waiting...`;
-    $('manualTurnInfo').textContent = `${modeTag} • Turn ${st.turn} • ${turnTag}`;
+    const updateTurnHeader = () => {
+      const el = $('manualTurnInfo');
+      if (!el) return;
+      let timerTxt = '';
+      if (!st.finished && st.turn_deadline_unix) {
+        const rem = Math.max(0, st.turn_deadline_unix - Math.floor(Date.now() / 1000));
+        timerTxt = ` • ⏱️ ${rem}s`;
+        if (rem === 0 && st.is_my_turn && ws && ws.readyState === 1 && !window._liveTurnAutoEnded) {
+          window._liveTurnAutoEnded = true;
+          sendAction({ action: 'end_turn' });
+        }
+      }
+      el.textContent = `${modeTag} • Turn ${st.turn} • ${turnTag}${timerTxt}`;
+    };
+    if (window._liveTurnTimer) { clearInterval(window._liveTurnTimer); window._liveTurnTimer = null; }
+    window._liveTurnAutoEnded = false;
+    updateTurnHeader();
+    if (!st.finished && st.turn_deadline_unix) {
+      window._liveTurnTimer = setInterval(updateTurnHeader, 1000);
+    }
 
     clearBoardZones();
 
@@ -252,6 +271,7 @@
     };
     ws.onclose = () => {
       clearQueueTimer();
+      if (window._liveTurnTimer) { clearInterval(window._liveTurnTimer); window._liveTurnTimer = null; }
       $('pvpQueueModal')?.classList.add('hidden');
       if (activeLiveState && !activeLiveState.finished) {
         toast('🔌 Disconnected from Live PvP server.');

@@ -79,6 +79,7 @@ type LiveMatch struct {
 	SummonedThisTurn bool
 	Finished         bool
 	WinnerSeat       int
+	TurnDeadlineUnix int64
 	LastEvents       []string
 	Mu               sync.Mutex
 }
@@ -111,6 +112,7 @@ type LiveStateView struct {
 	LastEvents         []string   `json:"last_events"`
 	Finished           bool       `json:"finished"`
 	PlayerWon          bool       `json:"player_won"`
+	TurnDeadlineUnix   int64      `json:"turn_deadline_unix,omitempty"`
 	RankPointsDelta    int        `json:"rank_points_delta,omitempty"`
 	StreakBonusRP      int        `json:"streak_bonus_rp,omitempty"`
 	PromotedTo         string     `json:"promoted_to,omitempty"`
@@ -224,6 +226,7 @@ func (m *LiveMatch) viewFor(seat int) LiveStateView {
 		LastEvents:         append([]string(nil), m.LastEvents...),
 		Finished:           m.Finished,
 		PlayerWon:          m.Finished && m.WinnerSeat == seat,
+		TurnDeadlineUnix:   m.TurnDeadlineUnix,
 	}
 }
 
@@ -259,8 +262,9 @@ func (h *LiveHub) createMatch(mode string, p0, p1 *LivePlayer) *LiveMatch {
 		Players:    [2]*LivePlayer{p0, p1},
 		ActiveSeat: 0,
 		Turn:       1,
-		Phase:      "MAIN1",
-		WinnerSeat: -1,
+		Phase:            "MAIN1",
+		WinnerSeat:       -1,
+		TurnDeadlineUnix: time.Now().Add(60 * time.Second).Unix(),
 	}
 	m.drawFor(0, 5)
 	m.drawFor(1, 5)
@@ -616,6 +620,7 @@ func (h *LiveHub) ApplyAction(ctx context.Context, m *LiveMatch, seat int, act L
 		m.Turn++
 		m.Phase = "MAIN1"
 		m.SummonedThisTurn = false
+		m.TurnDeadlineUnix = time.Now().Add(60 * time.Second).Unix()
 		nextP := m.Players[m.ActiveSeat]
 		for i := range nextP.Field {
 			nextP.Field[i].HasAttacked = false

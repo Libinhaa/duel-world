@@ -142,9 +142,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220u",
+			"version":    "20261220v",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261220v",
+					"date":    "2026-12-20",
+					"title":   "Live PvP 60-Second Turn Timer",
+					"items": []string{
+						"Added server-synced 60s turn deadline timer to Live PvP matches with automatic turn pass on expiry",
+						"Cleaned up timer interval cleanly on WebSocket close and match finish",
+					},
+				},
 				{
 					"version": "20261220u",
 					"date":    "2026-12-20",
