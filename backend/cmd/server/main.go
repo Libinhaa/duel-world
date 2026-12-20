@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222g",
+			"version":    "20261222h",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222h",
+					"date":    "2026-12-20",
+					"title":   "Clean Arena Casual Duelist List (Levels Only)",
+					"items": []string{
+						"Removed the 3 legacy Zone Guardians (without Lv. labels) from the Arena duelist picker when the curated 8-duelist Arena lineup is loaded, defaulting to the first unlocked Arena duelist",
+					},
+				},
 				{
 					"version": "20261222g",
 					"date":    "2026-12-20",

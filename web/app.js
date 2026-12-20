@@ -544,18 +544,22 @@ function populateRivalsForZone(zoneId) {
         return `<option value="duelist:${escapeHtml(d.id)}"${canDuel ? '' : ' disabled'}>${prefix} Lv.${lvl} ${escapeHtml(d.name)} (${escapeHtml(d.ace_card)})</option>`;
       }).join('') +
       `</optgroup>`;
-  }
-  if (subs.length > 0) {
+  } else if (subs.length > 0) {
     html += `<optgroup label="Zone Guardians">` +
-      subs.map(sz => `<option value="sz:${sz.id}">${escapeHtml(sz.npc_name)} (${escapeHtml(sz.archetype_focus)})</option>`).join('') +
+      subs.map((sz, i) => `<option value="sz:${sz.id}">Lv.${(i + 1) * 2} ${escapeHtml(sz.npc_name)} (${escapeHtml(sz.archetype_focus)})</option>`).join('') +
       `</optgroup>`;
   }
   sel.innerHTML = html;
 
   const activeChoice = allAnimeDuelists.find(d => d.id === activeDuelistId && (d.can_duel !== undefined ? d.can_duel : d.unlocked));
+  const firstUnlockedArena = arenaDuelists.find(d => d.can_duel !== undefined ? d.can_duel : d.unlocked);
   if (activeDuelistId && activeChoice) {
     sel.value = `duelist:${activeDuelistId}`;
     document.getElementById('oppNameVal').textContent = activeChoice.name.toUpperCase();
+  } else if (firstUnlockedArena) {
+    activeDuelistId = firstUnlockedArena.id;
+    sel.value = `duelist:${firstUnlockedArena.id}`;
+    document.getElementById('oppNameVal').textContent = firstUnlockedArena.name.toUpperCase();
   } else if (subs.length > 0) {
     activeDuelistId = '';
     activeSubZoneId = subs[0].id;
