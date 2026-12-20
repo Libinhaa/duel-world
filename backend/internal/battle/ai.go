@@ -409,6 +409,12 @@ func ChoosePlayerAIMove(st *ManualDuelState) AIDecision {
 func (s *Service) RunAutoDuelStep(ctx context.Context, accountID, duelID string) (*ManualDuelState, AIDecision, error) {
 	manualMu.Lock()
 	st, ok := manualDuels[duelID]
+	manualMu.Unlock()
+	if !ok {
+		_, _, _ = s.loadActiveDuelByID(ctx, duelID)
+	}
+	manualMu.Lock()
+	st, ok = manualDuels[duelID]
 	if !ok || st.AccountID != accountID {
 		manualMu.Unlock()
 		return nil, AIDecision{}, fmt.Errorf("active duel not found")

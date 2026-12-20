@@ -321,6 +321,10 @@ func (s *Service) StartManualPvE(ctx context.Context, accountID string, req Star
 	snap := st.clone()
 	manualMu.Unlock()
 
+	// Replace any older unfinished duel for this account and persist to Postgres immediately
+	s.deleteAccountActiveDuels(ctx, accountID)
+	s.saveActiveDuel(ctx, snap, s.isDuelAutoMode(snap.DuelID))
+
 	return snap, nil
 }
 
@@ -339,6 +343,12 @@ func (st *ManualDuelState) draw(n int) bool {
 func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, req ManualActionRequest) (*ManualDuelState, error) {
 	manualMu.Lock()
 	st, ok := manualDuels[duelID]
+	manualMu.Unlock()
+	if !ok {
+		_, _, _ = s.loadActiveDuelByID(ctx, duelID)
+	}
+	manualMu.Lock()
+	st, ok = manualDuels[duelID]
 	if !ok || st.AccountID != accountID {
 		manualMu.Unlock()
 		return nil, fmt.Errorf("manual duel session not found or expired")
@@ -738,6 +748,9 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 		manualMu.Lock()
 		delete(manualDuels, duelID)
 		manualMu.Unlock()
+		s.deleteActiveDuel(ctx, duelID)
+	} else {
+		s.saveActiveDuel(ctx, snap, s.isDuelAutoMode(duelID))
 	}
 	return snap, nil
 }

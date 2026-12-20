@@ -475,6 +475,8 @@ async function enterApp() {
     window.ContentTimers?.start();
     if (!h.active_deck_name && typeof window.openStarterDeckPicker === 'function') {
       window.openStarterDeckPicker(true);
+    } else if (typeof checkResumeActiveDuel === 'function') {
+      checkResumeActiveDuel();
     }
   } catch (e) {
     resetClientState();
@@ -1522,6 +1524,32 @@ async function sendManualAction(payload, fromAuto = false) {
 
 // ==================== UNIFIED PvE DUEL + AUTO-DUEL SWITCH WITH AUTOMATIC PAUSE (PvE ONLY) ====================
 let manualAutoOn = false;
+async function checkResumeActiveDuel() {
+  try {
+    const res = await api('/duels/pve/manual/active');
+    if (!res || !res.duel || res.duel.finished) return;
+    manualState = res.duel;
+    matchPaused = false;
+    if (typeof switchTab === 'function') switchTab('arena');
+    if (typeof renderManualState === 'function') renderManualState();
+    const lang = window.DW_I18N ? window.DW_I18N.getLang() : 'en';
+    if (res.auto_mode) {
+      toast(lang === 'pt-BR'
+        ? '🔄 Duelo salvo recuperado! AUTO retomado de onde parou.'
+        : lang === 'es'
+          ? '🔄 ¡Duelo guardado recuperado! AUTO reanudado.'
+          : '🔄 Saved duel recovered! AUTO resumed where it left off.');
+      setManualAutoMode(true, true);
+    } else {
+      toast(lang === 'pt-BR'
+        ? '🔄 Duelo em andamento recuperado! Continue sua jogada.'
+        : lang === 'es'
+          ? '🔄 ¡Duelo en curso recuperado! Continúa tu turno.'
+          : '🔄 In-progress duel recovered! Continue your turn.');
+    }
+  } catch (_) {}
+}
+
 let matchPaused = false;
 let manualAutoTimer = null;
 
@@ -1577,6 +1605,9 @@ function setManualAutoMode(enabled, silent = false, autoPauseIfInMatch = false) 
 
   if (!inActiveMatch) matchPaused = false;
   updateAutoSwitchUI();
+  if (inActiveMatch && manualState?.duel_id && !silent) {
+    api(`/duels/pve/manual/${manualState.duel_id}/auto-mode`, 'POST', { auto_mode: manualAutoOn }).catch(() => {});
+  }
   if (manualAutoOn && inActiveMatch && !matchPaused) {
     if (!silent) toast('🤖 Auto-Duel ON!');
     manualAutoTimer = setTimeout(runManualAutoStep, 380);

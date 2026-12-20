@@ -180,12 +180,25 @@ func main() {
 	// Public Season Banlist & Format Rules endpoint
 	api.Get("/seasons/rules", cardH.GetSeasonRules)
 
+	// Resume any unfinished Auto-Duels saved before the server stopped/restarted
+	go battleSvc.ResumePendingAutoDuels(context.Background())
+
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221u",
+			"version":    "20261221v",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221v",
+					"date":    "2026-12-20",
+					"title":   "Crash-Safe Persistent Duels & Auto-Resume",
+					"items": []string{
+						"Added migration 028_active_manual_duels: every active duel state is now saved in PostgreSQL after every move",
+						"Server restarts/deploys no longer lose in-progress duels: AUTO duels finish automatically on server startup, and manual duels resume seamlessly when the player returns",
+						"Synced AUTO toggle state with the server via /duels/pve/manual/:id/auto-mode and added /duels/pve/manual/active",
+					},
+				},
 				{
 					"version": "20261221u",
 					"date":    "2026-12-20",
@@ -615,7 +628,9 @@ func main() {
 	p.Put("/trades/:id/cancel",   tradeH.CancelTrade)
 
 	p.Post("/duels/pve",              battleH.StartPvEDuel)
+	p.Get("/duels/pve/manual/active", battleH.GetActiveManualDuel)
 	p.Post("/duels/pve/manual/start", battleH.StartManualPvE)
+	p.Post("/duels/pve/manual/:id/auto-mode", battleH.SetManualAutoMode)
 	p.Post("/duels/pve/manual/:id/action", battleH.DoManualAction)
 	p.Post("/duels/pve/manual/:id/ai-step", battleH.DoAutoDuelStep)
 	p.Get("/duels/logs",              battleH.ListLogs)
