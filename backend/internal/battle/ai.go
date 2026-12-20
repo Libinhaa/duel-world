@@ -450,6 +450,9 @@ func RunOpponentTurnAI(st *ManualDuelState) {
 
 		for idx := 0; idx < handWindow; idx++ {
 			cand := st.npcPool[idx]
+			if strings.Contains(cand.CardType, "Spell") || strings.Contains(cand.CardType, "Trap") {
+				continue
+			}
 			rt := RequiredTributes(cand.Level)
 			canSummon := len(st.OpponentField) >= rt && (rt > 0 || len(st.OpponentField) < maxMonsterZones)
 			if !canSummon {

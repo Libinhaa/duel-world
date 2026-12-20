@@ -381,6 +381,9 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 			start := rand.Intn(len(npcDeck))
 			for step := 0; step < len(npcDeck); step++ {
 				idx := (start + step) % len(npcDeck)
+				if strings.Contains(npcDeck[idx].CardType, "Spell") || strings.Contains(npcDeck[idx].CardType, "Trap") {
+					continue
+				}
 				if len(nField) >= RequiredTributes(npcDeck[idx].Level) {
 					pickIdx = idx
 					break

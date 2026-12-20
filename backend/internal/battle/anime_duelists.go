@@ -814,27 +814,26 @@ func (s *Service) LoadAnimeDuelistDeck(ctx context.Context, d *AnimeDuelist) ([]
 	}
 
 	counts := map[string]int{}
-	var monsters []duelCard
+	var deck []duelCard
 	for _, name := range d.Deck {
 		key := strings.ToLower(strings.TrimSpace(name))
 		if counts[key] >= MaxAllowedCopies(name) {
 			continue
 		}
 		if c, exists := cardByName[key]; exists {
-			if !strings.Contains(c.CardType, "Spell") && !strings.Contains(c.CardType, "Trap") &&
-				!strings.Contains(c.CardType, "Fusion") && !strings.Contains(c.CardType, "Synchro") &&
+			if !strings.Contains(c.CardType, "Fusion") && !strings.Contains(c.CardType, "Synchro") &&
 				!strings.Contains(c.CardType, "XYZ") && !strings.Contains(c.CardType, "Link") {
 				counts[key]++
-				monsters = append(monsters, c)
+				deck = append(deck, c)
 			}
 		}
 	}
-	if len(monsters) >= 8 {
-		return monsters, nil
+	if len(deck) >= 8 {
+		return deck, nil
 	}
 
-	// Supplement with archetype-matched 1.0 cards if the duelist's deck had many Spells/Traps/Fusions,
-	// strictly honoring TCG copy limits so no card ever exceeds 3 copies (or 1 for Limited cards).
+	// Supplement with archetype-matched 1.0 cards if the DB is missing cards,
+	// strictly honoring Season 1 copy limits so no card ever exceeds 3 copies (or 1 for Limited cards).
 	if s.db != nil {
 		fallback := s.loadNPCDeck(ctx, d.Archetype, d.Tier)
 		for _, c := range fallback {
@@ -843,11 +842,11 @@ func (s *Service) LoadAnimeDuelistDeck(ctx context.Context, d *AnimeDuelist) ([]
 				continue
 			}
 			counts[key]++
-			monsters = append(monsters, c)
-			if len(monsters) >= 14 {
+			deck = append(deck, c)
+			if len(deck) >= 40 {
 				break
 			}
 		}
 	}
-	return monsters, nil
+	return deck, nil
 }
