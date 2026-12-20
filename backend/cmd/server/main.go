@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222d",
+			"version":    "20261222e",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222e",
+					"date":    "2026-12-20",
+					"title":   "Offline Farm Time Tracker & Welcome Results Modal",
+					"items": []string{
+						"Added live remaining Offline Farm time indicator pill in the bottom status dock (click anytime to view progress, rates & collect)",
+						"Added floating Offline Farm Results modal that automatically pops up whenever the player opens the game with accumulated offline rewards",
+					},
+				},
 				{
 					"version": "20261222d",
 					"date":    "2026-12-20",
