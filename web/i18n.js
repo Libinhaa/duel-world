@@ -22,6 +22,22 @@
 
   // Exact string dictionary: English -> { 'pt-BR': ..., es: ... }
   const EXACT = {
+    // ---- Clean Simplified Mode Kickers ----
+    'DUEL WORLD • CLASSIC TCG': { 'pt-BR': 'DUEL WORLD • TCG CLÁSSICO', es: 'DUEL WORLD • TCG CLÁSICO' },
+    'DUELIST KINGDOM': { 'pt-BR': 'REINO DOS DUELISTAS', es: 'REINO DE LOS DUELISTAS' },
+    'DAILY OBJECTIVES': { 'pt-BR': 'OBJETIVOS DIÁRIOS', es: 'OBJETIVOS DIARIOS' },
+    'STORY CAMPAIGN': { 'pt-BR': 'CAMPANHA', es: 'CAMPAÑA' },
+    'ANIME DUELISTS': { 'pt-BR': 'DUELISTAS DO ANIME', es: 'DUELISTAS DEL ANIME' },
+    'Challenge iconic duelists from the current season.': { 'pt-BR': 'Desafie duelistas icônicos da temporada atual.', es: 'Desafía duelistas icónicos de la temporada actual.' },
+    '50-FLOOR GAUNTLET': { 'pt-BR': 'DESAFIO DE 50 ANDARES', es: 'DESAFÍO DE 50 PISOS' },
+    '1-TURN PUZZLES': { 'pt-BR': 'PUZZLES DE 1 TURNO', es: 'PUZZLES DE 1 TURNO' },
+    'RANKED & CASUAL': { 'pt-BR': 'RANQUEADO & CASUAL', es: 'CLASIFICATORIA & CASUAL' },
+    'STARTER DECKS • 40 CARDS': { 'pt-BR': 'DECKS INICIAIS • 40 CARTAS', es: 'MAZOS INICIALES • 40 CARTAS' },
+    'LIVE MATCHMAKING': { 'pt-BR': 'BUSCA AO VIVO', es: 'BÚSQUEDA EN VIVO' },
+    'SETTINGS': { 'pt-BR': 'CONFIGURAÇÕES', es: 'CONFIGURACIÓN' },
+    'PLAYER MARKET': { 'pt-BR': 'MERCADO', es: 'MERCADO' },
+    'DUELIST DECK': { 'pt-BR': 'DECK DO DUELISTA', es: 'MAZO DEL DUELISTA' },
+
     // ---- Auto-Update Banner & Changelog Modal (updates.js) ----
     '📜 PATCH NOTES & CHANGELOG': { 'pt-BR': '📜 NOTAS DA ATUALIZAÇÃO & CHANGELOG', es: '📜 NOTAS DEL PARCHE Y CHANGELOG' },
     '🔄 Hard Refresh': { 'pt-BR': '🔄 Atualizar Agora', es: '🔄 Actualizar Ahora' },

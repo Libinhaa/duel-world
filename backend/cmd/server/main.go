@@ -145,9 +145,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221b",
+			"version":    "20261221c",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221c",
+					"date":    "2026-12-20",
+					"title":   "UI Copy Simplification & Declutter Pass",
+					"items": []string{
+						"Removed internal technical jargon (WebSocket, Version 1.0 gating, card-count taglines) and shortened redundant banner kickers across all game modes",
+						"Updated trade currency hint from legacy CP to Dust",
+					},
+				},
 				{
 					"version": "20261221b",
 					"date":    "2026-12-20",
