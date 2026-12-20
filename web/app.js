@@ -283,8 +283,8 @@ document.querySelectorAll('.side-btn').forEach(btn => {
 document.getElementById('dockDeckBtn').onclick = () => switchTab('decks');
 document.getElementById('dockCardsBtn').onclick = () => switchTab('collection');
 document.getElementById('dockQuestsBtn').onclick = () => switchTab('missions');
-document.getElementById('dockAutoText')?.addEventListener('click', () => switchTab('arena'));
-document.getElementById('dockAutoBtn')?.addEventListener('click', () => switchTab('arena'));
+document.getElementById('dockAutoText')?.addEventListener('click', () => switchTab('farm'));
+document.getElementById('dockAutoBtn')?.addEventListener('click', () => switchTab('farm'));
 document.getElementById('dockAutoToggleBtn')?.addEventListener('click', async () => {
   try {
     if (bgArenaAuto.running) {
@@ -1542,7 +1542,7 @@ async function checkResumeActiveDuel() {
     if (!res || !res.duel || res.duel.finished) return;
     manualState = res.duel;
     matchPaused = false;
-    if (typeof switchTab === 'function') switchTab('arena');
+    if (typeof switchTab === 'function') switchTab('farm');
     if (typeof renderManualBoard === 'function') renderManualBoard(res.duel);
     const lang = window.DW_I18N ? window.DW_I18N.getLang() : 'en';
     if (res.auto_mode) {

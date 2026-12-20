@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221z",
+			"version":    "20261222a",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222a",
+					"date":    "2026-12-20",
+					"title":   "Fixed Arena Tab Shortcut in Bottom Bar",
+					"items": []string{
+						"Fixed bottom bar Arena/AUTO buttons and duel resume helper to switch to the real Duel Arena tab ('farm') instead of non-existent 'arena'",
+					},
+				},
 				{
 					"version": "20261221z",
 					"date":    "2026-12-20",
