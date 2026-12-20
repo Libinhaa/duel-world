@@ -203,12 +203,15 @@
       playSFX('turnChange');
       if (typeof window.handoffArenaAutoToBg === 'function') await window.handoffArenaAutoToBg();
       const { duel } = await api('/pve/tower/duel', 'POST', {});
-      if (typeof switchTab === 'function') switchTab('farm');
+      if (typeof window.openFloatingDuel === 'function') {
+        window.openFloatingDuel(`🗼 Torre do Milênio — Andar ${duel.tower_floor} • ${duel.opponent_name}`);
+      } else if (typeof switchTab === 'function') {
+        switchTab('farm');
+      }
       document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
       const logEl = document.getElementById('duelLog');
       if (logEl) logEl.textContent = '';
       renderManualBoard(duel);
-      document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       toast(`🗼 Floor ${duel.tower_floor} duel started vs ${duel.opponent_name}!`);
     } catch (e) { playSFX('error'); toast(e.message); }
   });
@@ -299,12 +302,15 @@
       playSFX('turnChange');
       if (typeof window.handoffArenaAutoToBg === 'function') await window.handoffArenaAutoToBg();
       const { duel } = await api('/pve/raid/duel', 'POST', {});
-      if (typeof switchTab === 'function') switchTab('farm');
+      if (typeof window.openFloatingDuel === 'function') {
+        window.openFloatingDuel(`👹 Shadow Boss Raid • ${duel.opponent_name}`);
+      } else if (typeof switchTab === 'function') {
+        switchTab('farm');
+      }
       document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
       const logEl = document.getElementById('duelLog');
       if (logEl) logEl.textContent = '';
       renderManualBoard(duel);
-      document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       toast(`👹 Shadow Boss Raid duel started vs ${duel.opponent_name}! Deal max damage!`);
     } catch (e) { playSFX('error'); toast(e.message); }
   });
@@ -342,13 +348,16 @@
           try {
             playSFX('turnChange');
             if (typeof window.handoffArenaAutoToBg === 'function') await window.handoffArenaAutoToBg();
-            if (typeof switchTab === 'function') switchTab('farm');
+            const { duel } = await api(`/pve/puzzles/${p.id}/start`, 'POST', {});
+            if (typeof window.openFloatingDuel === 'function') {
+              window.openFloatingDuel(`🧩 Puzzle #${idx + 1} • ${p.title || 'Lethal Challenge'}`);
+            } else if (typeof switchTab === 'function') {
+              switchTab('farm');
+            }
             document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
             const dl = document.getElementById('duelLog');
             if (dl) dl.textContent = '';
-            const { duel } = await api(`/pve/puzzles/${p.id}/start`, 'POST', {});
             renderManualBoard(duel);
-            document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             toast(`🧩 Puzzle #${idx + 1} loaded on the Duel Playmat — win this turn!`);
           } catch (e) { playSFX('error'); toast(e.message); }
         };

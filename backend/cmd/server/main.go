@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222b",
+			"version":    "20261222c",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222c",
+					"date":    "2026-12-20",
+					"title":   "Dedicated Floating Duel Window for Tower, Raid & Puzzles",
+					"items": []string{
+						"Added web/floating_duel.js: Tower, Raid, and Puzzle duels now open in their own draggable, minimizable floating Duel Board window instead of kicking you out of your current tab",
+						"Arena AUTO keeps running uninterrupted in the background while you duel inside the floating window",
+					},
+				},
 				{
 					"version": "20261222b",
 					"date":    "2026-12-20",
