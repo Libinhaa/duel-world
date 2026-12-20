@@ -717,6 +717,38 @@ func (s *Service) loadNPCDeck(ctx context.Context, archetype string, tier int) [
 			}
 		}
 	}
+	if s.db != nil {
+		// Pull a real 40-card Season 1 monster pool so Raid & Tower bosses always play full decks with artwork
+		rows, err := s.db.Query(ctx, `
+			SELECT DISTINCT c.id, c.name, COALESCE(c.name_pt,''), COALESCE(c.name_es,''), c.card_type,
+			       COALESCE(c.atk, 0), COALESCE(c.def, 0), COALESCE(c.level, 0),
+			       COALESCE(c.archetype,''), COALESCE(c.description,''), COALESCE(c.description_pt,''), COALESCE(c.description_es,''),
+			       COALESCE(c.image_url_small,'')
+			FROM cards c
+			JOIN card_set_membership csm ON csm.card_id = c.id
+			JOIN editions e ON e.set_name = csm.set_name
+			WHERE e.is_unlocked = TRUE
+			  AND c.card_type ILIKE '%Monster%'
+			  AND c.card_type NOT ILIKE '%Fusion%' AND c.card_type NOT ILIKE '%Synchro%'
+			  AND c.card_type NOT ILIKE '%XYZ%' AND c.card_type NOT ILIKE '%Link%'
+			  AND c.atk IS NOT NULL
+			  AND c.level BETWEEN 1 AND 8
+			ORDER BY RANDOM() LIMIT 40`)
+		if err == nil {
+			var pool []duelCard
+			for rows.Next() {
+				var c duelCard
+				if rows.Scan(&c.ID, &c.Name, &c.NamePT, &c.NameES, &c.CardType, &c.ATK, &c.DEF, &c.Level,
+					&c.Archetype, &c.Desc, &c.DescPT, &c.DescES, &c.ImageURL) == nil {
+					pool = append(pool, c)
+				}
+			}
+			rows.Close()
+			if len(pool) >= 10 {
+				return pool
+			}
+		}
+	}
 	baseATK := 1200 + tier*300
 	return []duelCard{
 		{Name: "Shadow Soldier", CardType: "Normal Monster", ATK: baseATK, DEF: baseATK - 200, Level: 4},
