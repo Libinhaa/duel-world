@@ -183,9 +183,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261221t",
+			"version":    "20261221u",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261221u",
+					"date":    "2026-12-20",
+					"title":   "Full PT-BR & ES Confirmation Pop-ups",
+					"items": []string{
+						"Translated every action confirmation and prompt modal (Market, Trades, Shop, Guild, Passes, Disenchant, Foil Evolution, Crafting, Decks & Live PvP) into PT-BR and ES",
+						"Fixed dwPrompt confirm button label to also pass through the translation layer",
+					},
+				},
 				{
 					"version": "20261221t",
 					"date":    "2026-12-20",

@@ -80,7 +80,7 @@ function dwPrompt({ title = 'Enter Value', message = '', label = '', defaultValu
   inp.type = inputType;
   inp.value = defaultValue;
   wrap.classList.remove('hidden');
-  document.getElementById('dwConfirmOkBtn').textContent = okLabel;
+  document.getElementById('dwConfirmOkBtn').textContent = tr(okLabel);
   modal.classList.remove('hidden');
   setTimeout(() => { inp.focus(); inp.select(); }, 20);
   return new Promise(resolve => {
