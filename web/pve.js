@@ -1,6 +1,12 @@
 // ==================== EXCLUSIVE GAME MODES HUB (CAMPAIGN, MILLENNIUM TOWER, SHADOW RAID, PUZZLES) ====================
 (function () {
   const $ = (id) => document.getElementById(id);
+  const pt = (en, br, es) => {
+    const lang = (window.getLang ? window.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+    if (lang.startsWith('pt')) return br;
+    if (lang.startsWith('es')) return es;
+    return en;
+  };
 
   let campaignCache = [];
   let campaignTierFilter = 'all';
@@ -30,7 +36,7 @@
 
     box.innerHTML = '';
     if (!filtered.length) {
-      box.innerHTML = '<div class="chamfer-panel muted" style="grid-column:1/-1;text-align:center;padding:26px;">No guardians match the current filter.</div>';
+      box.innerHTML = `<div class="chamfer-panel muted" style="grid-column:1/-1;text-align:center;padding:26px;">${pt('No guardians match the current filter.', 'Nenhum guardião corresponde ao filtro atual.', 'Ningún guardián coincide con el filtro actual.')}</div>`;
       return;
     }
 
@@ -56,17 +62,17 @@
         </div>
         <div style="margin:8px 0 10px;">
           <div class="row-between" style="font-size:0.71rem;margin-bottom:3px;">
-            <span class="muted">Wins: <strong>${sz.total_wins}</strong></span>
+            <span class="muted">${pt('Wins', 'Vitórias', 'Victorias')}: <strong>${sz.total_wins}</strong></span>
             <span class="muted">UR Pity: <strong>${sz.pity_counter}/10</strong></span>
           </div>
           <div class="pity-track"><div class="pity-fill" style="width:${pityPct}%;"></div></div>
         </div>
         <div class="row-between" style="gap:6px;flex-wrap:wrap;margin-top:auto;">
-          <button class="btn-cyan sm duel-now-btn">⚔️ Duel in Arena</button>
+          <button class="btn-cyan sm duel-now-btn">⚔️ ${pt('Duel in Arena', 'Duelar na Arena', 'Duelo en Arena')}</button>
           <div class="btn-row">
             ${bestSweepDiff
-              ? `<button class="btn-gold sm sweep-1-btn">⚡ Sweep 1x</button><button class="btn-ghost sm sweep-3-btn">⚡ 3x</button>`
-              : '<span class="muted" style="font-size:0.7rem;">3★ unlocks Sweep</span>'}
+              ? `<button class="btn-gold sm sweep-1-btn">⚡ ${pt('Sweep 1x', 'Varrer 1x', 'Barrido 1x')}</button><button class="btn-ghost sm sweep-3-btn">⚡ 3x</button>`
+              : `<span class="muted" style="font-size:0.7rem;">${pt('3★ unlocks Sweep', '3★ libera Varrer', '3★ desbloquea Barrido')}</span>`}
           </div>
         </div>
       `;
@@ -145,13 +151,13 @@
       $('towerBossInfo').innerHTML = `
         <div class="row-between" style="flex-wrap:wrap;gap:6px;">
           <strong class="cinzel" style="font-size:1.02rem;color:${t.is_boss_floor ? 'var(--gold-bright)' : 'var(--cyan)'};">
-            ${t.is_boss_floor ? '👑 BOSS FLOOR ' + t.current_floor + ': ' : '⚔️ FLOOR ' + t.current_floor + ': '}${escapeHtml(t.floor_boss)}
+            ${t.is_boss_floor ? pt('👑 BOSS FLOOR ', '👑 ANDAR CHEFE ', '👑 PISO JEFE ') + t.current_floor + ': ' : pt('⚔️ FLOOR ', '⚔️ ANDAR ', '⚔️ PISO ') + t.current_floor + ': '}${escapeHtml(t.floor_boss)}
           </strong>
-          ${t.is_boss_floor ? '<span class="pve-pill hot">🏛️ SANCTUARY + SC REWARD</span>' : '<span class="pve-pill">Standard Floor</span>'}
+          ${t.is_boss_floor ? `<span class="pve-pill hot">🏛️ ${pt('SANCTUARY + SC REWARD', 'SANTUÁRIO + SC', 'SANTUARIO + SC')}</span>` : `<span class="pve-pill">${pt('Standard Floor', 'Andar Padrão', 'Piso Estándar')}</span>`}
         </div>
         <div class="muted" style="margin-top:6px;font-size:0.82rem;">
-          Active Floor Modifier: <strong style="color:#f8fafc;">${escapeHtml(t.floor_modifier)}</strong>
-          ${t.active_blessing ? ` • Active Blessing: <strong style="color:var(--green)">+250 ATK (${t.blessing_floors_left}F left)</strong>` : ''}
+          ${pt('Active Floor Modifier', 'Modificador do Andar', 'Modificador del Piso')}: <strong style="color:#f8fafc;">${escapeHtml(t.floor_modifier)}</strong>
+          ${t.active_blessing ? ` • ${pt('Active Blessing', 'Bênção Ativa', 'Bendición Activa')}: <strong style="color:var(--green)">+250 ATK (${t.blessing_floors_left}F)</strong>` : ''}
         </div>
       `;
     }
@@ -250,9 +256,9 @@
     const msBox = $('raidMilestonesRow');
     if (msBox) {
       const tiers = [
-        { tier: 1, dmg: 5000, title: 'Bronze Shadow Chest', reward: '+25 SC • +2 Shadow Essence' },
-        { tier: 2, dmg: 15000, title: 'Silver Shadow Chest', reward: '+50 SC • +5 Shadow Essence' },
-        { tier: 3, dmg: 25000, title: 'Millennium Boss Chest', reward: '+100 SC • +10 Shadow Essence' },
+        { tier: 1, dmg: 5000, title: pt('Bronze Shadow Chest', 'Baú Sombrio de Bronze', 'Cofre Sombrío de Bronce'), reward: '+25 SC • +2 Shadow Essence' },
+        { tier: 2, dmg: 15000, title: pt('Silver Shadow Chest', 'Baú Sombrio de Prata', 'Cofre Sombrío de Plata'), reward: '+50 SC • +5 Shadow Essence' },
+        { tier: 3, dmg: 25000, title: pt('Millennium Boss Chest', 'Baú Chefe do Milênio', 'Cofre Jefe del Milenio'), reward: '+100 SC • +10 Shadow Essence' },
       ];
       msBox.innerHTML = tiers.map(m => {
         const done = claimed.has(m.tier) || r.my_total_damage >= m.dmg;
@@ -260,7 +266,7 @@
           <div class="raid-milestone-card ${done ? 'claimed' : ''}">
             <div class="row-between">
               <strong style="color:${done ? 'var(--green)' : 'var(--gold-bright)'};">${done ? '✅' : '🎁'} ${m.dmg.toLocaleString()} DMG</strong>
-              <span class="pve-pill ${done ? 'ok' : ''}">${done ? 'OPENED' : 'LOCKED'}</span>
+              <span class="pve-pill ${done ? 'ok' : ''}">${done ? pt('OPENED', 'ABERTO', 'ABIERTO') : pt('LOCKED', 'BLOQUEADO', 'BLOQUEADO')}</span>
             </div>
             <div style="font-size:0.8rem;font-weight:600;margin-top:4px;">${m.title}</div>
             <div class="muted" style="font-size:0.74rem;margin-top:2px;">${m.reward}</div>

@@ -142,9 +142,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220v",
+			"version":    "20261220w",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261220w",
+					"date":    "2026-12-20",
+					"title":   "PvE Mode Localization (EN / PT-BR / ES)",
+					"items": []string{
+						"Added EN / PT-BR / ES translations for Campaign Mastery, Quick-Sweep, Millennium Tower & Shadow Boss Raid UI in pve.js",
+					},
+				},
 				{
 					"version": "20261220v",
 					"date":    "2026-12-20",
