@@ -114,7 +114,14 @@ func main() {
 		AllowMethods: "GET,POST,PUT,DELETE,OPTIONS",
 		AllowHeaders: "Origin,Content-Type,Authorization,X-Device-Fingerprint",
 	}))
-	app.Use(limiter.New(limiter.Config{Max: 120, Expiration: time.Minute}))
+	app.Use(limiter.New(limiter.Config{
+		Max:        240,
+		Expiration: time.Minute,
+		Next: func(c *fiber.Ctx) bool {
+			p := c.Path()
+			return p == "/health" || p == "/api/v1/version"
+		},
+	}))
 
 	app.Get("/health", func(c *fiber.Ctx) error {
 		pingCtx, cancel := context.WithTimeout(c.Context(), 2*time.Second)
@@ -135,9 +142,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261220q",
+			"version":    "20261220r",
 			"build_date": "2026-12-20",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261220r",
+					"date":    "2026-12-20",
+					"title":   "Server Concurrency & Performance Optimizations",
+					"items": []string{
+						"Added 30s bounded in-memory ban-status cache in JWTAuth to cut redundant DB queries per authenticated request",
+						"Expanded Postgres connection pool to 25 max connections with jittered lifetimes while keeping scale-to-zero idle behavior",
+						"Excluded /health and /api/v1/version from the global rate limiter and doubled per-IP quota to 240 req/min for shared NAT/Wi-Fi players",
+					},
+				},
 				{
 					"version": "20261220q",
 					"date":    "2026-12-20",

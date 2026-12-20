@@ -15,10 +15,11 @@ func NewPostgres(dsn string) (*pgxpool.Pool, error) {
 		return nil, err
 	}
 	// Serverless-friendly pool defaults (allows Neon / Supabase free-tier DBs to scale to zero when idle)
-	cfg.MaxConns = 15
+	cfg.MaxConns = 25
 	cfg.MinConns = 0
 	cfg.MaxConnIdleTime = 4 * time.Minute
 	cfg.MaxConnLifetime = 30 * time.Minute
+	cfg.MaxConnLifetimeJitter = 2 * time.Minute
 
 	// Compatibility with PgBouncer / Neon "-pooler" / Supabase ":6543" transaction poolers
 	dsnLower := strings.ToLower(dsn)

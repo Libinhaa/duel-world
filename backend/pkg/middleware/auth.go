@@ -2,11 +2,66 @@ package middleware
 
 import (
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
+
+const (
+	banCacheTTL     = 30 * time.Second
+	banCacheMaxSize = 4096
+)
+
+type banCacheEntry struct {
+	isBanned  bool
+	expiresAt time.Time
+}
+
+var (
+	banCacheMu sync.RWMutex
+	banCache   = make(map[string]banCacheEntry)
+)
+
+// InvalidateBanCache immediately evicts a cached account ban status entry.
+func InvalidateBanCache(accountID string) {
+	banCacheMu.Lock()
+	delete(banCache, accountID)
+	banCacheMu.Unlock()
+}
+
+func getCachedBanStatus(accountID string) (isBanned bool, ok bool) {
+	now := time.Now()
+	banCacheMu.RLock()
+	entry, exists := banCache[accountID]
+	banCacheMu.RUnlock()
+	if !exists || now.After(entry.expiresAt) {
+		return false, false
+	}
+	return entry.isBanned, true
+}
+
+func setCachedBanStatus(accountID string, isBanned bool) {
+	now := time.Now()
+	banCacheMu.Lock()
+	if len(banCache) >= banCacheMaxSize {
+		for k, v := range banCache {
+			if now.After(v.expiresAt) {
+				delete(banCache, k)
+			}
+		}
+		if len(banCache) >= banCacheMaxSize {
+			clear(banCache)
+		}
+	}
+	banCache[accountID] = banCacheEntry{
+		isBanned:  isBanned,
+		expiresAt: now.Add(banCacheTTL),
+	}
+	banCacheMu.Unlock()
+}
 
 type Claims struct {
 	AccountID string `json:"account_id"`
@@ -40,8 +95,14 @@ func JWTAuth(secret string, db ...*pgxpool.Pool) fiber.Handler {
 			return fiber.ErrUnauthorized
 		}
 		if pool != nil {
-			var isBanned bool
-			if err := pool.QueryRow(c.Context(), `SELECT is_banned FROM accounts WHERE id = $1`, claims.AccountID).Scan(&isBanned); err != nil || isBanned {
+			isBanned, cached := getCachedBanStatus(claims.AccountID)
+			if !cached {
+				if err := pool.QueryRow(c.Context(), `SELECT is_banned FROM accounts WHERE id = $1`, claims.AccountID).Scan(&isBanned); err != nil {
+					return fiber.ErrUnauthorized
+				}
+				setCachedBanStatus(claims.AccountID, isBanned)
+			}
+			if isBanned {
 				return fiber.ErrUnauthorized
 			}
 		}
