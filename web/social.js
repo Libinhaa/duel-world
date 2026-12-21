@@ -710,7 +710,7 @@
             : `<span class="pve-pill">${t.damage_target.toLocaleString()} DMG</span>`;
         return `
           <div class="list-item" style="padding:6px 10px;font-size:0.78rem;">
-            <div><strong>${escapeHtml(t.label)}</strong><div class="muted" style="font-size:0.72rem;">+${t.reward_dp} DP • +${t.reward_sc} SC • +${t.reward_ess} ESS</div></div>
+            <div><strong>${escapeHtml(t.label)}</strong><div class="muted" style="font-size:0.72rem;">+${t.reward_dp} DP • +${t.reward_sc} SC</div></div>
             ${btn}
           </div>
         `;
@@ -737,7 +737,7 @@
           try {
             const { chest } = await api('/social/guild-raid/claim', 'POST', { tier_dmg: Number(el.dataset.claimGr) });
             playSFX('victory');
-            toast(`🎁 Claimed ${chest.label}! +${chest.reward_dp} DP, +${chest.reward_sc} SC, +${chest.reward_ess} ESS`);
+            toast(`🎁 Claimed ${chest.label}! +${chest.reward_dp} DP, +${chest.reward_sc} SC`);
             refreshHUD();
             loadGuildRaidCoop();
             loadActivityFeed();

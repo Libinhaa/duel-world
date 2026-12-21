@@ -47,7 +47,7 @@
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('AUTO BG Speed', 'Velocidade AUTO BG', 'Velocidad AUTO BG')}</td><td style="text-align:center;" class="muted">850ms</td><td style="text-align:center;color:#4ade80;font-weight:700;">500ms</td></tr>
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('DP & XP Bonus', 'Bônus de DP e XP', 'Bono de DP y XP')}</td><td style="text-align:center;" class="muted">+0%</td><td style="text-align:center;color:#4ade80;font-weight:700;">+30% DP • +35% XP</td></tr>
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('Card Drop & Boost Discount', 'Drop & Desconto em Boosts', 'Drop y Descuento Boosts')}</td><td style="text-align:center;" class="muted">—</td><td style="text-align:center;color:#4ade80;font-weight:700;">+20% Drop • -20% SC</td></tr>
-              <tr><td style="padding:5px 4px;">${L('Daily VIP Gift', 'Resgate Diário VIP', 'Regalo Diario VIP')}</td><td style="text-align:center;" class="muted">—</td><td style="text-align:center;color:var(--gold-bright);font-weight:700;">150 DP • 10 SC • 50 Dust • 2 Ess.</td></tr>
+              <tr><td style="padding:5px 4px;">${L('Daily VIP Gift', 'Resgate Diário VIP', 'Regalo Diario VIP')}</td><td style="text-align:center;" class="muted">—</td><td style="text-align:center;color:var(--gold-bright);font-weight:700;">150 DP • 10 SC • 50 Dust</td></tr>
             </tbody>
           </table>
         </div>
@@ -134,9 +134,9 @@
       const r = await api('/vip/daily-claim', 'POST', {});
       playSFX('victory');
       toast(L(
-        `🎁 VIP Gift: +${r.dp_awarded} DP, +${r.sc_awarded} SC, +50 Dust & +2 Ess.!`,
-        `🎁 Presente VIP: +${r.dp_awarded} DP, +${r.sc_awarded} SC, +50 Dust e +2 Ess.!`,
-        `🎁 Regalo VIP: +${r.dp_awarded} DP, +${r.sc_awarded} SC, +50 Dust y +2 Ess.!`
+        `🎁 VIP Gift: +${r.dp_awarded} DP, +${r.sc_awarded} SC & +50 Dust!`,
+        `🎁 Presente VIP: +${r.dp_awarded} DP, +${r.sc_awarded} SC e +50 Dust!`,
+        `🎁 Regalo VIP: +${r.dp_awarded} DP, +${r.sc_awarded} SC y +50 Dust!`
       ));
       renderVIPCenter(r.vip);
       refreshHUD();

@@ -222,7 +222,6 @@
           <div class="off-stat"><small>Duel Points</small><strong>+${Number(r.duel_points || 0).toLocaleString()}</strong></div>
           <div class="off-stat"><small>XP</small><strong>+${Number(r.duelist_xp || 0).toLocaleString()}</strong></div>
           <div class="off-stat"><small>Card Dust</small><strong>+${Number(r.card_dust || 0).toLocaleString()}</strong></div>
-          <div class="off-stat"><small>Shadow Ess.</small><strong>+${Number(r.shadow_essence || 0).toLocaleString()}</strong></div>
         </div>
         ${r.leveled_up ? `<div style="color:#4ade80;text-align:center;font-weight:700;font-size:0.86rem;">🎉 ${tr('Level Up!', 'Subiu de Nível!', '¡Subiste de Nivel!')} Lv.${r.new_duelist_level}</div>` : ''}
         ${cardsHtml}
@@ -273,7 +272,6 @@
         <div class="off-stat"><small>Duel Points</small><strong>${Number(p.duel_points || 0).toLocaleString()}</strong></div>
         <div class="off-stat"><small>XP</small><strong>${Number(p.duelist_xp || 0).toLocaleString()}</strong></div>
         <div class="off-stat"><small>Card Dust</small><strong>${Number(p.card_dust || 0).toLocaleString()}</strong></div>
-        <div class="off-stat"><small>Shadow Ess.</small><strong>${Number(p.shadow_essence || 0).toLocaleString()}</strong></div>
         <div class="off-stat"><small>${tr('Cards', 'Cartas', 'Cartas')}</small><strong>${p.guaranteed_cards || 0} <span style="font-size:0.7rem;color:#a99f8b;">(${p.next_card_pct || 0}%)</span></strong></div>
       </div>
       ${rt.dp_per_hour ? `<div style="font-size:0.74rem;color:#a99f8b;text-align:center;">${tr('Rates:', 'Taxas:', 'Tasas:')} ${rt.dp_per_hour} DP/h • ${rt.xp_per_hour} XP/h • ${rt.dust_per_hour} Dust/h</div>` : ''}

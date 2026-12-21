@@ -15,9 +15,9 @@
       bg: 'linear-gradient(120deg, rgba(14,116,144,0.48), rgba(15,12,8,0.96) 58%, rgba(56,189,248,0.18))',
       title: { en: 'Time Warp (2h)', pt: 'Salto Temporal (2h)', es: 'Salto Temporal (2h)' },
       sub: {
-        en: 'Instantly claim 2 hours of Duel Points, Dust, Shadow Essence & XP scaled by your VIP tier.',
-        pt: 'Resgate na hora 2 horas de Duel Points, Dust, Shadow Essence e XP escalados pelo seu nível VIP.',
-        es: 'Reclama al instante 2 horas de Duel Points, Dust, Esencia Sombría y XP según tu nivel VIP.',
+        en: 'Instantly claim 2 hours of Duel Points, Dust & XP scaled by your VIP tier.',
+        pt: 'Resgate na hora 2 horas de Duel Points, Dust e XP escalados pelo seu nível VIP.',
+        es: 'Reclama al instante 2 horas de Duel Points, Dust y XP según tu nivel VIP.',
       },
     },
     {
@@ -71,9 +71,9 @@
       bg: 'linear-gradient(120deg, rgba(154,52,18,0.46), rgba(15,12,8,0.96) 58%, rgba(251,146,60,0.18))',
       title: { en: 'Duelist Supply Chest', pt: 'Baú do Duelista', es: 'Cofre del Duelista' },
       sub: {
-        en: 'Instant power bundle: +3,000 DP, +350 Card Dust & +10 Shadow Essence.',
-        pt: 'Pacote completo de recursos: +3.000 DP, +350 Card Dust e +10 Shadow Essence.',
-        es: 'Paquete completo: +3.000 DP, +350 Card Dust y +10 Shadow Essence.',
+        en: 'Instant power bundle: +3,000 DP & +350 Card Dust.',
+        pt: 'Pacote completo de recursos: +3.000 DP e +350 Card Dust.',
+        es: 'Paquete completo: +3.000 DP y +350 Card Dust.',
       },
     },
   ];

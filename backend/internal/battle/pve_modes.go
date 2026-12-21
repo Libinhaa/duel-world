@@ -480,7 +480,7 @@ func (s *Service) FightTowerFloor(ctx context.Context, accountID string) (*Tower
 		dp = int64(250 + curFloor*35)
 		if curFloor%5 == 0 {
 			sc = 20
-			ess = 2
+			ess = 0
 			pendingSanc = true
 		}
 		if curFloor > bestFloor {
@@ -528,7 +528,7 @@ func (s *Service) FightTowerFloor(ctx context.Context, accountID string) (*Tower
 
 	tStatus, _ := s.GetTowerStatus(ctx, accountID)
 	summary := fmt.Sprintf("🗼 Cleared Floor %d vs %s! Carry-over LP: %d (+%d DP%s)", cleared, oppName, pLP, dp,
-		map[bool]string{true: fmt.Sprintf(", +%d SC, +%d Essence — Sanctuary unlocked!", sc, ess), false: ""}[sc > 0])
+		map[bool]string{true: fmt.Sprintf(", +%d SC — Sanctuary unlocked!", sc), false: ""}[sc > 0])
 	if !won {
 		summary = fmt.Sprintf("💀 Defeated on Floor %d by %s! Run reset to Floor 1 (Best: F%d).", cleared, oppName, bestFloor)
 	}
@@ -1104,9 +1104,9 @@ func (s *Service) AttackBossRaid(ctx context.Context, accountID string) (*BossRa
 		ess  int64
 		lbl  string
 	}{
-		{1, 5000, 25, 2, "Tier 1 Chest (5,000 Dmg): +25 SC, +2 Shadow Essence"},
-		{2, 15000, 50, 5, "Tier 2 Chest (15,000 Dmg): +50 SC, +5 Shadow Essence"},
-		{3, 25000, 100, 10, "Tier 3 Boss Slain (25,000 Dmg): +100 SC, +10 Shadow Essence"},
+		{1, 5000, 25, 0, "Tier 1 Chest (5,000 Dmg): +25 SC"},
+		{2, 15000, 50, 0, "Tier 2 Chest (15,000 Dmg): +50 SC"},
+		{3, 25000, 100, 0, "Tier 3 Boss Slain (25,000 Dmg): +100 SC"},
 	}
 	for _, m := range milestones {
 		if newTotal >= m.dmg {

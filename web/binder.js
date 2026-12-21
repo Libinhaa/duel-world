@@ -386,8 +386,8 @@
           e.stopPropagation();
           const btn = e.currentTarget;
           const ok = await dwConfirm({
-            title: 'Evolução Foil (Consome Duplicatas)',
-            message: `Consumir permanentemente ${ne.copies_to_burn} duplicata(s) de ${c.name} + ${ne.essence_cost} Essência Sombria + ${ne.dp_cost} DP para evoluir para ${ne.tier_name} (+${ne.next_foil_level * 5}% ATK)?`,
+            title: 'Evolução de Carta (Consome Duplicatas)',
+            message: `Consumir permanentemente ${ne.copies_to_burn} duplicata(s) de ${c.name} + ${ne.dp_cost} DP para evoluir?`,
             okLabel: `Evoluir → ${ne.tier_name}`,
           });
           if (!ok) return;
@@ -409,7 +409,7 @@
         const sel = $('dpListCardSelect');
         if (sel) sel.value = String(pc.card_id);
         $('dpListPrice')?.focus();
-        toast(`Selecionada ${c.name} — escolha a moeda (DP, SC, CP, ESS) e o preço para anunciar!`);
+        toast(`Selecionada ${c.name} — escolha a moeda (DP, SC, CP) e o preço para anunciar!`);
       };
 
       el.onclick = (e) => {

@@ -98,25 +98,25 @@ func DisenchantDustForRarity(r RarityTier) int64 {
 	}
 }
 
-// CraftCostForRarity returns the multi-resource cost (Dust + Shadow Essence + DP)
+// CraftCostForRarity returns the resource cost (Dust + DP)
 // required to forge 1 tradeable copy of a card of the given rarity.
 // Establishes a strong economic price floor so pulled cards remain valuable on the Player Market.
 func CraftCostForRarity(r RarityTier) CraftCost {
 	switch r {
 	case RaritySecretRare:
-		return CraftCost{Rarity: RaritySecretRare, Dust: 1800, Essence: 30, DP: 5000}
+		return CraftCost{Rarity: RaritySecretRare, Dust: 1800, Essence: 0, DP: 5000}
 	case RarityUltraRare:
-		return CraftCost{Rarity: RarityUltraRare, Dust: 900, Essence: 15, DP: 2500}
+		return CraftCost{Rarity: RarityUltraRare, Dust: 900, Essence: 0, DP: 2500}
 	case RaritySuperRare:
-		return CraftCost{Rarity: RaritySuperRare, Dust: 400, Essence: 6, DP: 1000}
+		return CraftCost{Rarity: RaritySuperRare, Dust: 400, Essence: 0, DP: 1000}
 	case RarityRare:
-		return CraftCost{Rarity: RarityRare, Dust: 160, Essence: 2, DP: 400}
+		return CraftCost{Rarity: RarityRare, Dust: 160, Essence: 0, DP: 400}
 	default:
 		return CraftCost{Rarity: RarityCommon, Dust: 60, Essence: 0, DP: 150}
 	}
 }
 
-// FoilEvolutionSpecFor returns the duplicate-burning & currency sink required to upgrade
+// FoilEvolutionSpecFor returns the duplicate-burning & DP sink required to upgrade
 // a card from currentFoil -> currentFoil+1 (returns nil if already maxed at Foil 5).
 func FoilEvolutionSpecFor(currentFoil int) *FoilEvolutionSpec {
 	if currentFoil < 0 || currentFoil >= maxFoilLevel {
@@ -124,11 +124,11 @@ func FoilEvolutionSpecFor(currentFoil int) *FoilEvolutionSpec {
 	}
 	next := currentFoil + 1
 	specs := map[int]FoilEvolutionSpec{
-		1: {NextFoilLevel: 1, TierName: foilTierNames[1], CopiesToBurn: 1, MinOwned: 2, EssenceCost: 5, DPCost: 250},
-		2: {NextFoilLevel: 2, TierName: foilTierNames[2], CopiesToBurn: 1, MinOwned: 2, EssenceCost: 10, DPCost: 500},
-		3: {NextFoilLevel: 3, TierName: foilTierNames[3], CopiesToBurn: 2, MinOwned: 3, EssenceCost: 20, DPCost: 1000},
-		4: {NextFoilLevel: 4, TierName: foilTierNames[4], CopiesToBurn: 2, MinOwned: 3, EssenceCost: 35, DPCost: 2000},
-		5: {NextFoilLevel: 5, TierName: foilTierNames[5], CopiesToBurn: 3, MinOwned: 4, EssenceCost: 50, DPCost: 4000},
+		1: {NextFoilLevel: 1, TierName: foilTierNames[1], CopiesToBurn: 1, MinOwned: 2, EssenceCost: 0, DPCost: 250},
+		2: {NextFoilLevel: 2, TierName: foilTierNames[2], CopiesToBurn: 1, MinOwned: 2, EssenceCost: 0, DPCost: 500},
+		3: {NextFoilLevel: 3, TierName: foilTierNames[3], CopiesToBurn: 2, MinOwned: 3, EssenceCost: 0, DPCost: 1000},
+		4: {NextFoilLevel: 4, TierName: foilTierNames[4], CopiesToBurn: 2, MinOwned: 3, EssenceCost: 0, DPCost: 2000},
+		5: {NextFoilLevel: 5, TierName: foilTierNames[5], CopiesToBurn: 3, MinOwned: 4, EssenceCost: 0, DPCost: 4000},
 	}
 	sp := specs[next]
 	return &sp

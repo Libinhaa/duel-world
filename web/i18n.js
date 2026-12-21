@@ -453,9 +453,9 @@
       es: 'ASCENSO DE RESISTENCIA • LP ACUMULADO • BENDICIONES DEL SANTUARIO',
     },
     '🗼 MILLENNIUM TOWER': { 'pt-BR': '🗼 TORRE DO MILÊNIO', es: '🗼 TORRE DEL MILENIO' },
-    'Ascend 50 floors with carry-over Life Points. Every 5th floor features a Boss Guardian, Soul Crystals, Shadow Essence, and a Sanctuary Blessing.': {
-      'pt-BR': 'Suba 50 andares mantendo seus Pontos de Vida. A cada 5 andares há um Chefe Guardião, Cristais da Alma, Essência das Sombras e uma Bênção do Santuário.',
-      es: 'Asciende 50 pisos conservando tus Puntos de Vida. Cada 5 pisos hay un Jefe Guardián, Cristales del Alma, Esencia de las Sombras y una Bendición del Santuario.',
+    'Ascend 50 floors with carry-over Life Points. Every 5th floor features a Boss Guardian, Soul Crystals, and a Sanctuary Blessing.': {
+      'pt-BR': 'Suba 50 andares mantendo seus Pontos de Vida. A cada 5 andares há um Chefe Guardião, Cristais da Alma e uma Bênção do Santuário.',
+      es: 'Asciende 50 pisos conservando tus Puntos de Vida. Cada 5 pisos hay un Jefe Guardián, Cristales del Alma y una Bendición del Santuario.',
     },
     'CURRENT FLOOR': { 'pt-BR': 'ANDAR ATUAL', es: 'PISO ACTUAL' },
     'PERSONAL BEST': { 'pt-BR': 'RECORDE PESSOAL', es: 'RÉCORD PERSONAL' },
@@ -472,9 +472,9 @@
     '💚 Restore +3,000 LP': { 'pt-BR': '💚 Restaurar +3.000 LP', es: '💚 Restaurar +3,000 LP' },
     '⚔️ +250 ATK (Next 3 Floors)': { 'pt-BR': '⚔️ +250 ATQ (Próx. 3 Andares)', es: '⚔️ +250 ATQ (Próx. 3 Pisos)' },
     '📜 TOWER COMBAT LOG': { 'pt-BR': '📜 REGISTRO DE COMBATE DA TORRE', es: '📜 REGISTRO DE COMBATE DE LA TORRE' },
-    'Climb all 50 floors with carry-over LP. Every 5th floor awards Soul Crystals, Shadow Essence & a Sanctuary Blessing!': {
-      'pt-BR': 'Suba todos os 50 andares com LP acumulado. A cada 5 andares ganhe Cristais da Alma, Essência das Sombras e uma Bênção do Santuário!',
-      es: 'Asciende los 50 pisos con LP acumulado. ¡Cada 5 pisos otorga Cristales del Alma, Esencia de las Sombras y una Bendición del Santuario!',
+    'Climb all 50 floors with carry-over LP. Every 5th floor awards Soul Crystals & a Sanctuary Blessing!': {
+      'pt-BR': 'Suba todos os 50 andares com LP acumulado. A cada 5 andares ganhe Cristais da Alma e uma Bênção do Santuário!',
+      es: 'Asciende los 50 pisos con LP acumulado. ¡Cada 5 pisos otorga Cristales del Alma y una Bendición del Santuario!',
     },
     '🗺️ 50-FLOOR ASCENT MAP': { 'pt-BR': '🗺️ MAPA DE ASCENSÃO (50 ANDARES)', es: '🗺️ MAPA DE ASCENSO (50 PISOS)' },
     'Boss every 5F': { 'pt-BR': 'Chefe a cada 5F', es: 'Jefe cada 5F' },
@@ -727,9 +727,9 @@
       'pt-BR': 'Taxa de anúncio 2% • Imposto de venda 5% • Nível 25+ para vender (Nível 40+ para Leilões)',
       es: 'Comisión de publicación 2% • Impuesto de venta 5% • Nivel 25+ para vender (Nivel 40+ para Subastas)',
     },
-    'Trade Cards, DP, SC, CP & ESS directly • 50 DP/card + 5% currency tax fee on completion': {
-      'pt-BR': 'Negocie Cartas, DP, SC, CP e ESS diretamente • Taxa de 50 DP/carta + 5% sobre moedas ao concluir',
-      es: 'Negocia Cartas, DP, SC, CP y ESS directamente • Comisión de 50 DP/carta + 5% sobre monedas al completar',
+    'Trade Cards, DP, SC & Dust directly • 50 DP/card + 5% currency tax fee on completion': {
+      'pt-BR': 'Negocie Cartas, DP, SC e Pó diretamente • Taxa de 50 DP/carta + 5% sobre moedas ao concluir',
+      es: 'Negocia Cartas, DP, SC y Polvo directamente • Comisión de 50 DP/carta + 5% sobre monedas al completar',
     },
     'Loading listings...': { 'pt-BR': 'Carregando anúncios...', es: 'Cargando anuncios...' },
     'No active listings match your filter.': {
@@ -1124,7 +1124,7 @@
     [/^🏰 DUELIST KINGDOM EXPEDITION$/, '🏰 EXPEDIÇÃO: REINO DOS DUELISTAS', '🏰 EXPEDICIÓN: REINO DE LOS DUELISTAS'],
     [/^🗺️ DUELIST KINGDOM SAGA — EXPEDITION ACTS \(I–V\)$/, '🗺️ SAGA REINO DOS DUELISTAS — ATOS DE EXPEDIÇÃO (I–V)', '🗺️ SAGA REINO DE LOS DUELISTAS — ACTOS DE EXPEDICIÓN (I–V)'],
     [/^Explore Pegasus's island from the S\.S\. Duelist voyage to the Castle Sanctum\. Switching regions automatically collects your accrued loot!$/, 'Explore a ilha de Pegasus da viagem no S.S. Duelist até o Santuário do Castelo. Trocar de região coleta automaticamente seus ganhos acumulados!', '¡Explora la isla de Pegasus desde el viaje en el S.S. Duelist hasta el Santuario del Castillo. Cambiar de región recoge automáticamente tu botín acumulado!'],
-    [/^No active Expedition — deploy to a Duelist Kingdom Act below to earn DP, Card Dust, Shadow Essence, XP & Cards while offline\.$/, 'Nenhuma Expedição ativa — envie para um Ato do Reino dos Duelistas abaixo para ganhar DP, Pó de Carta, Essência Sombria, XP e Cartas offline.', 'Ninguna Expedición activa — despliega en un Acto del Reino de los Duelistas abajo para ganar DP, Polvo de Carta, Esencia Sombría, XP y Cartas sin conexión.'],
+    [/^No active Expedition — deploy to a Duelist Kingdom Act below to earn DP, Card Dust, XP & Cards while offline\.$/, 'Nenhuma Expedição ativa — envie para um Ato do Reino dos Duelistas abaixo para ganhar DP, Pó de Carta, XP e Cartas offline.', 'Ninguna Expedición activa — despliega en un Acto del Reino de los Duelistas abajo para ganar DP, Polvo de Carta, XP y Cartas sin conexión.'],
     [/^🔄 SWITCH AREA$/, '🔄 TROCAR ÁREA', '🔄 CAMBIAR ÁREA'],
     [/^AFK EXPEDITION COMMAND • PASSIVE OFFLINE PROGRESSION$/, 'COMANDO DE EXPEDIÇÃO AFK • PROGRESSÃO OFFLINE PASSIVA', 'COMANDO DE EXPEDICIÓN AFK • PROGRESIÓN OFFLINE PASIVA'],
     [/^🔥 WEEKLY 2x SPOTLIGHT \(\+50% DP & 2x DROPS\)$/, '🔥 DESTAQUE SEMANAL 2x (+50% DP E 2x DROPS)', '🔥 DESTACADO SEMANAL 2x (+50% DP Y 2x DROPS)'],
@@ -1176,8 +1176,8 @@
     [/^\+(\d+) Dust$/, '+$1 Pó', '+$1 Polvo'],
     [/^Disenchant \(\+(\d+) Dust\)$/, 'Desencantar (+$1 Pó)', 'Desencantar (+$1 Polvo)'],
     [/^Disenchant 1x (.+) \((.+)\) for \+(\d+) Card Dust\? This cannot be undone\.$/, 'Desencantar 1x $1 ($2) por +$3 Pó de Carta? Isso não pode ser desfeito.', '¿Desencantar 1x $1 ($2) por +$3 Polvo de Carta? Esto no se puede deshacer.'],
-    [/^Spend (\d+) Card Dust, (\d+) Shadow Essence, and (\d+) DP to craft 1x tradeable (.+) \((.+)\)\?$/, 'Gastar $1 Pó de Carta, $2 Essência Sombria e $3 DP para forjar 1x $4 negociável ($5)?', '¿Gastar $1 Polvo de Carta, $2 Esencia Sombría y $3 DP para crear 1x $4 intercambiable ($5)?'],
-    [/^Permanently burn (\d+) duplicate\(s\) of (.+) \+ (\d+) Shadow Essence \+ (\d+) DP to evolve into (.+) \(\+(\d+)% ATK\)\?$/, 'Consumir permanentemente $1 cópia(s) de $2 + $3 Essência Sombria + $4 DP para evoluir para $5 (+$6% ATQ)?', '¿Consumir permanentemente $1 copia(s) de $2 + $3 Esencia Sombría + $4 DP para evolucionar a $5 (+$6% ATQ)?'],
+    [/^Spend (\d+) Card Dust and (\d+) DP to craft 1x tradeable (.+) \((.+)\)\?$/, 'Gastar $1 Pó de Carta e $2 DP para forjar 1x $3 negociável ($4)?', '¿Gastar $1 Polvo de Carta y $2 DP para crear 1x $3 intercambiable ($4)?'],
+    [/^Permanently burn (\d+) duplicate\(s\) of (.+) \+ (\d+) DP to evolve\?$/, 'Consumir permanentemente $1 cópia(s) de $2 + $3 DP para evoluir?', '¿Consumir permanentemente $1 copia(s) de $2 + $3 DP para evolucionar?'],
     [/^Craft \((.+)\)$/, 'Forjar ($1)', 'Crear ($1)'],
     [/^delete deck "(.+)"\? This cannot be undone\.$/i, 'Excluir o deck "$1"? Isso não pode ser desfeito.', '¿Eliminar el mazo "$1"? Esto no se puede deshacer.'],
     [/^Confirm Action$/i, 'Confirmar Ação', 'Confirmar Acción'],

@@ -41,8 +41,8 @@ func TestCraftingNeverAllowsDisenchantArbitrage(t *testing.T) {
 		if dis <= 0 || dis*6 >= cc.Dust {
 			t.Fatalf("tier %s disenchant (%d) too high relative to craft dust (%d) — risk of arbitrage", tier, dis, cc.Dust)
 		}
-		if tier != RarityCommon && cc.Essence <= 0 {
-			t.Fatalf("tier %s must require Shadow Essence as multi-resource sink: %+v", tier, cc)
+		if cc.Essence != 0 {
+			t.Fatalf("tier %s must not require Essence: %+v", tier, cc)
 		}
 		if i > 0 {
 			if cc.Dust <= prevCraft.Dust || cc.DP <= prevCraft.DP || dis <= prevDisenchant {
@@ -90,7 +90,7 @@ func TestRollPackSlotRaritiesDistribution(t *testing.T) {
 
 func TestFoilEvolutionDuplicateBurnSchedule(t *testing.T) {
 	totalBurned := 0
-	var prevEss, prevDP int64
+	var prevDP int64
 	for cur := 0; cur < maxFoilLevel; cur++ {
 		spec := FoilEvolutionSpecFor(cur)
 		if spec == nil {
@@ -103,11 +103,10 @@ func TestFoilEvolutionDuplicateBurnSchedule(t *testing.T) {
 			t.Fatalf("foil %d -> %d must require MinOwned = CopiesToBurn+1 so 1 card survives, got min=%d burn=%d",
 				cur, cur+1, spec.MinOwned, spec.CopiesToBurn)
 		}
-		if spec.EssenceCost <= prevEss || spec.DPCost <= prevDP {
-			t.Fatalf("foil %d -> %d currency sinks must strictly increase", cur, cur+1)
+		if spec.EssenceCost != 0 || spec.DPCost <= prevDP {
+			t.Fatalf("foil %d -> %d DP sink must strictly increase with zero Essence", cur, cur+1)
 		}
 		totalBurned += spec.CopiesToBurn
-		prevEss = spec.EssenceCost
 		prevDP = spec.DPCost
 	}
 	if totalBurned != 9 {

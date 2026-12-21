@@ -98,7 +98,7 @@
           const { sweep } = await api('/pve/sweep', 'POST', { subzone_id: sz.subzone_id, difficulty: bestSweepDiff, runs });
           playSFX('victory');
           const drops = (sweep.cards_dropped || []).map(c => c.name).join(', ');
-          toast(`⚡ Swept ${sz.npc_name} (${sweep.difficulty} x${runs}): +${sweep.dp_awarded} DP, +${sweep.xp_awarded} XP${sweep.shadow_essence ? `, +${sweep.shadow_essence} Essence` : ''}${drops ? ` • 🎁 ${drops}` : ''}!`);
+          toast(`⚡ Swept ${sz.npc_name} (${sweep.difficulty} x${runs}): +${sweep.dp_awarded} DP, +${sweep.xp_awarded} XP${drops ? ` • 🎁 ${drops}` : ''}!`);
           refreshHUD();
           loadPveCampaign();
         } catch (e) { playSFX('error'); toast(e.message); }
@@ -321,9 +321,9 @@
     const msBox = $('raidMilestonesRow');
     if (msBox) {
       const tiers = [
-        { tier: 1, dmg: 5000, title: pt('Bronze Shadow Chest', 'Baú Sombrio de Bronze', 'Cofre Sombrío de Bronce'), reward: '+25 SC • +2 Shadow Essence' },
-        { tier: 2, dmg: 15000, title: pt('Silver Shadow Chest', 'Baú Sombrio de Prata', 'Cofre Sombrío de Plata'), reward: '+50 SC • +5 Shadow Essence' },
-        { tier: 3, dmg: 25000, title: pt('Millennium Boss Chest', 'Baú Chefe do Milênio', 'Cofre Jefe del Milenio'), reward: '+100 SC • +10 Shadow Essence' },
+        { tier: 1, dmg: 5000, title: pt('Bronze Shadow Chest', 'Baú Sombrio de Bronze', 'Cofre Sombrío de Bronce'), reward: '+25 SC' },
+        { tier: 2, dmg: 15000, title: pt('Silver Shadow Chest', 'Baú Sombrio de Prata', 'Cofre Sombrío de Plata'), reward: '+50 SC' },
+        { tier: 3, dmg: 25000, title: pt('Millennium Boss Chest', 'Baú Chefe do Milênio', 'Cofre Jefe del Milenio'), reward: '+100 SC' },
       ];
       msBox.innerHTML = tiers.map(m => {
         const done = claimed.has(m.tier) || r.my_total_damage >= m.dmg;

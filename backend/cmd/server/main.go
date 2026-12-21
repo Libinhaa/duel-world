@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225d",
+			"version":    "20261225e",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225e",
+					"date":    "2026-12-21",
+					"title":   "Remove All Shadow Essence (ESS) References",
+					"items": []string{
+						"Removed Essence / ESS from Expedition Farm, Offline Farm modal, Millennium Tower, Shadow Raid chests, Guild Raid chests, VIP gift, Store carousel, Market, Trades, Binder, Craft, Evolve, and i18n",
+						"Zeroed Essence costs in Card Crafting and Card Evolution (now strictly DP + Dust/duplicates)",
+					},
+				},
 				{
 					"version": "20261225d",
 					"date":    "2026-12-21",

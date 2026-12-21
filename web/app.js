@@ -404,13 +404,11 @@ function tickFarmDock() {
   const hours = elapsedSec / 3600;
   const dpPerHr = st?.rates?.dp_per_hour || Math.round(hudFarmSpeed * 500);
   const dustPerHr = st?.rates?.dust_per_hour || Math.round(hudFarmSpeed * 15);
-  const essPerHr = st?.rates?.essence_per_hour ?? hudFarmSpeed;
   const xpPerHr = st?.rates?.xp_per_hour || Math.round(hudFarmSpeed * 30);
   const cardsPerHr = st?.rates?.cards_per_hour ?? (hudFarmSpeed * 0.5);
 
   const pendDP = Math.max(elapsedSec >= minSec ? 1 : 0, Math.floor(hours * dpPerHr));
   const pendDust = Math.floor(hours * dustPerHr);
-  const pendEss = Math.floor(hours * essPerHr);
   const pendXP = Math.floor(hours * xpPerHr);
   const rawCards = hours * cardsPerHr;
   const guarCards = Math.floor(rawCards);
@@ -443,12 +441,10 @@ function tickFarmDock() {
   const setText = (id, txt) => setStableText(document.getElementById(id), txt);
   setText('farmPendDP', `+${pendDP.toLocaleString()} DP`);
   setText('farmPendDust', `+${pendDust.toLocaleString()} Dust`);
-  setText('farmPendEss', `+${pendEss.toLocaleString()} ESS`);
   setText('farmPendXP', `+${pendXP.toLocaleString()} XP`);
   setText('farmPendCards', `${guarCards} (${nextCardPct}%)`);
   setText('farmRateDP', `${dpPerHr.toLocaleString()} /hr`);
   setText('farmRateDust', `${dustPerHr.toLocaleString()} /hr`);
-  setText('farmRateEss', `${essPerHr} /hr`);
   setText('farmRateXP', `${xpPerHr.toLocaleString()} /hr`);
   setText('farmRateCards', `${cardsPerHr} /hr`);
 
@@ -506,8 +502,6 @@ async function refreshHUD() {
   if (sDust) sDust.textContent = `✨ ${Number(h.card_dust || 0).toLocaleString()} Dust`;
     document.getElementById('hudSC').textContent = h.soul_crystals.toLocaleString();
     document.getElementById('hudDust').textContent = h.card_dust.toLocaleString();
-    const hEss = document.getElementById('hudEssence');
-    if (hEss) hEss.textContent = Number(h.shadow_essence || 0).toLocaleString();
     const passBadge = document.getElementById('hudPassTier');
     if (passBadge) passBadge.textContent = `${(h.duel_pass_tier || 'free').toUpperCase()} PASS`;
     const vipBtn = document.getElementById('hudVipBtn');
@@ -833,7 +827,6 @@ function renderLastFarmHaul(reward) {
   const parts = [
     `<strong style="color:var(--gold-bright)">+${(reward.duel_points || 0).toLocaleString()} DP</strong>`,
     `<strong style="color:#fbbf24">+${(reward.card_dust || 0).toLocaleString()} CP</strong>`,
-    `<strong style="color:#c084fc">+${(reward.shadow_essence || 0).toLocaleString()} ESS</strong>`,
   ];
   if (reward.duelist_xp > 0) parts.push(`<strong style="color:var(--cyan)">+${reward.duelist_xp.toLocaleString()} XP</strong>`);
   const loc = [reward.zone_name, reward.subzone_name].filter(Boolean).join(' — ');
@@ -881,7 +874,7 @@ async function loadFarmStatus() {
     farmActiveSubZoneId = 0;
     hudFarmStart = null;
     if (titleEl) titleEl.textContent = '🏰 DUELIST KINGDOM EXPEDITION';
-    if (box) box.textContent = 'No active Expedition — deploy to a Duelist Kingdom Act below to earn DP, Card Dust, Shadow Essence, XP & Cards while offline.';
+    if (box) box.textContent = 'No active Expedition — deploy to a Duelist Kingdom Act below to earn DP, Card Dust, XP & Cards while offline.';
     if (progEl) progEl.classList.add('hidden');
     if (spotBadge) spotBadge.classList.add('hidden');
     if (stopBtn) stopBtn.classList.add('hidden');
@@ -936,10 +929,9 @@ async function collectIdleFarmRewards() {
     playSFX(reward.dropped_cards?.length ? 'victory' : 'packTear');
     renderLastFarmHaul(reward);
     const cardMsg = reward.dropped_cards?.length ? `, +${reward.dropped_cards.length} Card(s)` : '';
-    const essMsg = reward.shadow_essence > 0 ? `, +${reward.shadow_essence} ESS` : '';
     const xpMsg = reward.duelist_xp > 0 ? `, +${reward.duelist_xp} XP` : '';
     const lvlMsg = reward.leveled_up ? ` 🎉 LEVEL ${reward.new_duelist_level}!` : '';
-    toast(`🌾 Collected +${reward.duel_points} DP, +${reward.card_dust} CP${essMsg}${xpMsg}${cardMsg}!${lvlMsg}`);
+    toast(`🌾 Collected +${reward.duel_points} DP, +${reward.card_dust} CP${xpMsg}${cardMsg}!${lvlMsg}`);
     await Promise.all([refreshHUD(), loadFarmStatus(), loadDailyQuests()]);
     if (reward.dropped_cards?.length) loadMyCards();
     if (reward.leveled_up) { loadZones(); window.PvEHub?.loadAnimeDuelists?.(); }
@@ -1824,14 +1816,12 @@ function renderManualBoard(st, playFX = true) {
         ? (st.first_clear_bonus ? '🧩 Puzzle Solved! +50 SC • +100 Card Dust' : '🧩 Puzzle Solved! (Replay Complete)')
         : '🧩 Puzzle Failed — try again!';
     } else if (st.tower_floor > 0) {
-      const essTxt = st.shadow_essence > 0 ? ` • +${st.shadow_essence} Shadow Essence` : '';
       outcomeSub = st.player_won
-        ? `🗼 Floor ${st.tower_floor} Cleared! +${st.dp_awarded} DP${essTxt}`
+        ? `🗼 Floor ${st.tower_floor} Cleared! +${st.dp_awarded} DP`
         : `🗼 Defeated on Floor ${st.tower_floor} • +${st.dp_awarded} DP`;
     } else if (st.raid_id) {
       const dealt = Math.max(0, (st.raid_start_lp || 50000) - (st.opponent_lp || 0));
-      const essTxt = st.shadow_essence > 0 ? ` • +${st.shadow_essence} Shadow Essence` : '';
-      outcomeSub = `👹 Dealt ${dealt.toLocaleString()} DMG • +${st.dp_awarded} DP${essTxt}`;
+      outcomeSub = `👹 Dealt ${dealt.toLocaleString()} DMG • +${st.dp_awarded} DP`;
     } else {
       const dropTxt = st.card_dropped ? ` • 🎁 DROP: ${st.card_dropped.name}${st.card_dropped.rarity ? ' [' + st.card_dropped.rarity + ']' : ''}!` : '';
       outcomeSub = `+${st.dp_awarded} DP • +${st.xp_awarded} XP • Lv.${st.new_duelist_level}${dropTxt}`;
@@ -2364,7 +2354,6 @@ function rarityGlowClass(rarity) {
 function formatCraftLabel(cc) {
   if (!cc) return 'Craft';
   const parts = [`${cc.dust} CP`];
-  if (cc.essence > 0) parts.push(`${cc.essence} ESS`);
   if (cc.dp > 0) parts.push(`${cc.dp} DP`);
   return `Craft (${parts.join(' • ')})`;
 }
@@ -2428,8 +2417,8 @@ async function loadMyCards() {
     el.className = `ygo-card ${c.attribute ? 'attr-' + c.attribute : ''} ${rarityGlowClass(rar)}`;
     const foilHtml = foilLevel > 0 ? `<span class="foil-badge">✦ ${escapeHtml(pc.foil_tier_name || ('Foil ' + foilLevel))} (+${foilLevel * 5}%)</span>` : '';
     const evolveBtnHtml = ne
-      ? `<button class="btn-cyan sm evolve-btn" title="Burns ${ne.copies_to_burn} duplicate(s) + ${ne.essence_cost} ESS + ${ne.dp_cost} DP">🔮 Evolve (-${ne.copies_to_burn}x)</button>`
-      : `<span class="foil-badge">✦ MAX FOIL</span>`;
+      ? `<button class="btn-cyan sm evolve-btn" title="Burns ${ne.copies_to_burn} duplicate(s) + ${ne.dp_cost} DP">🔮 Evolve (-${ne.copies_to_burn}x)</button>`
+      : `<span class="foil-badge">✦ MAX</span>`;
     el.innerHTML = `
       <img src="${escapeHtml(c.image_url_small || '')}" alt="${escapeHtml(c.name || '')}" loading="lazy" />
       <div class="card-rarity-row"><span class="rarity-badge ${rarityClass(rar)}">${escapeHtml(rar)}</span>${foilHtml}</div>
@@ -2464,8 +2453,8 @@ async function loadMyCards() {
         e.stopPropagation();
         const btn = e.currentTarget;
         const ok = await dwConfirm({
-          title: 'Foil Evolution (Burns Duplicates)',
-          message: `Permanently burn ${ne.copies_to_burn} duplicate(s) of ${c.name} + ${ne.essence_cost} Shadow Essence + ${ne.dp_cost} DP to evolve into ${ne.tier_name} (+${ne.next_foil_level * 5}% ATK)?`,
+          title: 'Card Evolution (Burns Duplicates)',
+          message: `Permanently burn ${ne.copies_to_burn} duplicate(s) of ${c.name} + ${ne.dp_cost} DP to evolve?`,
           okLabel: `Evolve → ${ne.tier_name}`,
         });
         if (!ok) return;
@@ -2486,7 +2475,7 @@ async function loadMyCards() {
       const sel = document.getElementById('dpListCardSelect');
       if (sel) sel.value = String(pc.card_id);
       document.getElementById('dpListPrice')?.focus();
-      toast(`Selected ${c.name} — choose currency (DP, SC, CP, ESS) & price to list!`);
+      toast(`Selected ${c.name} — choose currency (DP, SC, CP) & price to list!`);
     };
     el.onclick = () => openCardModal(c);
     grid.appendChild(el);
@@ -2521,7 +2510,7 @@ async function loadCards(newOffset = null) {
   grid.innerHTML = '';
   (data || []).forEach(c => {
     const rar = c.rarity || 'Common';
-    const cc = c.craft_cost || { rarity: rar, dust: 60, essence: 0, dp: 150 };
+    const cc = c.craft_cost || { rarity: rar, dust: 60, dp: 150 };
     const craftBtnText = formatCraftLabel(cc);
     const el = document.createElement('div');
     el.className = `ygo-card ${c.attribute ? 'attr-' + c.attribute : ''} ${rarityGlowClass(rar)}`;
@@ -2538,7 +2527,7 @@ async function loadCards(newOffset = null) {
       const btn = e.currentTarget;
       const ok = await dwConfirm({
         title: 'Craft Tradeable Card',
-        message: `Spend ${cc.dust} Card Dust, ${cc.essence} Shadow Essence, and ${cc.dp} DP to craft 1x tradeable ${c.name} (${rar})?`,
+        message: `Spend ${cc.dust} Card Dust and ${cc.dp} DP to craft 1x tradeable ${c.name} (${rar})?`,
         okLabel: craftBtnText,
       });
       if (!ok) return;
@@ -2729,10 +2718,9 @@ let dpMarketCurrencyFilter = '';
 let watchedListingIds = new Set();
 
 const MKT_CURRENCIES = {
-  dp:      { label: 'DP',  min: 100, inc: 10, color: 'var(--gold-bright)' },
-  sc:      { label: 'SC',  min: 10,  inc: 5,  color: '#38bdf8' },
-  dust:    { label: 'CP',  min: 20,  inc: 5,  color: '#fbbf24' },
-  essence: { label: 'ESS', min: 5,   inc: 1,  color: '#c084fc' },
+  dp:   { label: 'DP', min: 100, inc: 10, color: 'var(--gold-bright)' },
+  sc:   { label: 'SC', min: 10,  inc: 5,  color: '#38bdf8' },
+  dust: { label: 'CP', min: 20,  inc: 5,  color: '#fbbf24' },
 };
 
 function mktCurMeta(code) {
@@ -2994,12 +2982,11 @@ document.getElementById('createDPListingBtn')?.addEventListener('click', async (
   });
 });
 
-function formatTradeCurrencyParts(dp, sc, dust, ess) {
+function formatTradeCurrencyParts(dp, sc, dust) {
   const parts = [];
   if (dp > 0) parts.push(`${dp} DP`);
   if (sc > 0) parts.push(`${sc} SC`);
   if (dust > 0) parts.push(`${dust} CP`);
-  if (ess > 0) parts.push(`${ess} ESS`);
   return parts;
 }
 
@@ -3014,13 +3001,13 @@ async function loadTrades() {
     const items = t.items || [];
     const offered = [
       ...items.filter(it => it.owner_id === t.initiator_id).map(it => `${it.card_name || '#' + it.card_id} x${it.quantity}`),
-      ...formatTradeCurrencyParts(t.offered_dp, t.offered_sc, t.offered_dust, t.offered_essence),
+      ...formatTradeCurrencyParts(t.offered_dp, t.offered_sc, t.offered_dust),
     ];
     const requested = [
       ...items.filter(it => it.owner_id === t.receiver_id).map(it => `${it.card_name || '#' + it.card_id} x${it.quantity}`),
-      ...formatTradeCurrencyParts(t.requested_dp, t.requested_sc, t.requested_dust, t.requested_essence),
+      ...formatTradeCurrencyParts(t.requested_dp, t.requested_sc, t.requested_dust),
     ];
-    const taxParts = formatTradeCurrencyParts(t.tax_dp, t.tax_sc, t.tax_dust, t.tax_essence);
+    const taxParts = formatTradeCurrencyParts(t.tax_dp, t.tax_sc, t.tax_dust);
     const taxText = taxParts.length ? taxParts.join(' + ') : '0 DP';
     const myConfirmed = iAmInitiator ? t.initiator_confirmed : t.receiver_confirmed;
     const canAct = t.status !== 'completed' && t.status !== 'cancelled';
@@ -3101,11 +3088,11 @@ document.getElementById('sendTradeBtn').onclick = async (e) => {
     offered_dp: offCur === 'dp' ? offAmt : 0,
     offered_sc: offCur === 'sc' ? offAmt : 0,
     offered_dust: offCur === 'dust' ? offAmt : 0,
-    offered_essence: offCur === 'essence' ? offAmt : 0,
+    offered_essence: 0,
     requested_dp: reqCur === 'dp' ? reqAmt : 0,
     requested_sc: reqCur === 'sc' ? reqAmt : 0,
     requested_dust: reqCur === 'dust' ? reqAmt : 0,
-    requested_essence: reqCur === 'essence' ? reqAmt : 0,
+    requested_essence: 0,
   };
   const offDesc = [offerId > 0 ? `1x Card #${offerId}` : '', offAmt > 0 ? `${offAmt} ${mktCurMeta(offCur).label}` : ''].filter(Boolean).join(' + ') || 'Nothing';
   const reqDesc = [reqId > 0 ? `1x Card #${reqId}` : '', reqAmt > 0 ? `${reqAmt} ${mktCurMeta(reqCur).label}` : ''].filter(Boolean).join(' + ') || 'Nothing';
