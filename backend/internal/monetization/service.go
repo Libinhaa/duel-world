@@ -35,6 +35,11 @@ var CatalogItems = []StoreItem{
 
 var CatalogBundles = []SCBundle{
 	{
+		Code: "mini_pack", Name: "Mini Pack (Mín. 50 SC)", SoulCrystals: 50, BonusSC: 0,
+		PriceUSDCents: 49, PriceBRLCents: 250,
+		PaymentMethodsBR: []string{"Pix", "Cartão"}, PaymentMethodsIntl: []string{"Card", "PayPal"},
+	},
+	{
 		Code: "starter_pack", Name: "Starter Pack", SoulCrystals: 100, BonusSC: 0,
 		PriceUSDCents: 99, PriceBRLCents: 490,
 		PaymentMethodsBR: []string{"Pix", "Cartão"}, PaymentMethodsIntl: []string{"Card", "PayPal"},

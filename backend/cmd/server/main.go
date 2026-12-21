@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224l",
+			"version":    "20261224m",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224m",
+					"date":    "2026-12-21",
+					"title":   "Store Priority Reorder & 50 SC Minimum Pack",
+					"items": []string{
+						"Added Mini Pack (50 SC minimum purchase) to Soul Crystal bundles",
+						"Reordered Store sections: 1) Soul Crystals (main highlight), 2) VIP & Pass, 3) Booster Packs, 4) Special Items",
+						"Removed Season 1 labels and Upcoming Chronological Era Roadmap from the Store",
+					},
+				},
 				{
 					"version": "20261224l",
 					"date":    "2026-12-21",

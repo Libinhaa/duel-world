@@ -2240,8 +2240,8 @@ async function loadEditions() {
     const { editions } = await api('/editions');
     const shelf = document.getElementById('editionsShelf');
     const upcoming = document.getElementById('upcomingEditionsShelf');
-    shelf.innerHTML = '';
-    upcoming.innerHTML = '';
+    if (shelf) shelf.innerHTML = '';
+    if (upcoming) upcoming.innerHTML = '';
 
     const packArtUrl = (code) => `https://images.ygoprodeck.com/images/sets/${encodeURIComponent(String(code || 'LOB').toUpperCase())}.jpg`;
     (editions || []).forEach(ed => {
@@ -2270,9 +2270,9 @@ async function loadEditions() {
           updateSelectedEditionUI();
           loadEditions();
         };
-        shelf.appendChild(card);
+        if (shelf) shelf.appendChild(card);
         if (ed.code === selectedEdition.code) selectedEdition = ed;
-      } else {
+      } else if (upcoming) {
         upcoming.appendChild(card);
       }
     });
