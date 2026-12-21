@@ -135,6 +135,7 @@ function resetClientState() {
     Object.keys(selectedSubZoneByZone).forEach(k => delete selectedSubZoneByZone[k]);
   }
   activityFeed.length = 0;
+  try { window.DuelTutorial?.close?.(); } catch (_) {}
   try { window.DeckMgr?.reset(); } catch (_) {}
   try { window.VIPHub?.stopLoop(); } catch (_) {}
   try { window.LivePvP?.cancel(); } catch (_) {}
@@ -536,10 +537,17 @@ async function enterApp() {
     window.OfflineFarmUI?.onEnterApp?.();
     window.BattlePassUI?.load?.();
     window.PlayerProfileUI?.loadMyAvatar?.();
+    const needStarter = !h.active_deck_name && typeof window.openStarterDeckPicker === 'function';
+    const tutPending = window.DuelTutorial && typeof window.DuelTutorial.isCompleted === 'function' && !window.DuelTutorial.isCompleted();
+    window.onTutorialCompleted = () => {
+      if (needStarter && typeof window.openStarterDeckPicker === 'function') {
+        window.openStarterDeckPicker(true);
+      }
+    };
     window.DuelTutorial?.checkAutoLaunch?.();
-    if (!h.active_deck_name && typeof window.openStarterDeckPicker === 'function') {
+    if (needStarter && !tutPending) {
       window.openStarterDeckPicker(true);
-    } else if (typeof checkResumeActiveDuel === 'function') {
+    } else if (!needStarter && typeof checkResumeActiveDuel === 'function') {
       checkResumeActiveDuel();
     }
   } catch (e) {

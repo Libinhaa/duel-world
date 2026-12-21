@@ -378,6 +378,9 @@
           mandatoryMode = false;
         }
         close();
+        if (typeof window.onTutorialCompleted === 'function') {
+          window.onTutorialCompleted();
+        }
         if (typeof toast === 'function') {
           toast(L('🎓 Ready to duel! Revisit anytime via the 🎓 button.', '🎓 Pronto para duelar! Reveja quando quiser pelo botão 🎓.', '🎓 ¡Listo para duelar! Repítelo con el botón 🎓.'));
         }
@@ -498,6 +501,9 @@
   }
 
   function open(isMandatory = false, track = 'ygo') {
+    if (overlayEl && !overlayEl.classList.contains('hidden') && activeTrack === track && mandatoryMode === !!isMandatory) {
+      return;
+    }
     activeTrack = track;
     curStep = 0;
     mandatoryMode = !!isMandatory;
@@ -543,6 +549,7 @@
   window.DuelTutorial = {
     open: (track = 'ygo') => open(false, track),
     openMandatory: () => open(true, 'ygo'),
+    close,
     checkAutoLaunch,
     isCompleted: hasCompleted,
     reset: () => {
@@ -550,7 +557,6 @@
       quizSolved = {};
       open(true, 'ygo');
     },
-    isCompleted: hasCompleted,
   };
 
   if (document.readyState === 'loading') {

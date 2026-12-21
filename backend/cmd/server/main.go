@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223l",
+			"version":    "20261223m",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223m",
+					"date":    "2026-12-21",
+					"title":   "Fix New Account Tutorial Double-Launch & Starter Deck Overlap",
+					"items": []string{
+						"Prevented DuelTutorial.open() from resetting back to Step 1 when MutationObserver fires after enterApp()",
+						"Sequenced onboarding cleanly: Mandatory Tutorial completes first, then Starter Deck Picker opens",
+						"Closed Tutorial overlay properly on Logout in resetClientState()",
+					},
+				},
 				{
 					"version": "20261223l",
 					"date":    "2026-12-21",
