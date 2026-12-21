@@ -24,6 +24,11 @@ func (h *Handler) Login(c *fiber.Ctx) error {
 	if err != nil { return fiber.NewError(fiber.StatusUnauthorized, "invalid credentials") }
 	return c.JSON(res)
 }
+func (h *Handler) Logout(c *fiber.Ctx) error {
+	acctID, _ := c.Locals("account_id").(string)
+	_ = h.svc.Logout(c.Context(), acctID)
+	return c.JSON(fiber.Map{"ok": true})
+}
 func (h *Handler) Refresh(c *fiber.Ctx) error { return c.JSON(fiber.Map{"message":"refresh — todo"}) }
 func (h *Handler) OAuthRedirect(c *fiber.Ctx) error { return c.JSON(fiber.Map{"message":"oauth redirect — todo"}) }
 func (h *Handler) OAuthCallback(c *fiber.Ctx) error { return c.JSON(fiber.Map{"message":"oauth callback — todo"}) }

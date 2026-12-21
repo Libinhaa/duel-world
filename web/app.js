@@ -135,23 +135,41 @@ function resetClientState() {
     Object.keys(selectedSubZoneByZone).forEach(k => delete selectedSubZoneByZone[k]);
   }
   activityFeed.length = 0;
-  window.DeckMgr?.reset();
-  window.VIPHub?.stopLoop();
-  window.LivePvP?.cancel();
-  window.ContentTimers?.stop();
-  hideDuelCardPreview();
-  document.getElementById('manualHandTray')?.classList.add('hidden');
-  document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+  try { window.DeckMgr?.reset(); } catch (_) {}
+  try { window.VIPHub?.stopLoop(); } catch (_) {}
+  try { window.LivePvP?.cancel(); } catch (_) {}
+  try { window.ContentTimers?.stop(); } catch (_) {}
+  try { window.closeFloatingDuel?.(); } catch (_) {}
+  try { window.DWPackOpener?.closeModal?.(); } catch (_) {}
+  try { window.DWStoreCart?.close?.(); } catch (_) {}
+  if (typeof bgArenaAutoTimer !== 'undefined' && bgArenaAutoTimer) {
+    clearInterval(bgArenaAutoTimer);
+    bgArenaAutoTimer = null;
+  }
+  if (typeof bgArenaAuto !== 'undefined') bgArenaAuto = { running: false };
+  if (window._autoNextDuelTimer) {
+    clearTimeout(window._autoNextDuelTimer);
+    window._autoNextDuelTimer = null;
+  }
+  if (typeof manualAutoTimer !== 'undefined' && manualAutoTimer) {
+    clearTimeout(manualAutoTimer);
+    manualAutoTimer = null;
+  }
+  try { hideDuelCardPreview(); } catch (_) {}
+  document.getElementById('hudAvatarChip')?.remove();
+  const legacyEmblem = document.querySelector('.hud-crest-wrap .hud-avatar-img');
+  if (legacyEmblem) legacyEmblem.style.display = '';
+  [
+    'manualHandTray', 'duelOutcomeOverlay', 'cardModal', 'priceHistoryModal',
+    'duelistDeckModal', 'duelistProfileModal', 'dwProfileModal', 'storyVNModal',
+    'battlePassModal', 'offlineFarmModal', 'dwCartModal', 'dwPackOpenerOverlay',
+    'activityDrawer', 'gameShell',
+  ].forEach(id => document.getElementById(id)?.classList.add('hidden'));
   const endBtn = document.getElementById('manualEndTurnBtn');
   if (endBtn) endBtn.disabled = false;
   if (typeof clearPendingDuelFX === 'function') clearPendingDuelFX();
-  document.getElementById('cardModal')?.classList.add('hidden');
-  document.getElementById('priceHistoryModal')?.classList.add('hidden');
-  document.getElementById('duelistDeckModal')?.classList.add('hidden');
-  if (dwConfirmResolver) closeDwConfirm(false);
+  if (typeof dwConfirmResolver !== 'undefined' && dwConfirmResolver) closeDwConfirm(false);
   if (typeof watchedListingIds !== 'undefined') watchedListingIds.clear();
-  document.getElementById('activityDrawer')?.classList.add('hidden');
-  document.getElementById('gameShell')?.classList.add('hidden');
   document.getElementById('authSection')?.classList.remove('hidden');
 }
 
@@ -244,9 +262,20 @@ document.getElementById('authForm').onsubmit = async (e) => {
   } catch (err) { errEl.textContent = err.message; }
 };
 
-document.getElementById('logoutBtn').onclick = () => {
+document.getElementById('logoutBtn')?.addEventListener('click', async () => {
+  const prevToken = token;
+  if (prevToken) {
+    try {
+      await fetch(API + '/auth/logout', {
+        method: 'POST',
+        headers: { 'Authorization': 'Bearer ' + prevToken, 'Accept': 'application/json' },
+      });
+    } catch (_) {}
+  }
   resetClientState();
-};
+  const sl = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+  toast(sl.startsWith('pt') ? 'Você saiu da sua conta.' : sl.startsWith('es') ? 'Cerraste sesión.' : 'Signed out.');
+});
 
 // ==================== NAVIGATION ====================
 function switchTab(tabName) {

@@ -148,6 +148,15 @@ func (s *Service) Login(ctx context.Context, req LoginRequest) (*AuthResponse, e
 	return &AuthResponse{Token: token, AccountID: acctID, DuelistID: duelistID, Username: username}, nil
 }
 
+func (s *Service) Logout(ctx context.Context, accountID string) error {
+	if accountID == "" {
+		return nil
+	}
+	_, err := s.db.Exec(ctx, `UPDATE accounts SET active_session_id = '' WHERE id = $1`, accountID)
+	middleware.InvalidateBanCache(accountID)
+	return err
+}
+
 func (s *Service) signJWT(accountID string, duelistID int64, sessionID string) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"account_id": accountID,

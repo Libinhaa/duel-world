@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223k",
+			"version":    "20261223l",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223l",
+					"date":    "2026-12-21",
+					"title":   "Fix Logout Flow & Server-Side Session Revocation",
+					"items": []string{
+						"Added POST /api/v1/auth/logout clearing active_session_id and evicting session cache immediately",
+						"Fixed logout cleanup to stop background Arena AUTO polling, close all floating modals/windows, and reset HUD avatar chip",
+					},
+				},
 				{
 					"version": "20261223k",
 					"date":    "2026-12-21",
@@ -957,6 +966,7 @@ func main() {
 
 	// Protected (verifies JWT signature + live account ban status)
 	p := api.Group("", middleware.JWTAuth(cfg.JWTSecret, pgPool))
+	p.Post("/auth/logout", authH.Logout)
 
 	p.Get("/me",             accountH.GetMe)
 	p.Get("/me/hud",         accountH.GetHUD)
