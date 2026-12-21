@@ -429,9 +429,6 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		if activeSynergy != "" && pMon.Archetype == activeSynergy {
 			pPower += synergyBonusATK
 		}
-		if pMon.FoilLevel > 0 {
-			pPower += (pPower * pMon.FoilLevel * 5) / 100
-		}
 
 		if len(nField) == 0 {
 			npcLP = maxInt(0, npcLP-pPower)

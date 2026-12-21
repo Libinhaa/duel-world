@@ -283,8 +283,6 @@
       const c = pc.card || {};
       const rar = c.rarity || 'Common';
       const dustYield = c.disenchant_dust || 5;
-      const ne = pc.next_evolve || null;
-      const foilLevel = pc.foil_level || 0;
       const cardIdStr = String(pc.card_id);
       const canDrag = true;
 
@@ -297,10 +295,6 @@
       el.draggable = canDrag;
       el.dataset.cardId = cardIdStr;
 
-      const foilHtml = foilLevel > 0 ? `<span class="foil-badge">✦ ${escapeHtml(pc.foil_tier_name || ('Foil ' + foilLevel))} (+${foilLevel * 5}%)</span>` : '';
-      const evolveBtnHtml = ne
-        ? `<button class="btn-cyan sm evolve-btn" title="Consome ${ne.copies_to_burn} duplicata(s) + ${ne.essence_cost} ESS + ${ne.dp_cost} DP">🔮 Evoluir (-${ne.copies_to_burn}x)</button>`
-        : `<span class="foil-badge">✦ MAX FOIL</span>`;
       const statLine = (c.atk !== null && c.atk !== undefined)
         ? ` • ${c.atk}/${c.def ?? 0}${c.level ? ' • Lv.' + c.level : ''}`
         : '';
@@ -317,12 +311,11 @@
           <img src="${escapeHtml(c.image_url_small || '')}" alt="${escapeHtml(c.name || '')}" loading="lazy" draggable="false" />
           <div class="binder-sleeve-sheen"></div>
         </div>
-        <div class="card-rarity-row"><span class="rarity-badge ${rarityClass(rar)}">${escapeHtml(rar)}</span>${foilHtml}</div>
+        <div class="card-rarity-row"><span class="rarity-badge ${rarityClass(rar)}">${escapeHtml(rar)}</span></div>
         <div class="name">${escapeHtml(c.name || '')} <span style="color:var(--gold-bright)">x${pc.quantity}</span></div>
         <div class="meta">${escapeHtml(c.type || '')}${escapeHtml(statLine)}${c.archetype ? ' • ' + escapeHtml(c.archetype) : ''}</div>
         <div class="btn-row" style="margin-top:auto;flex-wrap:wrap;">
           <button class="btn-ghost sm disenchant-btn">+${dustYield} Dust</button>
-          ${evolveBtnHtml}
           <button class="btn-gold sm dp-list-btn">💹 Vender</button>
         </div>
       `;

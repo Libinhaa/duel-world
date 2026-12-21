@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224k",
+			"version":    "20261224l",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224l",
+					"date":    "2026-12-21",
+					"title":   "Remove Foil ATK & Shadow Essence (Pure TCG Economy)",
+					"items": []string{
+						"Removed Foil +5% ATK bonuses across Arena, Tower, and Raid so cards always use their authentic official stats",
+						"Retired Shadow Essence (ESS) from the HUD, Store wallet bar, Store catalog, Backpack, and Binder UI (keeping DP, SC, and Card Dust)",
+						"Converted Battle Pass Essence & Foil reward tiers into Card Dust and Bonus Cards",
+					},
+				},
 				{
 					"version": "20261224k",
 					"date":    "2026-12-21",

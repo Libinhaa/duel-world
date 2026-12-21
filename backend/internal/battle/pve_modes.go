@@ -453,7 +453,7 @@ func (s *Service) FightTowerFloor(ctx context.Context, accountID string) (*Tower
 	monCount := 0
 	for _, c := range deckCards {
 		if !strings.Contains(c.CardType, "Spell") && !strings.Contains(c.CardType, "Trap") {
-			totalATK += c.ATK + (c.ATK*c.FoilLevel*5)/100
+			totalATK += c.ATK
 			monCount++
 		}
 	}
@@ -1049,7 +1049,7 @@ func (s *Service) AttackBossRaid(ctx context.Context, accountID string) (*BossRa
 	totalATK, monCount := 0, 0
 	for _, c := range deckCards {
 		if !strings.Contains(c.CardType, "Spell") && !strings.Contains(c.CardType, "Trap") {
-			totalATK += c.ATK + (c.ATK*c.FoilLevel*5)/100
+			totalATK += c.ATK
 			monCount++
 		}
 	}

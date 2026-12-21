@@ -57,16 +57,16 @@ func buildSeason1Tiers() []PassTierView {
 		switch {
 		case lvl%10 == 0:
 			freeR = PassReward{Type: "card", Amount: 1, Label: "Random Card", Icon: "🎴"}
-			premR = PassReward{Type: "foil_card", Amount: 1, Label: "Foil Card Lv.1", Icon: "🌟"}
+			premR = PassReward{Type: "card", Amount: 1, Label: "Bonus Card", Icon: "🌟"}
 		case lvl == 15:
 			freeR = PassReward{Type: "sc", Amount: 25, Label: "25 SC", Icon: "💎"}
-			premR = PassReward{Type: "foil_card", Amount: 1, Label: "Foil Card Lv.1", Icon: "🌟"}
+			premR = PassReward{Type: "card", Amount: 1, Label: "Bonus Card", Icon: "🌟"}
 		case lvl%5 == 0:
 			freeR = PassReward{Type: "sc", Amount: 20, Label: "20 SC", Icon: "💎"}
 			premR = PassReward{Type: "sc", Amount: 60, Label: "60 SC", Icon: "💎"}
 		case lvl%3 == 0:
 			freeR = PassReward{Type: "dust", Amount: 40 + int64(lvl*5), Label: fmt.Sprintf("%d Dust", 40+lvl*5), Icon: "✨"}
-			premR = PassReward{Type: "essence", Amount: 3 + int64(lvl/5), Label: fmt.Sprintf("%d Ess.", 3+lvl/5), Icon: "🔮"}
+			premR = PassReward{Type: "dust", Amount: 120 + int64(lvl*12), Label: fmt.Sprintf("%d Dust", 120+lvl*12), Icon: "✨"}
 		case lvl%2 == 0:
 			freeR = PassReward{Type: "dp", Amount: 100 + int64(lvl*15), Label: fmt.Sprintf("%d DP", 100+lvl*15), Icon: "🪙"}
 			premR = PassReward{Type: "dust", Amount: 100 + int64(lvl*10), Label: fmt.Sprintf("%d Dust", 100+lvl*10), Icon: "✨"}

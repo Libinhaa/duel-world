@@ -480,11 +480,10 @@ async function refreshHUD() {
   if (sSC) sSC.textContent = `💎 ${Number(h.soul_crystals || 0).toLocaleString()} SC`;
   const sDust = document.getElementById('shopDustChip');
   if (sDust) sDust.textContent = `✨ ${Number(h.card_dust || 0).toLocaleString()} Dust`;
-  const sEss = document.getElementById('shopEssChip');
-  if (sEss) sEss.textContent = `🔮 ${Number(h.shadow_essence || 0).toLocaleString()} ESS`;
     document.getElementById('hudSC').textContent = h.soul_crystals.toLocaleString();
     document.getElementById('hudDust').textContent = h.card_dust.toLocaleString();
-    document.getElementById('hudEssence').textContent = h.shadow_essence.toLocaleString();
+    const hEss = document.getElementById('hudEssence');
+    if (hEss) hEss.textContent = Number(h.shadow_essence || 0).toLocaleString();
     const passBadge = document.getElementById('hudPassTier');
     if (passBadge) passBadge.textContent = `${(h.duel_pass_tier || 'free').toUpperCase()} PASS`;
     const vipBtn = document.getElementById('hudVipBtn');
@@ -3130,7 +3129,7 @@ async function loadStore() {
   if (scChip && hudSC) scChip.textContent = `💎 ${hudSC.textContent} SC`;
   document.getElementById('duelPassBox').innerHTML = `Season ${pass.season} • Active Tier: <strong style="color:var(--gold-bright)">${escapeHtml(pass.tier.toUpperCase())}</strong> • Level ${pass.tier_reached}`;
 
-  const allItems = cat.pay_to_fast_items || [];
+  const allItems = (cat.pay_to_fast_items || []).filter(it => !/essence|essência|foil/i.test(String(it.id || '') + ' ' + String(it.name || '')));
   const catColors = { boosts: '#38bdf8', resources: '#f4d27a', packs: '#c084fc' };
 
   const renderShopItems = () => {

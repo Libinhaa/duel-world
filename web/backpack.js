@@ -96,7 +96,6 @@
         { icon: '🪙', label: 'Duel Points (DP)', val: Number(hud.duel_points || 0).toLocaleString(), color: '#fde047' },
         { icon: '💎', label: 'Soul Crystals (SC)', val: Number(hud.soul_crystals || 0).toLocaleString(), color: '#7dd3fc' },
         { icon: '✨', label: L('Card Dust', 'Pó de Carta', 'Polvo de Carta'), val: Number(hud.card_dust || 0).toLocaleString(), color: '#f4d27a' },
-        { icon: '🔮', label: L('Shadow Essence', 'Essência Sombria', 'Esencia Sombría'), val: Number(hud.shadow_essence || 0).toLocaleString(), color: '#d8b4fe' },
         { icon: '📚', label: L('Cards Owned', 'Cartas no Fichário', 'Cartas'), val: Number(hud.total_cards_owned || 0).toLocaleString(), color: '#86efac' },
       ];
       resBox.innerHTML = resCards.map(r => `

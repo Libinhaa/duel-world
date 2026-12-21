@@ -62,9 +62,6 @@ func (st *ManualDuelState) computeMonsterEffectiveATK(m ManualCard, isPlayer boo
 	atk := m.ATK
 	if isPlayer {
 		atk += st.SpellBuffATK
-		if m.FoilLevel > 0 {
-			atk += (m.ATK * m.FoilLevel * 5) / 100
-		}
 	}
 
 	// Active Field Spell modifiers (applies to both sides per official TCG rules!)
