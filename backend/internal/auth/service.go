@@ -182,6 +182,64 @@ func (s *Service) GuestLogin(ctx context.Context, deviceFingerprint string) (*Au
 	return nil, lastErr
 }
 
+type UpgradeGuestRequest struct {
+	Username string `json:"username"`
+	Email    string `json:"email"`
+	Password string `json:"password"`
+}
+
+// UpgradeGuest binds a real username, email, and password to an existing guest
+// account without losing progress, cards, wallets, or the active session.
+func (s *Service) UpgradeGuest(ctx context.Context, accountID string, req UpgradeGuestRequest) (*AuthResponse, error) {
+	req.Username = strings.TrimSpace(req.Username)
+	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	if err := ValidateRegistrationInput(req.Username, req.Email, req.Password); err != nil {
+		return nil, err
+	}
+	if strings.HasSuffix(req.Email, "@guest.duelworld.local") {
+		return nil, fmt.Errorf("please use a real email address")
+	}
+
+	var currentEmail, sessionID string
+	var duelistID int64
+	err := s.db.QueryRow(ctx,
+		`SELECT email, duelist_id, COALESCE(active_session_id, '') FROM accounts WHERE id = $1 AND is_banned = FALSE`,
+		accountID,
+	).Scan(&currentEmail, &duelistID, &sessionID)
+	if err != nil {
+		return nil, fmt.Errorf("account not found")
+	}
+	if !strings.HasSuffix(currentEmail, "@guest.duelworld.local") {
+		return nil, fmt.Errorf("account is already linked to an email")
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte(req.Password), 12)
+	if err != nil {
+		return nil, err
+	}
+	_, err = s.db.Exec(ctx, `
+		UPDATE accounts
+		SET username = $1, email = $2, password_hash = $3, updated_at = NOW()
+		WHERE id = $4`,
+		req.Username, req.Email, string(hash), accountID,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("username or email already in use")
+	}
+
+	if sessionID == "" {
+		sessionID = uuid.New().String()
+		_, _ = s.db.Exec(ctx, `UPDATE accounts SET active_session_id = $1 WHERE id = $2`, sessionID, accountID)
+	}
+	middleware.SetCachedSession(accountID, sessionID, false)
+
+	token, err := s.signJWT(accountID, duelistID, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	return &AuthResponse{Token: token, AccountID: accountID, DuelistID: duelistID, Username: req.Username}, nil
+}
+
 func (s *Service) Logout(ctx context.Context, accountID string) error {
 	if accountID == "" {
 		return nil

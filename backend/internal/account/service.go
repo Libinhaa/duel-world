@@ -20,6 +20,7 @@ type Account struct {
 	DuelistID int64  `json:"duelist_id"`
 	Username  string `json:"username"`
 	IsAlt     bool   `json:"is_alt"`
+	IsGuest   bool   `json:"is_guest"`
 }
 
 // ValidateUsername trims and validates a duelist display username (3-24 chars, alphanumeric/_/-).
@@ -34,8 +35,8 @@ func ValidateUsername(raw string) (string, error) {
 func (s *Service) GetMe(ctx context.Context, accountID string) (*Account, error) {
 	var a Account
 	err := s.db.QueryRow(ctx,
-		`SELECT id,duelist_id,username,is_alt FROM accounts WHERE id=$1`, accountID,
-	).Scan(&a.ID,&a.DuelistID,&a.Username,&a.IsAlt)
+		`SELECT id,duelist_id,username,is_alt,(email LIKE '%@guest.duelworld.local') FROM accounts WHERE id=$1`, accountID,
+	).Scan(&a.ID,&a.DuelistID,&a.Username,&a.IsAlt,&a.IsGuest)
 	return &a, err
 }
 

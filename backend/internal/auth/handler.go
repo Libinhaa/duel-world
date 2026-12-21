@@ -36,6 +36,18 @@ func (h *Handler) Logout(c *fiber.Ctx) error {
 	_ = h.svc.Logout(c.Context(), acctID)
 	return c.JSON(fiber.Map{"ok": true})
 }
+func (h *Handler) UpgradeGuest(c *fiber.Ctx) error {
+	acctID, _ := c.Locals("account_id").(string)
+	var req UpgradeGuestRequest
+	if err := c.BodyParser(&req); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
+	}
+	res, err := h.svc.UpgradeGuest(c.Context(), acctID, req)
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.JSON(res)
+}
 func (h *Handler) Refresh(c *fiber.Ctx) error { return c.JSON(fiber.Map{"message":"refresh — todo"}) }
 func (h *Handler) OAuthRedirect(c *fiber.Ctx) error { return c.JSON(fiber.Map{"message":"oauth redirect — todo"}) }
 func (h *Handler) OAuthCallback(c *fiber.Ctx) error { return c.JSON(fiber.Map{"message":"oauth callback — todo"}) }

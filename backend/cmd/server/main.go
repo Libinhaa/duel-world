@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224z",
+			"version":    "20261225a",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225a",
+					"date":    "2026-12-21",
+					"title":   "Guest Account Binding & HUD Vote Reminder",
+					"items": []string{
+						"Added POST /api/v1/auth/upgrade-guest so guests can bind a permanent username, email, and password without losing progress",
+						"Added discreet glowing vote reminder dot on the HUD Gift button when TopIdle or IdleHub votes are available",
+						"Attached pending ?ref= creator codes immediately on login and 1-click guest entry",
+					},
+				},
 				{
 					"version": "20261224z",
 					"date":    "2026-12-21",
@@ -1342,6 +1352,7 @@ func main() {
 	// Protected (verifies JWT signature + live account ban status)
 	p := api.Group("", middleware.JWTAuth(cfg.JWTSecret, pgPool))
 	p.Post("/auth/logout", authH.Logout)
+	p.Post("/auth/upgrade-guest", authH.UpgradeGuest)
 
 	p.Get("/me",             accountH.GetMe)
 	p.Get("/me/hud",         accountH.GetHUD)

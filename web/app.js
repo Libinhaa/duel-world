@@ -531,6 +531,8 @@ async function enterApp() {
   try {
     const h = await api('/me/hud');
     currentAccountId = h.account_id || '';
+    window.GrowthUI?.tryAttachPendingRef?.();
+    window.GrowthUI?.checkVoteBadge?.();
     document.getElementById('authSection').classList.add('hidden');
     document.getElementById('gameShell').classList.remove('hidden');
     await refreshHUD();

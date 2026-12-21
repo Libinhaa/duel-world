@@ -28,6 +28,24 @@
         margin-top: 14px; padding-top: 14px;
         border-top: 1px solid rgba(169, 130, 60, 0.28);
       }
+      #hudGrowthBtn { position: relative; }
+      .dw-vote-dot {
+        position: absolute; top: 3px; right: 3px;
+        width: 8px; height: 8px; border-radius: 50%;
+        background: #22c55e;
+        box-shadow: 0 0 8px rgba(34, 197, 94, 0.95);
+        pointer-events: none;
+        animation: dwVotePulse 1.8s ease-in-out infinite;
+      }
+      @keyframes dwVotePulse {
+        0%, 100% { transform: scale(1); opacity: 1; }
+        50% { transform: scale(1.28); opacity: 0.72; }
+      }
+      .dw-guest-bind-card {
+        margin-bottom: 12px; padding: 12px; border-radius: 10px;
+        background: linear-gradient(135deg, rgba(180, 135, 45, 0.16), rgba(15, 18, 24, 0.94));
+        border: 1px solid rgba(212, 175, 55, 0.55);
+      }
     `;
     document.head.appendChild(s);
   }
@@ -75,16 +93,53 @@
     } catch (_) {}
   }
 
+  async function checkVoteBadge() {
+    if (!token) return;
+    injectStyles();
+    const btn = $('hudGrowthBtn');
+    if (!btn) return;
+    try {
+      const vs = await api('/growth/vote-status');
+      const hasReady = (vs.platforms || []).some(p => p.can_vote);
+      let dot = btn.querySelector('.dw-vote-dot');
+      if (hasReady) {
+        if (!dot) {
+          dot = document.createElement('span');
+          dot.className = 'dw-vote-dot';
+          btn.appendChild(dot);
+        }
+        btn.title = '🎁 Vote & Ganhe disponível! (+DP e Buff +50% XP)';
+      } else if (dot) {
+        dot.remove();
+        btn.title = 'Vote & Ganhe, Cupons & Indicação';
+      }
+    } catch (_) {}
+  }
+
   async function open() {
     ensureModal().classList.remove('hidden');
     const body = $('dwGrowthBody');
     if (!body) return;
     body.innerHTML = '<div class="muted">Carregando bônus...</div>';
     try {
-      const [vs, ref] = await Promise.all([
+      const [vs, ref, me] = await Promise.all([
         api('/growth/vote-status'),
         api('/growth/referral/stats').catch(() => ({ invited_count: 0, invite_url: '' })),
+        api('/me').catch(() => ({ is_guest: false, username: '' })),
       ]);
+      checkVoteBadge();
+      const guestBindHtml = me.is_guest ? `
+        <div class="dw-guest-bind-card">
+          <div style="font-weight:700;color:#fde047;font-size:0.9rem;margin-bottom:4px;">💾 Conta de Convidado — Salve seu Progresso!</div>
+          <div class="muted" style="font-size:0.76rem;margin-bottom:8px;">Vincule um e-mail e senha reais para não perder suas cartas, DP, SC e ranking se limpar o navegador ou trocar de dispositivo.</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:6px;margin-bottom:8px;">
+            <input id="dwBindUser" type="text" placeholder="Seu nick" value="${escapeHtml(me.username || '')}" />
+            <input id="dwBindEmail" type="email" placeholder="seu@email.com" />
+            <input id="dwBindPass" type="password" placeholder="Senha (mín. 8 chars)" />
+          </div>
+          <button type="button" class="btn-gold sm" id="dwBindSubmitBtn">🔒 Vincular Conta Permanente</button>
+        </div>
+      ` : '';
       const voteCards = (vs.platforms || []).map(p => `
         <div class="dw-vote-card ${p.can_vote ? 'ready' : ''}">
           <div class="row-between">
@@ -99,6 +154,7 @@
       `).join('');
 
       body.innerHTML = `
+        ${guestBindHtml}
         <div class="status-box" style="margin-bottom:8px;">
           <strong style="color:#fde047;">🔥 Bônus Combo Diário:</strong>
           <span class="muted" style="font-size:0.8rem;"> Vote no TopIdle <strong>e</strong> no IdleHub no mesmo dia para ganhar <strong>+${vs.combo_bonus_dp} DP + ${vs.combo_bonus_sc} SC</strong> extras!</span>
@@ -145,6 +201,29 @@
         const url = $('dwInviteUrl')?.value || '';
         navigator.clipboard?.writeText(url).then(() => toast('🔗 Link de indicação copiado!'));
       });
+      $('dwBindSubmitBtn')?.addEventListener('click', async () => {
+        const username = ($('dwBindUser')?.value || '').trim();
+        const email = ($('dwBindEmail')?.value || '').trim();
+        const password = $('dwBindPass')?.value || '';
+        if (!username || !email || password.length < 8) {
+          toast('Preencha nick, e-mail válido e senha (mín. 8 caracteres).');
+          return;
+        }
+        try {
+          const r = await api('/auth/upgrade-guest', 'POST', { username, email, password });
+          if (r.token) {
+            token = r.token;
+            localStorage.setItem('dw_token', token);
+          }
+          playSFX?.('victory');
+          toast('🎉 Conta vinculada com sucesso! Seu progresso está salvo.');
+          refreshHUD?.();
+          open();
+        } catch (e) {
+          playSFX?.('error');
+          toast(e.message);
+        }
+      });
     } catch (e) {
       body.innerHTML = `<div class="muted">${escapeHtml(e.message)}</div>`;
     }
@@ -152,8 +231,9 @@
 
   document.addEventListener('DOMContentLoaded', () => {
     $('hudGrowthBtn')?.addEventListener('click', () => { playSFX?.('click'); open(); });
-    setTimeout(tryAttachPendingRef, 1800);
+    setTimeout(() => { tryAttachPendingRef(); checkVoteBadge(); }, 1800);
+    setInterval(() => { if (!document.hidden && token) checkVoteBadge(); }, 5 * 60 * 1000);
   });
 
-  window.GrowthUI = { open, tryAttachPendingRef };
+  window.GrowthUI = { open, tryAttachPendingRef, checkVoteBadge };
 })();
