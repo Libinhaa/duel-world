@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224o",
+			"version":    "20261224p",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224p",
+					"date":    "2026-12-21",
+					"title":   "Fix False 'Active Duel in Progress' Prompt in Arena",
+					"items": []string{
+						"Ignored mirrored arena_auto duels and programmatic timer clicks when checking for an active manual duel before starting a new Arena match",
+					},
+				},
 				{
 					"version": "20261224o",
 					"date":    "2026-12-21",

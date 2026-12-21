@@ -2011,7 +2011,11 @@ document.getElementById('startDuelBtn')?.addEventListener('click', async (e) => 
     toast(sl.startsWith('pt') ? 'Finalize ou desista da sua partida PvP ao vivo primeiro!' : 'Finish or forfeit your active Live PvP match first!');
     return;
   }
-  if (manualState && !manualState.finished) {
+  if (manualState && manualState.slot === 'arena_auto') {
+    manualState = null;
+  }
+  const hasRealManualDuel = manualState && !manualState.finished && manualState.slot !== 'arena_auto';
+  if (hasRealManualDuel && !(typeof e !== 'undefined' && e && e.isTrusted === false)) {
     const ok = await dwConfirm({
       title: sl.startsWith('pt') ? 'Duelo em Andamento' : 'Active Duel in Progress',
       message: sl.startsWith('pt')
