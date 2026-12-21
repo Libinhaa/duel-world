@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222t",
+			"version":    "20261222u",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222u",
+					"date":    "2026-12-21",
+					"title":   "Centered Priority Mandatory Tutorials",
+					"items": []string{
+						"Centered the interactive tutorial overlay with top priority layering (z-index: 10050), stronger blur backdrop, and wider golden frame so it never sits behind the Arena",
+						"Guaranteed mandatory first-access tutorial launch per account explicitly inside enterApp() after accountId loads",
+					},
+				},
 				{
 					"version": "20261222t",
 					"date":    "2026-12-21",

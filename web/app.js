@@ -499,6 +499,7 @@ async function enterApp() {
     if (typeof pollBgArenaAuto === 'function') pollBgArenaAuto();
     window.OfflineFarmUI?.onEnterApp?.();
     window.BattlePassUI?.load?.();
+    window.DuelTutorial?.checkAutoLaunch?.();
     if (!h.active_deck_name && typeof window.openStarterDeckPicker === 'function') {
       window.openStarterDeckPicker(true);
     } else if (typeof checkResumeActiveDuel === 'function') {

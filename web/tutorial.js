@@ -543,6 +543,8 @@
   window.DuelTutorial = {
     open: (track = 'ygo') => open(false, track),
     openMandatory: () => open(true, 'ygo'),
+    checkAutoLaunch,
+    isCompleted: hasCompleted,
     reset: () => {
       localStorage.removeItem(getStorageKey());
       quizSolved = {};

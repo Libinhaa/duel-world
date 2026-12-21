@@ -3635,23 +3635,25 @@ html, body {
 .tut-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 1200;
+  z-index: 10050;
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
   padding: 20px;
-  background: rgba(5, 7, 13, 0.52);
-  backdrop-filter: blur(2px);
+  background: rgba(4, 5, 10, 0.86);
+  backdrop-filter: blur(8px);
 }
 .tut-backdrop.hidden { display: none !important; }
 .tut-card {
-  width: min(640px, 96vw);
-  background: linear-gradient(165deg, rgba(26, 21, 14, 0.97), rgba(14, 12, 10, 0.98));
-  border: 1px solid rgba(212, 175, 55, 0.65);
-  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.72), 0 0 32px rgba(212, 175, 55, 0.18);
-  padding: 18px 20px 16px;
-  border-radius: 10px;
-  animation: tutPopIn 0.2s ease-out;
+  width: min(720px, 95vw);
+  max-height: 88vh;
+  overflow-y: auto;
+  background: linear-gradient(165deg, rgba(30, 23, 14, 0.99), rgba(12, 10, 8, 0.99));
+  border: 2px solid #f4d27a;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.88), 0 0 42px rgba(244, 210, 122, 0.28);
+  padding: 22px 24px 18px;
+  border-radius: 14px;
+  animation: tutPopIn 0.22s ease-out;
 }
 @keyframes tutPopIn {
   from { opacity: 0; transform: translateY(14px) scale(0.98); }
@@ -3674,8 +3676,8 @@ html, body {
 .tut-dot.active { background: #f4d27a; transform: scale(1.25); }
 .tut-spotlight {
   position: relative !important;
-  z-index: 1201 !important;
-  box-shadow: 0 0 0 3px #f4d27a, 0 0 24px rgba(244, 210, 122, 0.72) !important;
+  z-index: 10051 !important;
+  box-shadow: 0 0 0 3px #f4d27a, 0 0 28px rgba(244, 210, 122, 0.85) !important;
   border-radius: 8px;
   transition: box-shadow 0.2s ease;
 }
