@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"log"
 	"os"
 	"strings"
 	"time"
@@ -586,13 +587,21 @@ func (s *Service) PayOrder(ctx context.Context, accountID, orderID, methodOverri
 			_ = tx.QueryRow(ctx, `SELECT email FROM accounts WHERE id = $1::uuid`, accountID).Scan(&payerEmail)
 			mpRes, mpErr := createMercadoPagoPix(ctx, orderID, orderNum, payerEmail, totalCents)
 			if mpErr != nil {
-				return nil, 0, fmt.Errorf("failed to create Mercado Pago Pix: %w", mpErr)
+				if isSandboxEnv() {
+					log.Printf("[payments] Mercado Pago Pix failed (%v); falling back to sandbox Pix because ALLOW_SANDBOX_PAYMENTS is enabled", mpErr)
+					provider = "sandbox"
+					pixCode = buildPixCode(orderNum, totalCents)
+					_ = s.logOrderEvent(ctx, tx, orderID, "payment_warning", fmt.Sprintf("Mercado Pago returned error; using Sandbox Pix fallback so testing can proceed (%v).", mpErr))
+				} else {
+					return nil, 0, fmt.Errorf("failed to create Mercado Pago Pix: %w", mpErr)
+				}
+			} else {
+				provider = "mercadopago"
+				extPayID = mpRes.PaymentID
+				payRef = "mp_" + mpRes.PaymentID
+				pixCode = mpRes.QRCode
+				pixQR = mpRes.QRCodeBase64
 			}
-			provider = "mercadopago"
-			extPayID = mpRes.PaymentID
-			payRef = "mp_" + mpRes.PaymentID
-			pixCode = mpRes.QRCode
-			pixQR = mpRes.QRCodeBase64
 		} else {
 			pixCode = buildPixCode(orderNum, totalCents)
 		}
@@ -600,12 +609,19 @@ func (s *Service) PayOrder(ctx context.Context, accountID, orderID, methodOverri
 		if paypalClientID() != "" && paypalClientSecret() != "" {
 			ppRes, ppErr := createPayPalOrder(ctx, orderID, orderNum, currency, totalCents)
 			if ppErr != nil {
-				return nil, 0, fmt.Errorf("failed to create PayPal order: %w", ppErr)
+				if isSandboxEnv() {
+					log.Printf("[payments] PayPal failed (%v); falling back to sandbox because ALLOW_SANDBOX_PAYMENTS is enabled", ppErr)
+					provider = "sandbox"
+					_ = s.logOrderEvent(ctx, tx, orderID, "payment_warning", fmt.Sprintf("PayPal returned error; using Sandbox fallback (%v).", ppErr))
+				} else {
+					return nil, 0, fmt.Errorf("failed to create PayPal order: %w", ppErr)
+				}
+			} else {
+				provider = "paypal"
+				extPayID = ppRes.OrderID
+				payRef = "pp_" + ppRes.OrderID
+				approveURL = ppRes.ApproveURL
 			}
-			provider = "paypal"
-			extPayID = ppRes.OrderID
-			payRef = "pp_" + ppRes.OrderID
-			approveURL = ppRes.ApproveURL
 		}
 	}
 

@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223n",
+			"version":    "20261223o",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223o",
+					"date":    "2026-12-21",
+					"title":   "Graceful Sandbox Payment Fallback for Testing",
+					"items": []string{
+						"When ALLOW_SANDBOX_PAYMENTS=true and Mercado Pago/PayPal returns an error, /pay automatically falls back to Sandbox mode with a timeline warning so checkout, confirmation & delivery can always be tested end-to-end",
+						"Production mode (without ALLOW_SANDBOX_PAYMENTS) remains strictly fail-closed",
+					},
+				},
 				{
 					"version": "20261223n",
 					"date":    "2026-12-21",
