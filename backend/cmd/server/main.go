@@ -186,9 +186,20 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223d",
+			"version":    "20261223e",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223e",
+					"date":    "2026-12-21",
+					"title":   "Full Store Checkout: Cart, Orders, Payment, Confirmation & Delivery Receipt",
+					"items": []string{
+						"Added migration 034_store_orders with store_orders, store_order_items, and store_order_events audit timeline",
+						"Added backend endpoints: POST/GET /store/orders, GET /store/orders/:id, POST /store/orders/:id/pay, /confirm-payment, and /cancel",
+						"Added persistent floating Shopping Cart & Order Checkout UI (web/store_cart.js) with Pix/Card/PayPal/Wallet SC flows",
+						"Added Order History, status progress bar, Pix Copia-e-Cola code, Sandbox payment confirmation & itemized Delivery Receipt",
+					},
+				},
 				{
 					"version": "20261223d",
 					"date":    "2026-12-21",
@@ -1036,9 +1047,15 @@ func main() {
 	p.Post("/tournaments/:id/cancel", tournH.Cancel)
 
 	// Store, Duel Pass & VIP Center
-	p.Get("/store/catalog",        monH.GetCatalog)
-	p.Post("/store/daily-bonus",   monH.ClaimDailyBonus)
-	p.Post("/store/spend",         monH.SpendSC)
+	p.Get("/store/catalog",                  monH.GetCatalog)
+	p.Post("/store/daily-bonus",             monH.ClaimDailyBonus)
+	p.Post("/store/spend",                   monH.SpendSC)
+	p.Post("/store/orders",                  monH.CreateOrder)
+	p.Get("/store/orders",                   monH.ListOrders)
+	p.Get("/store/orders/:id",               monH.GetOrder)
+	p.Post("/store/orders/:id/pay",          monH.PayOrder)
+	p.Post("/store/orders/:id/confirm-payment", monH.ConfirmOrderPayment)
+	p.Post("/store/orders/:id/cancel",       monH.CancelOrder)
 	p.Get("/vip/status",           monH.GetVIPStatus)
 	p.Post("/vip/upgrade",         monH.UpgradeVIP)
 	p.Post("/vip/activate-pass",   monH.ActivateVIPPass)

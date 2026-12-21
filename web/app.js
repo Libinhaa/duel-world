@@ -2877,9 +2877,22 @@ async function loadStore() {
           <strong style="color:#fff;font-size:0.94rem;display:block;padding-right:52px;">${escapeHtml(item.name)}</strong>
           <div class="muted" style="font-size:0.78rem;line-height:1.4;margin-top:4px;">${escapeHtml(item.description)}</div>
         </div>
-        <button class="btn-gold full sm" style="margin-top:4px;">💎 ${item.cost_sc} SC</button>
+        <div class="btn-row" style="margin-top:4px;gap:6px;">
+          <button type="button" class="btn-ghost sm shop-add-cart-btn" title="Adicionar ao carrinho">🛒 +</button>
+          <button class="btn-gold full sm shop-buy-now-btn">💎 ${item.cost_sc} SC</button>
+        </div>
       `;
-      div.querySelector('button').onclick = async (e) => {
+      div.querySelector('.shop-add-cart-btn').onclick = () => {
+        window.DWStoreCart?.addItem({
+          item_type: 'sc_item',
+          item_code: item.code,
+          item_name: item.name,
+          icon: item.icon || '🎁',
+          quantity: 1,
+          unit_cost_sc: item.cost_sc,
+        });
+      };
+      div.querySelector('.shop-buy-now-btn').onclick = async (e) => {
         const ok = await dwConfirm({
           title: item.name,
           message: `Spend ${item.cost_sc} Soul Crystals on ${item.name}?`,
@@ -2956,9 +2969,23 @@ async function loadStore() {
           ${b.bonus_sc ? `<div style="font-size:0.78rem;color:#4ade80;font-weight:700;">+${b.bonus_sc} Bônus SC</div>` : `<div class="muted" style="font-size:0.76rem;">&nbsp;</div>`}
           <div class="muted" style="font-size:0.72rem;margin-top:4px;">${methodsTxt}</div>
         </div>
-        <button class="btn-gold full sm">${priceLabel}</button>
+        <div class="btn-row" style="gap:6px;">
+          <button type="button" class="btn-ghost sm bundle-add-cart-btn" title="Adicionar ao carrinho">🛒 +</button>
+          <button class="btn-gold full sm bundle-buy-now-btn">${priceLabel}</button>
+        </div>
       `;
-      div.querySelector('button').onclick = async (e) => {
+      div.querySelector('.bundle-add-cart-btn').onclick = () => {
+        window.DWStoreCart?.addItem({
+          item_type: 'sc_bundle',
+          item_code: b.code,
+          item_name: b.name,
+          icon: '💎',
+          quantity: 1,
+          price_brl_cents: b.price_brl_cents || Math.round(b.price_usd_cents * 5),
+          price_usd_cents: b.price_usd_cents,
+        });
+      };
+      div.querySelector('.bundle-buy-now-btn').onclick = async (e) => {
         const ok = await dwConfirm({
           title: b.name,
           message: `${b.name} (${b.soul_crystals}${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus' : ''} SC) — ${priceLabel} (${methodsTxt})?`,
