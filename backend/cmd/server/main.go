@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223p",
+			"version":    "20261223q",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223q",
+					"date":    "2026-12-21",
+					"title":   "Unified Arena AUTO & AUTO BG Engine",
+					"items": []string{
+						"Unified all AUTO buttons (top HUD, Arena controls, and Hand tray) into one server-side 'arena_auto' worker via toggleUnifiedArenaAuto()",
+						"Added ?include_duel=1 to GET /duels/pve/arena-auto/status so the Arena board mirrors the running server AUTO duel live when visible",
+						"Eliminated duplicate foreground/background AUTO loops and double-counted session stats",
+					},
+				},
 				{
 					"version": "20261223p",
 					"date":    "2026-12-21",

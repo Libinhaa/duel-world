@@ -250,9 +250,30 @@ func (s *Service) GetArenaAutoStatus(accountID string) ArenaAutoStatus {
 	return snap
 }
 
+func (s *Service) GetArenaAutoDuelSnapshot(accountID, duelID string) *ManualDuelState {
+	if duelID == "" {
+		return nil
+	}
+	manualMu.Lock()
+	st, ok := manualDuels[duelID]
+	var snap *ManualDuelState
+	if ok && st.AccountID == accountID {
+		snap = st.clone()
+	}
+	manualMu.Unlock()
+	return snap
+}
+
 func (h *Handler) GetArenaAutoStatus(c *fiber.Ctx) error {
 	accountID := c.Locals("account_id").(string)
-	return c.JSON(fiber.Map{"arena_auto": h.svc.GetArenaAutoStatus(accountID)})
+	st := h.svc.GetArenaAutoStatus(accountID)
+	resp := fiber.Map{"arena_auto": st}
+	if c.Query("include_duel") == "1" && st.Running && st.CurrentDuelID != "" {
+		if duel := h.svc.GetArenaAutoDuelSnapshot(accountID, st.CurrentDuelID); duel != nil {
+			resp["current_duel"] = duel
+		}
+	}
+	return c.JSON(resp)
 }
 
 func (h *Handler) StartArenaAuto(c *fiber.Ctx) error {

@@ -323,33 +323,7 @@ document.getElementById('dockCardsBtn')?.addEventListener('click', () => switchT
 document.getElementById('dockQuestsBtn')?.addEventListener('click', () => switchTab('missions'));
 document.getElementById('dockAutoText')?.addEventListener('click', () => switchTab('farm'));
 document.getElementById('dockAutoBtn')?.addEventListener('click', () => switchTab('farm'));
-document.getElementById('dockAutoToggleBtn')?.addEventListener('click', async () => {
-  try {
-    if (bgArenaAuto.running) {
-      const res = await api('/duels/pve/arena-auto/stop', 'POST', {});
-      bgArenaAuto = res?.arena_auto || { running: false };
-      toast('⏸ Arena AUTO (background) parado.');
-    } else if (manualAutoOn) {
-      setManualAutoMode(false, true, false);
-      if (window._autoNextDuelTimer) {
-        clearTimeout(window._autoNextDuelTimer);
-        window._autoNextDuelTimer = null;
-      }
-      toast('⏸ Arena AUTO parado.');
-    } else {
-      const zone_id = (typeof activeZoneId === 'number' && activeZoneId > 0) ? activeZoneId : 1;
-      const duelist_id = activeDuelistId || '';
-      const diff = document.getElementById('duelDifficultySelect')?.value || 'normal';
-      const res = await api('/duels/pve/arena-auto/start', 'POST', { zone_id, duelist_id, difficulty: diff });
-      bgArenaAuto = res?.arena_auto || { running: true };
-      toast('🤖 Arena AUTO iniciado em segundo plano! Você pode duelar em outros modos normalmente.');
-      startBgArenaAutoPoll();
-    }
-    window.syncArenaFarmBar();
-  } catch (e) {
-    toast(e.message);
-  }
-});
+document.getElementById('dockAutoToggleBtn')?.addEventListener('click', () => window.toggleUnifiedArenaAuto());
 
 // ==================== MILLENNIUM HUD + LIVE AFK FARM ENGINE ====================
 const rankIcons = { 'Rookie': '🛡️', 'Bronze': '🥉', 'Silver': '🥈', 'Gold': '🥇', 'Platinum': '💠', 'Diamond': '💎', 'King of Games': '👑' };
@@ -1787,24 +1761,8 @@ async function runManualAutoStep() {
   }
 }
 
-document.getElementById('manualAutoToggleBtn')?.addEventListener('click', () => {
-  const next = !manualAutoOn;
-  if (!next && window._autoNextDuelTimer) {
-    clearTimeout(window._autoNextDuelTimer);
-    window._autoNextDuelTimer = null;
-  }
-  setManualAutoMode(next, false, false);
-  if (typeof window.syncArenaFarmBar === 'function') window.syncArenaFarmBar();
-});
-document.getElementById('autoDuelSwitchBtn')?.addEventListener('click', () => {
-  const next = !manualAutoOn;
-  if (!next && window._autoNextDuelTimer) {
-    clearTimeout(window._autoNextDuelTimer);
-    window._autoNextDuelTimer = null;
-  }
-  setManualAutoMode(next, false, false);
-  if (typeof window.syncArenaFarmBar === 'function') window.syncArenaFarmBar();
-});
+document.getElementById('manualAutoToggleBtn')?.addEventListener('click', () => window.toggleUnifiedArenaAuto());
+document.getElementById('autoDuelSwitchBtn')?.addEventListener('click', () => window.toggleUnifiedArenaAuto());
 document.getElementById('resumeMatchBtn')?.addEventListener('click', () => {
   playSFX('click');
   setMatchPaused(false);
@@ -3303,23 +3261,77 @@ let bgArenaAuto = { running: false, wins: 0, losses: 0, dp_earned: 0, xp_earned:
 let bgArenaAutoTimer = null;
 let bgArenaAutoLastCount = 0;
 
+function isArenaBoardMirrorSafe() {
+  const farmTab = document.getElementById('tab-farm');
+  const floatingModal = document.getElementById('floatingDuelModal');
+  const floatingOpen = floatingModal && !floatingModal.classList.contains('hidden');
+  const hasInteractiveDuel = manualState && !manualState.finished && manualState.slot !== 'arena_auto';
+  return !!(farmTab && farmTab.classList.contains('active') && !floatingOpen && !hasInteractiveDuel && !window.LivePvP?.isActive?.());
+}
+
+window.toggleUnifiedArenaAuto = async function () {
+  const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+  const L = (en, pt, es) => (lang.startsWith('pt') ? pt : lang.startsWith('es') ? es : en);
+  try {
+    if (bgArenaAuto.running) {
+      const res = await api('/duels/pve/arena-auto/stop', 'POST', {});
+      bgArenaAuto = res?.arena_auto || { running: false };
+      manualAutoOn = false;
+      if (bgArenaAutoTimer) { clearInterval(bgArenaAutoTimer); bgArenaAutoTimer = null; }
+      if (window._autoNextDuelTimer) { clearTimeout(window._autoNextDuelTimer); window._autoNextDuelTimer = null; }
+      if (manualState && manualState.slot === 'arena_auto') {
+        manualState = null;
+        document.getElementById('manualHandTray')?.classList.add('hidden');
+      }
+      toast(L('⏸ Arena AUTO stopped.', '⏸ Arena AUTO parado.', '⏸ Arena AUTO detenido.'));
+    } else {
+      // Stop any legacy foreground timer so there is only ever ONE Arena AUTO worker
+      setManualAutoMode(false, true, false);
+      if (window._autoNextDuelTimer) { clearTimeout(window._autoNextDuelTimer); window._autoNextDuelTimer = null; }
+      const zone_id = (typeof activeZoneId === 'number' && activeZoneId > 0) ? activeZoneId : 1;
+      const duelist_id = activeDuelistId || '';
+      const diff = document.getElementById('duelDifficultySelect')?.value || 'normal';
+      const res = await api('/duels/pve/arena-auto/start', 'POST', { zone_id, duelist_id, difficulty: diff });
+      bgArenaAuto = res?.arena_auto || { running: true };
+      manualAutoOn = true;
+      toast(L(
+        '🤖 Arena AUTO active! Mirrors live here and keeps running in the background while you play other modes.',
+        '🤖 Arena AUTO ativo! Espelha ao vivo aqui e continua farmando em segundo plano em outros modos.',
+        '🤖 ¡Arena AUTO activo! Se refleja aquí y sigue en segundo plano.'
+      ));
+      startBgArenaAutoPoll();
+      await pollBgArenaAuto();
+    }
+    updateAutoSwitchUI();
+    window.syncArenaFarmBar();
+  } catch (e) {
+    toast(e.message);
+  }
+};
+
 function startBgArenaAutoPoll() {
   if (bgArenaAutoTimer) clearInterval(bgArenaAutoTimer);
   bgArenaAutoTimer = setInterval(() => {
     if (!document.hidden && token) pollBgArenaAuto();
-  }, 4000);
+  }, 1500);
 }
 
 async function pollBgArenaAuto() {
   try {
-    const res = await api('/duels/pve/arena-auto/status');
+    const mirror = isArenaBoardMirrorSafe();
+    const res = await api(mirror ? '/duels/pve/arena-auto/status?include_duel=1' : '/duels/pve/arena-auto/status');
     if (res && res.arena_auto) {
       const prevCount = bgArenaAutoLastCount;
       bgArenaAuto = res.arena_auto;
+      manualAutoOn = !!bgArenaAuto.running;
       const newCount = Number(bgArenaAuto.wins || 0) + Number(bgArenaAuto.losses || 0);
       bgArenaAutoLastCount = newCount;
+      updateAutoSwitchUI();
       window.syncArenaFarmBar();
-      // Live-update top HUD DP/XP/Level whenever a background Arena AUTO duel completes!
+      if (mirror && res.current_duel && bgArenaAuto.running) {
+        document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+        renderManualBoard(res.current_duel, false);
+      }
       if (newCount > prevCount && typeof refreshHUD === 'function') {
         refreshHUD();
       }
