@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222s",
+			"version":    "20261222t",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222t",
+					"date":    "2026-12-21",
+					"title":   "Unified AUTO BG HUD Toggle",
+					"items": []string{
+						"The top HUD AUTO BG button now recognizes and controls both background Arena AUTO and foreground Arena AUTO cleanly",
+					},
+				},
 				{
 					"version": "20261222s",
 					"date":    "2026-12-21",

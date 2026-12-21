@@ -291,6 +291,13 @@ document.getElementById('dockAutoToggleBtn')?.addEventListener('click', async ()
       const res = await api('/duels/pve/arena-auto/stop', 'POST', {});
       bgArenaAuto = res?.arena_auto || { running: false };
       toast('⏸ Arena AUTO (background) parado.');
+    } else if (manualAutoOn) {
+      setManualAutoMode(false, true, false);
+      if (window._autoNextDuelTimer) {
+        clearTimeout(window._autoNextDuelTimer);
+        window._autoNextDuelTimer = null;
+      }
+      toast('⏸ Arena AUTO parado.');
     } else {
       const zoneSel = document.getElementById('zoneSelect');
       const zone_id = parseInt(zoneSel?.value || '1', 10) || 1;
@@ -3286,13 +3293,15 @@ window.syncArenaFarmBar = function () {
   if (dockDP) dockDP.textContent = `+${totalDP.toLocaleString()} DP`;
   if (dockDot) dockDot.style.background = activeAny ? '#4ade80' : '#a99f8b';
   if (dockToggle) {
-    dockToggle.textContent = isBg
+    const oppName = isBg ? (bgArenaAuto.current_opponent || 'Arena') : (manualState?.opponent_name || 'Arena');
+    const oppTurn = isBg ? (bgArenaAuto.current_turn || 1) : (manualState?.turn || 1);
+    dockToggle.textContent = activeAny
       ? (isPT ? `⏹ AUTO (${totalW}V/${totalL}D)` : (isES ? `⏹ AUTO (${totalW}V/${totalL}D)` : `⏹ AUTO (${totalW}W/${totalL}L)`))
       : (isPT ? '▶ AUTO BG' : (isES ? '▶ AUTO BG' : '▶ AUTO BG'));
-    dockToggle.title = isBg
-      ? `AUTO BG • ${bgArenaAuto.current_opponent || 'Arena'} (T${bgArenaAuto.current_turn || 1}) • +${totalDP.toLocaleString()} DP`
+    dockToggle.title = activeAny
+      ? `${isBg ? 'AUTO BG' : 'Arena AUTO'} • ${oppName} (T${oppTurn}) • +${totalDP.toLocaleString()} DP`
       : (isPT ? 'Iniciar Arena AUTO em segundo plano' : 'Start background Arena AUTO');
-    dockToggle.className = isBg ? 'dock-pill gold' : 'dock-pill';
+    dockToggle.className = activeAny ? 'dock-pill gold' : 'dock-pill';
     dockToggle.style.whiteSpace = 'nowrap';
   }
 };
