@@ -821,7 +821,7 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 
 /* Floating Hover-Zoom Card Inspector (positioned above bottom dock & below toasts) */
 .duel-card-preview {
-  position: fixed; left: 18px; bottom: 68px; z-index: 90; width: 224px;
+  position: fixed; left: 260px; top: 110px; z-index: 10030; width: 224px;
   background: linear-gradient(160deg, rgba(11,17,34,0.97), rgba(19,28,54,0.97));
   border: 1px solid var(--gold); border-radius: 10px; padding: 10px;
   box-shadow: 0 16px 40px rgba(0,0,0,0.85), 0 0 24px rgba(245,185,53,0.35);

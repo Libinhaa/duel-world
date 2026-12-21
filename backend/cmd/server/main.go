@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223v",
+			"version":    "20261223w",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223w",
+					"date":    "2026-12-21",
+					"title":   "Dynamic Card Zoom Preview Next to Duel Board",
+					"items": []string{
+						"Positioned #duelCardPreview dynamically beside the hovered card / Duel Board instead of pinned over the left sidebar (left: 18px; bottom: 68px)",
+						"Raised card zoom preview z-index to 10030 so it also displays cleanly over the Floating Duel Window",
+					},
+				},
 				{
 					"version": "20261223v",
 					"date":    "2026-12-21",

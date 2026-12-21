@@ -1070,7 +1070,56 @@ function ensureCardLocalizedClient(c, onUpdated) {
   });
 }
 
-function showDuelCardPreview(card) {
+function positionDuelCardPreview(box, anchorEl) {
+  const prevW = 224;
+  const estH = Math.min(430, window.innerHeight - 28);
+  const pad = 12;
+  const sidebar = document.getElementById('mainSidebar');
+  const minLeft = (sidebar && sidebar.getBoundingClientRect().width > 0)
+    ? Math.round(sidebar.getBoundingClientRect().right + pad)
+    : pad;
+
+  const anchor = anchorEl && typeof anchorEl.getBoundingClientRect === 'function'
+    ? anchorEl.getBoundingClientRect()
+    : null;
+  const stage = document.getElementById('duelStage');
+  const stageRect = (stage && stage.getBoundingClientRect().width > 0)
+    ? stage.getBoundingClientRect()
+    : null;
+
+  let left = minLeft;
+  let top = 96;
+
+  if (anchor) {
+    const rightSpace = window.innerWidth - anchor.right;
+    const leftSpace = anchor.left - minLeft;
+    if (stageRect && (window.innerWidth - stageRect.right) >= prevW + pad * 2 && stageRect.contains(anchorEl)) {
+      left = stageRect.right + pad;
+    } else if (rightSpace >= prevW + pad * 2) {
+      left = anchor.right + pad;
+    } else if (leftSpace >= prevW + pad * 2) {
+      left = anchor.left - prevW - pad;
+    } else if (stageRect && stageRect.contains(anchorEl)) {
+      left = Math.max(minLeft, stageRect.left + pad);
+    } else {
+      left = Math.max(minLeft, Math.min(window.innerWidth - prevW - pad, anchor.left));
+    }
+    top = anchor.top + (anchor.height / 2) - (estH / 2);
+  } else if (stageRect) {
+    left = (window.innerWidth - stageRect.right) >= prevW + pad * 2
+      ? stageRect.right + pad
+      : Math.max(minLeft, stageRect.left + pad);
+    top = stageRect.top + 16;
+  }
+
+  left = Math.max(minLeft, Math.min(window.innerWidth - prevW - pad, left));
+  top = Math.max(pad, Math.min(window.innerHeight - estH - pad, top));
+  box.style.left = `${Math.round(left)}px`;
+  box.style.top = `${Math.round(top)}px`;
+  box.style.bottom = 'auto';
+}
+
+function showDuelCardPreview(card, anchorEl = null) {
   const box = document.getElementById('duelCardPreview');
   if (!box || !card) return;
   currentPreviewCard = card;
@@ -1082,6 +1131,7 @@ function showDuelCardPreview(card) {
   document.getElementById('previewCardDesc').textContent = window.DW_I18N
     ? window.DW_I18N.cardDesc(card)
     : (card.desc || (card.position ? `Battle Position: ${card.position}${card.face_down ? ' (Face-Down)' : ''}` : ''));
+  positionDuelCardPreview(box, anchorEl);
   box.classList.remove('hidden');
   ensureCardLocalizedClient(card, (updated) => {
     if (currentPreviewCard === updated && !box.classList.contains('hidden')) {
@@ -1098,7 +1148,7 @@ function hideDuelCardPreview() {
 
 function bindCardZoom(el, card, zoomBtnEl) {
   if (!el || !card) return;
-  el.addEventListener('mouseenter', () => showDuelCardPreview(card));
+  el.addEventListener('mouseenter', () => showDuelCardPreview(card, el));
   el.addEventListener('mouseleave', hideDuelCardPreview);
   el.addEventListener('contextmenu', (e) => {
     e.preventDefault();
