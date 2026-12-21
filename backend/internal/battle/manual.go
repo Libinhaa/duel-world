@@ -1025,11 +1025,20 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 	}
 
 	evJSON, _ := json.Marshal(st.allEvs)
-	if _, err := tx.Exec(ctx, `
+	logTag, err := tx.Exec(ctx, `
 		INSERT INTO duel_logs (id, account_id, opponent_name, zone_id, mode, player_won, turns_played, player_lp_left, opponent_lp_left, xp_awarded, dp_awarded, replay_events)
-		VALUES ($1, $2, $3, $4, 'pve_farm', $5, $6, $7, $8, $9, $10, $11)`,
-		st.DuelID, st.AccountID, st.OpponentName, st.ZoneID, st.PlayerWon, st.Turn, st.PlayerLP, st.OpponentLP, xp, dp, evJSON); err != nil {
+		VALUES ($1, $2, $3, $4, 'pve_farm', $5, $6, $7, $8, $9, $10, $11)
+		ON CONFLICT (id) DO NOTHING`,
+		st.DuelID, st.AccountID, st.OpponentName, st.ZoneID, st.PlayerWon, st.Turn, st.PlayerLP, st.OpponentLP, xp, dp, evJSON)
+	if err != nil {
 		return err
+	}
+	if logTag.RowsAffected() == 0 {
+		// Already finalized by another request or background auto-resume; rollback duplicate reward credits cleanly.
+		_ = tx.Rollback(ctx)
+		st.XPAwarded = xp
+		st.DPAwarded = dp
+		return nil
 	}
 
 	st.XPAwarded = xp
