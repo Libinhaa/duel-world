@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222u",
+			"version":    "20261222v",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222v",
+					"date":    "2026-12-21",
+					"title":   "Full Duelist Profiles & Customization",
+					"items": []string{
+						"Added migration 031_player_profiles with customizable Avatar, Border Frame (including VIP-exclusive Millennium frame), Title, Bio, and Favorite Card showcase",
+						"Added /social/profile/catalog, /social/profile/me (GET/PUT), and /social/profile/:id/full with achievement badges, Tower best floor, VIP status, and last 5 duels",
+						"Added interactive Duelist Profile modal accessible directly by clicking your username or level badge in the top HUD",
+					},
+				},
 				{
 					"version": "20261222u",
 					"date":    "2026-12-21",
@@ -909,6 +919,10 @@ func main() {
 
 	// Social Phase 1: Friends, Presence, Public Duelist Profiles & Friendly Challenges
 	p.Get("/social/search",               socialH.Search)
+	p.Get("/social/profile/catalog",      socialH.GetProfileCatalog)
+	p.Get("/social/profile/me",           socialH.GetMyFullProfile)
+	p.Put("/social/profile/me",           socialH.UpdateMyProfile)
+	p.Get("/social/profile/:id/full",     socialH.GetFullPublicProfile)
 	p.Get("/social/profile/:id",          socialH.GetProfile)
 	p.Get("/social/friends",              socialH.ListFriends)
 	p.Post("/social/friends/request",     socialH.SendRequest)
