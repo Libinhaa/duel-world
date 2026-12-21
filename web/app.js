@@ -2191,6 +2191,9 @@ document.getElementById('openPackSCBtn').onclick = () => openPack('sc');
 document.getElementById('packPedestal').onclick = () => openPack('dp');
 
 async function loadMyCards() {
+  if (window.BinderUI && typeof window.BinderUI.load === 'function') {
+    return window.BinderUI.load();
+  }
   const { data } = await api('/me/cards');
   const grid = document.getElementById('myCardsGrid');
   grid.innerHTML = '';

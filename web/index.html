@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;800;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spectral+SC:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261223z" />
+  <link rel="stylesheet" href="styles.css?v=20261224a" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -932,15 +932,104 @@
 
         <!-- TAB 2: DUELIST CARD BINDER (ALL OWNED CARDS) -->
         <section id="tab-collection" class="tab-panel">
-          <div class="chamfer-panel">
-            <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+          <div class="chamfer-panel binder-panel">
+            <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:12px;">
               <div>
-                <h2 class="panel-title" style="margin:0;">📖 CARD BINDER</h2>
-                <div class="muted" style="font-size:0.78rem;margin-top:2px;">Browse all cards in your collection, foil levels, and tradeable copies.</div>
+                <h2 class="panel-title" style="margin:0;">📖 FICHÁRIO DE CARTAS</h2>
+                <div class="muted" style="font-size:0.78rem;margin-top:2px;">Pesquise, filtre e organize suas cartas livremente como em um fichário real.</div>
               </div>
-              <div class="btn-row"><button class="btn-cyan sm" id="openManagerFromVaultBtn">🗂️ Manage Collection &amp; Decks</button><button class="btn-ghost sm" id="refreshCollectionBtn">Refresh</button></div>
+              <div class="btn-row">
+                <button class="btn-cyan sm" id="openManagerFromVaultBtn">🗂️ Gerenciar Coleção &amp; Decks</button>
+                <button class="btn-ghost sm" id="refreshCollectionBtn">🔄 Atualizar</button>
+              </div>
             </div>
-            <div id="myCardsGrid" class="cards-grid"></div>
+
+            <!-- Search & Filters Toolbar -->
+            <div class="binder-toolbar">
+              <div class="binder-search-row">
+                <div class="binder-search-box">
+                  <span class="binder-search-icon">🔍</span>
+                  <input type="text" id="binderSearchInput" placeholder="Pesquisar por nome, efeito, arquétipo ou raça..." autocomplete="off" />
+                  <button type="button" id="binderSearchClearBtn" class="binder-search-clear" title="Limpar busca">✕</button>
+                </div>
+                <select id="binderSortSelect" class="binder-select binder-sort-select" title="Ordenação">
+                  <option value="custom">✋ Ordem Livre (Manual)</option>
+                  <option value="rarity">✨ Raridade (Maior)</option>
+                  <option value="atk">⚔️ ATK (Maior)</option>
+                  <option value="def">🛡️ DEF (Maior)</option>
+                  <option value="level">⭐ Nível (Maior)</option>
+                  <option value="name">🔤 Nome (A–Z)</option>
+                  <option value="qty">📚 Quantidade (Maior)</option>
+                  <option value="recent">🕒 Mais Recentes</option>
+                </select>
+                <button type="button" class="btn-gold sm hidden" id="binderPinOrderBtn" title="Salva esta ordenação como sua nova Ordem Livre">📌 Fixar Ordem</button>
+                <button type="button" class="btn-ghost sm" id="binderResetOrderBtn" title="Restaurar ordem padrão">↺ Resetar</button>
+              </div>
+
+              <div class="binder-filters-grid">
+                <select id="binderFilterCategory" class="binder-select">
+                  <option value="">Todos os tipos</option>
+                  <option value="monster">Monstros (Todos)</option>
+                  <option value="normal">Monstro Normal</option>
+                  <option value="effect">Monstro de Efeito</option>
+                  <option value="fusion">Fusão</option>
+                  <option value="ritual">Ritual</option>
+                  <option value="spell">Magia</option>
+                  <option value="trap">Armadilha</option>
+                </select>
+                <select id="binderFilterAttribute" class="binder-select">
+                  <option value="">Todos os atributos</option>
+                  <option value="DARK">DARK (Trevas)</option>
+                  <option value="LIGHT">LIGHT (Luz)</option>
+                  <option value="FIRE">FIRE (Fogo)</option>
+                  <option value="WATER">WATER (Água)</option>
+                  <option value="EARTH">EARTH (Terra)</option>
+                  <option value="WIND">WIND (Vento)</option>
+                  <option value="DIVINE">DIVINE (Divino)</option>
+                </select>
+                <select id="binderFilterRarity" class="binder-select">
+                  <option value="">Todas as raridades</option>
+                </select>
+                <select id="binderFilterRace" class="binder-select">
+                  <option value="">Todas as raças / subtipos</option>
+                </select>
+                <select id="binderFilterArchetype" class="binder-select">
+                  <option value="">Todos os arquétipos</option>
+                </select>
+                <select id="binderFilterLevel" class="binder-select">
+                  <option value="">Qualquer nível</option>
+                  <option value="1-4">Nível 1–4</option>
+                  <option value="5-6">Nível 5–6</option>
+                  <option value="7-8">Nível 7–8</option>
+                  <option value="9+">Nível 9+</option>
+                </select>
+                <select id="binderFilterFoil" class="binder-select">
+                  <option value="">Foil: Todas</option>
+                  <option value="foil">Apenas Foil</option>
+                  <option value="evolvable">Pode Evoluir</option>
+                  <option value="base">Sem Foil</option>
+                </select>
+                <select id="binderFilterCopies" class="binder-select">
+                  <option value="">Cópias: Todas</option>
+                  <option value="dup">Duplicadas (2+)</option>
+                  <option value="tradeable">Sobrando (4+)</option>
+                  <option value="single">Única (1x)</option>
+                </select>
+              </div>
+
+              <div class="row-between" style="flex-wrap:wrap;gap:8px;margin-top:8px;">
+                <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+                  <span id="binderCountSummary" class="pve-pill ok">Carregando...</span>
+                  <span id="binderDragHint" class="muted" style="font-size:0.75rem;"></span>
+                </div>
+                <button type="button" class="btn-ghost sm" id="binderClearFiltersBtn">🧹 Limpar Filtros</button>
+              </div>
+            </div>
+
+            <!-- Physical Binder Sleeve Grid -->
+            <div class="binder-sheet">
+              <div id="myCardsGrid" class="cards-grid binder-grid"></div>
+            </div>
           </div>
         </section>
 
@@ -1676,7 +1765,7 @@
       <div class="row-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:8px;">
           <h3 id="changelogTitle" class="panel-title" style="margin:0;">📜 PATCH NOTES &amp; CHANGELOG</h3>
-          <span class="pve-pill hot" id="changelogVerBadge">v20261223z</span>
+          <span class="pve-pill hot" id="changelogVerBadge">v20261224a</span>
         </div>
         <div class="btn-row" style="gap:6px;">
           <button type="button" class="btn-gold sm" id="changelogHardRefreshBtn">🔄 Hard Refresh</button>
@@ -1687,28 +1776,29 @@
     </div>
   </div>
 
-  <script src="single_tab.js?v=20261223z"></script>
-  <script src="i18n.js?v=20261223z"></script>
-  <script src="fx.js?v=20261223z"></script>
-  <script src="app.js?v=20261223z"></script>
-  <script src="deckmgr.js?v=20261223z"></script>
-  <script src="pve.js?v=20261223z"></script>
-  <script src="vip.js?v=20261223z"></script>
-  <script src="livepvp.js?v=20261223z"></script>
-  <script src="social.js?v=20261223z"></script>
-  <script src="tournaments.js?v=20261223z"></script>
-  <script src="updates.js?v=20261223z"></script>
-  <script src="tutorial.js?v=20261223z"></script>
-  <script src="arena_controls.js?v=20261223z"></script>
-  <script src="timers.js?v=20261223z"></script>
-  <script src="floating_duel.js?v=20261223z"></script>
-  <script src="offline_farm_ui.js?v=20261223z"></script>
-  <script src="shop_carousel.js?v=20261223z"></script>
-  <script src="battlepass.js?v=20261223z"></script>
-  <script src="profile.js?v=20261223z"></script>
-  <script src="story_vn.js?v=20261223z"></script>
-  <script src="pack_opener.js?v=20261223z"></script>
-  <script src="store_cart.js?v=20261223z"></script>
-  <script src="backpack.js?v=20261223z"></script>
+  <script src="single_tab.js?v=20261224a"></script>
+  <script src="i18n.js?v=20261224a"></script>
+  <script src="fx.js?v=20261224a"></script>
+  <script src="app.js?v=20261224a"></script>
+  <script src="deckmgr.js?v=20261224a"></script>
+  <script src="pve.js?v=20261224a"></script>
+  <script src="vip.js?v=20261224a"></script>
+  <script src="livepvp.js?v=20261224a"></script>
+  <script src="social.js?v=20261224a"></script>
+  <script src="tournaments.js?v=20261224a"></script>
+  <script src="updates.js?v=20261224a"></script>
+  <script src="tutorial.js?v=20261224a"></script>
+  <script src="arena_controls.js?v=20261224a"></script>
+  <script src="timers.js?v=20261224a"></script>
+  <script src="floating_duel.js?v=20261224a"></script>
+  <script src="offline_farm_ui.js?v=20261224a"></script>
+  <script src="shop_carousel.js?v=20261224a"></script>
+  <script src="battlepass.js?v=20261224a"></script>
+  <script src="profile.js?v=20261224a"></script>
+  <script src="story_vn.js?v=20261224a"></script>
+  <script src="pack_opener.js?v=20261224a"></script>
+  <script src="store_cart.js?v=20261224a"></script>
+  <script src="backpack.js?v=20261224a"></script>
+  <script src="binder.js?v=20261224a"></script>
 </body>
 </html>

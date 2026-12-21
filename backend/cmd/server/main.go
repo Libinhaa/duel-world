@@ -186,9 +186,20 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223z",
+			"version":    "20261224a",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224a",
+					"date":    "2026-12-21",
+					"title":   "Interactive Card Binder (Search, Multi-Filters & Free Drag-and-Drop)",
+					"items": []string{
+						"Added real-time search bar (name, effect, archetype, race) in the Card Binder",
+						"Added 8 filter dropdowns (Card Type, Attribute, Rarity, Race, Archetype, Level, Foil/Evolvable, Copies) plus quick sort presets",
+						"Added free drag-and-drop card organization inside numbered physical binder sleeve slots with lift/tilt/snap animations and persistent per-account order",
+						"Added quick nudge buttons (◀ ▶), Pin Current Order, and Reset Order controls",
+					},
+				},
 				{
 					"version": "20261223z",
 					"date":    "2026-12-21",
