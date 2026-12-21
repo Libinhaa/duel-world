@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;800;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spectral+SC:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261224n" />
+  <link rel="stylesheet" href="styles.css?v=20261224o" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -116,15 +116,15 @@
       <!-- FRANCHISE CURRENCY PLATES (Custom Vector Orbs & Gems) -->
       <div class="hud-currencies">
         <div class="cur-plate dp" title="Duel Points (DP)">
-          <i class="cur-svg"><svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" fill="rgba(245,185,53,0.18)" stroke="#f5b935" stroke-width="1.8"/><polygon points="12,6 14,10 18,10.5 15,13.5 15.8,17.5 12,15.5 8.2,17.5 9,13.5 6,10.5 10,10" fill="#fde047"/></svg></i>
+          <i class="cur-svg"><img src="assets/ui/dp-coin.png?v=20261224o" class="cur-icon-img" alt="DP" /></i>
           <strong id="hudDP">0</strong><span>DP</span>
         </div>
         <div class="cur-plate sc" title="Soul Crystals (SC)">
-          <i class="cur-svg"><svg viewBox="0 0 24 24" fill="none"><polygon points="6,4 18,4 21,10 12,21 3,10" fill="rgba(56,189,248,0.22)" stroke="#38bdf8" stroke-width="1.8"/><polyline points="3,10 21,10" stroke="#bae6fd" stroke-width="1.3"/><polyline points="9,4 12,10 15,4" stroke="#bae6fd" stroke-width="1.3"/><line x1="12" y1="10" x2="12" y2="21" stroke="#38bdf8" stroke-width="1.3"/></svg></i>
+          <i class="cur-svg"><img src="assets/ui/sc-crystal.png?v=20261224o" class="cur-icon-img" alt="SC" /></i>
           <strong id="hudSC">0</strong><span>SC</span>
         </div>
         <div class="cur-plate dust" title="Card Dust (CP)">
-          <i class="cur-svg"><svg viewBox="0 0 24 24" fill="none"><polygon points="12,3 20,12 12,21 4,12" fill="rgba(250,204,21,0.18)" stroke="#fbbf24" stroke-width="1.8"/><circle cx="12" cy="12" r="3" fill="#fef08a"/></svg></i>
+          <i class="cur-svg"><img src="assets/ui/dust-vial.png?v=20261224o" class="cur-icon-img" alt="CP" /></i>
           <strong id="hudDust">0</strong><span>CP</span>
         </div>
       </div>
@@ -178,70 +178,34 @@
 
         <div class="nav-group-label">PLAY</div>
         <button class="side-btn active" data-tab="farm" data-label="Arena" title="Duel Arena">
-          <span class="si icon-arena">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M5 19l4.5-4.5M19 19l-4.5-4.5" stroke="#cfa146" stroke-width="2" stroke-linecap="round"/>
-              <path d="M7.5 14.5l8.8-8.8 3.2-.7-.7 3.2-8.8 8.8z" fill="rgba(242,207,120,0.28)" stroke="#f5d987" stroke-width="1.5" stroke-linejoin="round"/>
-              <path d="M16.5 14.5L7.7 5.7 4.5 5l.7 3.2 8.8 8.8z" fill="rgba(220,38,38,0.24)" stroke="#f5d987" stroke-width="1.5" stroke-linejoin="round"/>
-              <circle cx="12" cy="12" r="1.8" fill="#ffe8a3"/>
-            </svg>
-          </span>
+          <span class="si icon-arena"><img src="assets/ui/icon-arena.png?v=20261224o" class="side-icon-img" alt="" /></span>
           <span class="sl">Arena</span>
           <span class="nav-indicator"></span>
         </button>
 
         <button class="side-btn" data-tab="campaign" data-label="Story" title="Campaign Story">
-          <span class="si icon-campaign">
-            <svg viewBox="0 0 24 24" fill="none">
-              <circle cx="12" cy="12" r="8.8" fill="rgba(207,161,70,0.14)" stroke="#d9b25f" stroke-width="1.6"/>
-              <circle cx="12" cy="12" r="6" stroke="rgba(242,207,120,0.35)" stroke-width="1" stroke-dasharray="2 2"/>
-              <polygon points="16.8 7.2 14 14 7.2 16.8 10 10" fill="#f2cf78" stroke="#7a581b" stroke-width="0.9" stroke-linejoin="round"/>
-              <circle cx="12" cy="12" r="1.5" fill="#1b1409"/>
-            </svg>
-          </span>
+          <span class="si icon-campaign"><img src="assets/ui/icon-story.png?v=20261224o" class="side-icon-img" alt="" /></span>
           <span class="sl">Story</span>
           <span class="nav-timer" id="navTimer-campaign"></span>
           <span class="nav-indicator"></span>
         </button>
 
         <button class="side-btn" data-tab="tower" data-label="Tower" title="Millennium Tower">
-          <span class="si icon-tower">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M7.5 20.5h9" stroke="#f2cf78" stroke-width="1.8" stroke-linecap="round"/>
-              <path d="M9 20.5L10.3 8.8h3.4L15 20.5z" fill="rgba(207,161,70,0.28)" stroke="#f2cf78" stroke-width="1.5" stroke-linejoin="round"/>
-              <path d="M9.6 8.8L12 3.4l2.4 5.4z" fill="#f2cf78" stroke="#7a581b" stroke-width="1" stroke-linejoin="round"/>
-              <rect x="11" y="13.8" width="2" height="6.7" rx="0.6" fill="#18120a" stroke="#d9b25f" stroke-width="0.9"/>
-              <circle cx="12" cy="3.2" r="1.4" fill="#fff3b0"/>
-            </svg>
-          </span>
+          <span class="si icon-tower"><img src="assets/ui/icon-tower.png?v=20261224o" class="side-icon-img" alt="" /></span>
           <span class="sl">Tower</span>
           <span class="nav-timer" id="navTimer-tower"></span>
           <span class="nav-indicator"></span>
         </button>
 
         <button class="side-btn" data-tab="raid" data-label="Raid" title="Shadow Boss Raid">
-          <span class="si icon-raid">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M5.5 7.5C5 4.8 6.8 3.2 8.8 3.2M18.5 7.5c.5-2.7-1.3-4.3-3.3-4.3" stroke="#d8b4fe" stroke-width="1.8" stroke-linecap="round"/>
-              <path d="M6.8 9.8C6.8 6.9 9.1 4.9 12 4.9s5.2 2 5.2 4.9v3.2c0 2-1.1 3.6-2.7 4.4V20H9.5v-2.6c-1.6-.8-2.7-2.4-2.7-4.4V9.8z" fill="rgba(168,85,247,0.25)" stroke="#c084fc" stroke-width="1.6" stroke-linejoin="round"/>
-              <circle cx="9.8" cy="11.6" r="1.4" fill="#f87171"/>
-              <circle cx="14.2" cy="11.6" r="1.4" fill="#f87171"/>
-              <path d="M10.4 16h3.2" stroke="#e9d5ff" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-          </span>
+          <span class="si icon-raid"><img src="assets/ui/icon-raid.png?v=20261224o" class="side-icon-img" alt="" /></span>
           <span class="sl">Raid</span>
           <span class="nav-timer" id="navTimer-raid"></span>
           <span class="nav-indicator"></span>
         </button>
 
         <button class="side-btn" data-tab="puzzles" data-label="Academy" title="Academia de Duelos">
-          <span class="si icon-puzzles">
-            <svg viewBox="0 0 24 24" fill="none">
-              <polygon points="12 3 22 8.5 12 14 2 8.5" fill="rgba(242,207,120,0.28)" stroke="#f5d987" stroke-width="1.6" stroke-linejoin="round"/>
-              <path d="M6 11v5.2c0 1.8 2.7 3.3 6 3.3s6-1.5 6-3.3V11" stroke="#f2cf78" stroke-width="1.6" stroke-linecap="round"/>
-              <line x1="21" y1="9" x2="21" y2="15" stroke="#fde047" stroke-width="1.6" stroke-linecap="round"/>
-            </svg>
-          </span>
+          <span class="si icon-puzzles"><img src="assets/ui/icon-academy.png?v=20261224o" class="side-icon-img" alt="" /></span>
           <span class="sl">Academy</span>
           <span class="nav-indicator"></span>
         </button>
@@ -274,42 +238,19 @@
 
         <div class="nav-group-label">CARDS</div>
         <button class="side-btn" data-tab="collection" data-label="Binder" title="Card Binder — All Owned Cards">
-          <span class="si icon-packs">
-            <svg viewBox="0 0 24 24" fill="none">
-              <rect x="4.5" y="3.5" width="15" height="17" rx="2" fill="rgba(242,207,120,0.22)" stroke="#f5d987" stroke-width="1.6"/>
-              <line x1="8" y1="3.5" x2="8" y2="20.5" stroke="#cfa146" stroke-width="1.5"/>
-              <rect x="10.2" y="7" width="3.2" height="4.4" rx="0.5" fill="#38bdf8" opacity="0.85"/>
-              <rect x="14.4" y="7" width="3.2" height="4.4" rx="0.5" fill="#f5d987" opacity="0.9"/>
-              <rect x="10.2" y="12.6" width="3.2" height="4.4" rx="0.5" fill="#c084fc" opacity="0.85"/>
-              <rect x="14.4" y="12.6" width="3.2" height="4.4" rx="0.5" fill="#4ade80" opacity="0.85"/>
-            </svg>
-          </span>
+          <span class="si icon-packs"><img src="assets/ui/icon-binder.png?v=20261224o" class="side-icon-img" alt="" /></span>
           <span class="sl">Binder</span>
           <span class="nav-indicator"></span>
         </button>
 
         <button class="side-btn" data-tab="backpack" data-label="Backpack" title="Mochila — Boosts, Recursos e Itens">
-          <span class="si icon-backpack">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M9 6.5V5a3 3 0 0 1 6 0v1.5" stroke="#f5d987" stroke-width="1.6" stroke-linecap="round"/>
-              <rect x="5" y="6.5" width="14" height="14" rx="3" fill="rgba(242,207,120,0.22)" stroke="#f5d987" stroke-width="1.6"/>
-              <rect x="8.5" y="12" width="7" height="5" rx="1.2" fill="rgba(56,189,248,0.26)" stroke="#7dd3fc" stroke-width="1.3"/>
-              <line x1="12" y1="12" x2="12" y2="14.2" stroke="#fde047" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-          </span>
+          <span class="si icon-backpack"><img src="assets/ui/icon-backpack.png?v=20261224o" class="side-icon-img" alt="" /></span>
           <span class="sl">Backpack</span>
           <span class="nav-indicator"></span>
         </button>
 
         <button class="side-btn" data-tab="decks" data-label="Decks" title="Deck Builder">
-          <span class="si icon-decks">
-            <svg viewBox="0 0 24 24" fill="none">
-              <rect x="3.8" y="6.2" width="8.5" height="12.5" rx="1.4" transform="rotate(-8 8 12)" fill="rgba(207,161,70,0.18)" stroke="#d9b25f" stroke-width="1.4"/>
-              <rect x="11.5" y="6.2" width="8.5" height="12.5" rx="1.4" transform="rotate(8 16 12)" fill="rgba(207,161,70,0.18)" stroke="#d9b25f" stroke-width="1.4"/>
-              <rect x="7.6" y="4.2" width="8.8" height="13.8" rx="1.5" fill="#1d160d" stroke="#f5d987" stroke-width="1.6"/>
-              <polygon points="12 7.5 14 11.1 12 14.7 10 11.1" fill="#f2cf78"/>
-            </svg>
-          </span>
+          <span class="si icon-decks"><img src="assets/ui/icon-decks.png?v=20261224o" class="side-icon-img" alt="" /></span>
           <span class="sl">Decks</span>
           <span class="nav-indicator"></span>
         </button>
@@ -378,14 +319,7 @@
         </button>
 
         <button class="side-btn" data-tab="store" data-label="Shop" title="Shop &amp; VIP">
-          <span class="si icon-store">
-            <svg viewBox="0 0 24 24" fill="none">
-              <polygon points="6.2 4 17.8 4 21 9.6 12 20.2 3 9.6" fill="rgba(56,189,248,0.28)" stroke="#7dd3fc" stroke-width="1.6" stroke-linejoin="round"/>
-              <line x1="3" y1="9.6" x2="21" y2="9.6" stroke="#bae6fd" stroke-width="1.2"/>
-              <polyline points="9.2 4 12 9.6 14.8 4" stroke="#bae6fd" stroke-width="1.2"/>
-              <line x1="12" y1="9.6" x2="12" y2="20.2" stroke="#7dd3fc" stroke-width="1.2"/>
-            </svg>
-          </span>
+          <span class="si icon-store"><img src="assets/ui/icon-shop.png?v=20261224o" class="side-icon-img" alt="" /></span>
           <span class="sl">Shop</span>
           <span class="nav-timer" id="navTimer-store"></span>
           <span class="nav-indicator"></span>
@@ -409,7 +343,7 @@
 
             <div class="stage-header">
               <div class="duelist-bar opp">
-                <img src="assets/npc-guardian.jpg" alt="Guardian" class="arena-portrait opp" />
+                <img src="assets/ui/portrait-rival.jpg?v=20261224o" alt="Rival" class="arena-portrait opp" />
                 <div class="db-col">
                   <div class="db-label"><span class="db-name" id="oppNameVal">MOKUBA KAIBA</span><span class="db-lp" id="oppLPVal">8000 LP</span></div>
                   <div class="lp-gauge segmented"><div id="oppLPBar" class="lp-fill opp"></div></div>
@@ -430,7 +364,7 @@
                   <div class="db-label"><span class="db-name" id="youArenaName">DUELIST</span><span class="db-lp" id="playerLPVal">8000 LP</span></div>
                   <div class="lp-gauge segmented"><div id="playerLPBar" class="lp-fill you"></div></div>
                 </div>
-                <img src="assets/duelist-emblem.jpg" alt="Duelist" class="arena-portrait you" />
+                <img src="assets/ui/portrait-strategist.jpg?v=20261224o" alt="Duelist" class="arena-portrait you" />
               </div>
             </div>
 
@@ -1781,7 +1715,7 @@
       <div class="row-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:8px;">
           <h3 id="changelogTitle" class="panel-title" style="margin:0;">📜 PATCH NOTES &amp; CHANGELOG</h3>
-          <span class="pve-pill hot" id="changelogVerBadge">v20261224n</span>
+          <span class="pve-pill hot" id="changelogVerBadge">v20261224o</span>
         </div>
         <div class="btn-row" style="gap:6px;">
           <button type="button" class="btn-gold sm" id="changelogHardRefreshBtn">🔄 Hard Refresh</button>
@@ -1792,30 +1726,30 @@
     </div>
   </div>
 
-  <script src="single_tab.js?v=20261224n"></script>
-  <script src="i18n.js?v=20261224n"></script>
-  <script src="fx.js?v=20261224n"></script>
-  <script src="card_fx.js?v=20261224n"></script>
-  <script src="app.js?v=20261224n"></script>
-  <script src="deckmgr.js?v=20261224n"></script>
-  <script src="pve.js?v=20261224n"></script>
-  <script src="vip.js?v=20261224n"></script>
-  <script src="livepvp.js?v=20261224n"></script>
-  <script src="social.js?v=20261224n"></script>
-  <script src="tournaments.js?v=20261224n"></script>
-  <script src="updates.js?v=20261224n"></script>
-  <script src="tutorial.js?v=20261224n"></script>
-  <script src="arena_controls.js?v=20261224n"></script>
-  <script src="timers.js?v=20261224n"></script>
-  <script src="floating_duel.js?v=20261224n"></script>
-  <script src="offline_farm_ui.js?v=20261224n"></script>
-  <script src="shop_carousel.js?v=20261224n"></script>
-  <script src="battlepass.js?v=20261224n"></script>
-  <script src="profile.js?v=20261224n"></script>
-  <script src="story_vn.js?v=20261224n"></script>
-  <script src="pack_opener.js?v=20261224n"></script>
-  <script src="store_cart.js?v=20261224n"></script>
-  <script src="backpack.js?v=20261224n"></script>
-  <script src="binder.js?v=20261224n"></script>
+  <script src="single_tab.js?v=20261224o"></script>
+  <script src="i18n.js?v=20261224o"></script>
+  <script src="fx.js?v=20261224o"></script>
+  <script src="card_fx.js?v=20261224o"></script>
+  <script src="app.js?v=20261224o"></script>
+  <script src="deckmgr.js?v=20261224o"></script>
+  <script src="pve.js?v=20261224o"></script>
+  <script src="vip.js?v=20261224o"></script>
+  <script src="livepvp.js?v=20261224o"></script>
+  <script src="social.js?v=20261224o"></script>
+  <script src="tournaments.js?v=20261224o"></script>
+  <script src="updates.js?v=20261224o"></script>
+  <script src="tutorial.js?v=20261224o"></script>
+  <script src="arena_controls.js?v=20261224o"></script>
+  <script src="timers.js?v=20261224o"></script>
+  <script src="floating_duel.js?v=20261224o"></script>
+  <script src="offline_farm_ui.js?v=20261224o"></script>
+  <script src="shop_carousel.js?v=20261224o"></script>
+  <script src="battlepass.js?v=20261224o"></script>
+  <script src="profile.js?v=20261224o"></script>
+  <script src="story_vn.js?v=20261224o"></script>
+  <script src="pack_opener.js?v=20261224o"></script>
+  <script src="store_cart.js?v=20261224o"></script>
+  <script src="backpack.js?v=20261224o"></script>
+  <script src="binder.js?v=20261224o"></script>
 </body>
 </html>

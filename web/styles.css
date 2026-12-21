@@ -4553,3 +4553,39 @@ html, body {
 .odds-pill.sr { color: #c084fc; border-color: rgba(192, 132, 252, 0.4); }
 .odds-pill.ur { color: #fbbf24; border-color: rgba(251, 191, 36, 0.45); }
 .odds-pill.sec { color: #fb7185; border-color: rgba(251, 113, 133, 0.48); }
+
+/* ==================== SOVEREIGN CARTOUCHE UI ATLAS INTEGRATION ==================== */
+.cur-icon-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.65));
+}
+.side-icon-img {
+  width: 22px;
+  height: 22px;
+  object-fit: contain;
+  display: block;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+  transition: transform 0.14s ease, filter 0.14s ease;
+}
+.side-btn:hover .side-icon-img,
+.side-btn.active .side-icon-img {
+  transform: scale(1.08);
+  filter: drop-shadow(0 0 6px rgba(201, 164, 92, 0.55));
+}
+.vs-medallion {
+  background: url('assets/ui/vs-medallion.png?v=20261224o') center/contain no-repeat !important;
+  border: none !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.72) !important;
+  width: 46px !important;
+  height: 46px !important;
+}
+.vs-medallion span {
+  font-family: 'Cinzel', serif !important;
+  font-size: 0.78rem !important;
+  font-weight: 900 !important;
+  color: #f4d27a !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95) !important;
+}

@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224n",
+			"version":    "20261224o",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224o",
+					"date":    "2026-12-21",
+					"title":   "Sovereign Cartouche HUD Assets (Icons, VS Medallion & Portraits)",
+					"items": []string{
+						"Integrated sliced antique-brass currency icons (DP Coin, SC Crystal, Card Dust Vial) into the top HUD bar",
+						"Integrated 9 cohesive engraved sidebar navigation icons (Arena, Story, Tower, Raid, Academy, Binder, Backpack, Decks, Shop)",
+						"Integrated brushed brass VS Medallion and editorial anime-TCG Duelist portraits in the Arena",
+					},
+				},
 				{
 					"version": "20261224n",
 					"date":    "2026-12-21",
