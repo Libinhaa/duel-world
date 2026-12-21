@@ -299,10 +299,9 @@ document.getElementById('dockAutoToggleBtn')?.addEventListener('click', async ()
       }
       toast('⏸ Arena AUTO parado.');
     } else {
-      const zoneSel = document.getElementById('zoneSelect');
-      const zone_id = parseInt(zoneSel?.value || '1', 10) || 1;
+      const zone_id = (typeof activeZoneId === 'number' && activeZoneId > 0) ? activeZoneId : 1;
       const duelist_id = activeDuelistId || '';
-      const diff = (typeof activeDifficulty !== 'undefined' && activeDifficulty) ? activeDifficulty : 'normal';
+      const diff = document.getElementById('duelDifficultySelect')?.value || 'normal';
       const res = await api('/duels/pve/arena-auto/start', 'POST', { zone_id, duelist_id, difficulty: diff });
       bgArenaAuto = res?.arena_auto || { running: true };
       toast('🤖 Arena AUTO iniciado em segundo plano! Você pode duelar em outros modos normalmente.');
@@ -490,10 +489,10 @@ async function enterApp() {
     document.getElementById('gameShell').classList.remove('hidden');
     await refreshHUD();
     await loadFarmStatus();
+    await (window.PvEHub?.loadAnimeDuelists?.() || Promise.resolve());
     await loadZones();
     await loadDailyQuests();
     window.PvEHub?.loadPveCampaign();
-    window.PvEHub?.loadAnimeDuelists?.();
     window.VIPHub?.loadVIP();
     window.ContentTimers?.start();
     if (typeof pollBgArenaAuto === 'function') pollBgArenaAuto();
@@ -1315,13 +1314,24 @@ function renderManualBoard(st, playFX = true) {
   document.getElementById('oppGYBadge').textContent = st.opponent_gy_count || 0;
   document.getElementById('manualGYInfo').textContent = `GY: ${st.player_gy_count || 0} / ${st.opponent_gy_count || 0}`;
   document.getElementById('manualTrapsSet').textContent = `Traps: ${(st.player_traps || []).length}/5`;
-  const phaseLbl = st.phase === 'BATTLE' ? 'Battle Phase' : 'Main Phase 1';
+  const curLang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+  const isPT = curLang.startsWith('pt');
+  const isES = curLang.startsWith('es');
+  const phaseLbl = st.phase === 'BATTLE'
+    ? (isPT ? 'Fase de Batalha' : isES ? 'Fase de Batalla' : 'Battle Phase')
+    : (isPT ? 'Fase Principal 1' : isES ? 'Fase Principal 1' : 'Main Phase 1');
   setDuelPhaseRibbon(st.phase === 'BATTLE' ? 'BP' : 'MP1');
   const fxBadges = [];
   if (st.swords_turns_left > 0) fxBadges.push(`✨ Swords: ${st.swords_turns_left}T`);
-  if (st.jinzo_active) fxBadges.push('⚡ JINZO (Traps Locked)');
+  if (st.jinzo_active) fxBadges.push(isPT ? '⚡ JINZO (Armadilhas Bloqueadas)' : '⚡ JINZO (Traps Locked)');
+  const atkTxt = st.can_attack_turn
+    ? (isPT ? 'Batalha Liberada' : isES ? 'Listo para Batalla' : 'Battle Ready')
+    : (isPT ? 'Turno 1 (Sem Ataque)' : isES ? 'Turno 1 (Sin Batalla)' : 'Turn 1 (No Battle Phase)');
+  const sumTxt = st.summoned_this_turn
+    ? (isPT ? 'Invocação Normal Usada' : isES ? 'Invocación Normal Usada' : 'Normal Summon Used')
+    : (isPT ? 'Pode Invocar/Baixar' : isES ? 'Puede Invocar/Colocar' : 'Can Summon/Set');
   document.getElementById('manualTurnInfo').textContent =
-    `Turn ${st.turn} (${phaseLbl}) • ${st.can_attack_turn ? 'Battle Ready' : 'Turn 1 (No Battle Phase)'} • ${st.summoned_this_turn ? 'Normal Summon Used' : 'Can Summon/Set'}${fxBadges.length ? ' • ' + fxBadges.join(' • ') : ''}`;
+    `${isPT || isES ? 'Turno' : 'Turn'} ${st.turn} (${phaseLbl}) • ${atkTxt} • ${sumTxt}${fxBadges.length ? ' • ' + fxBadges.join(' • ') : ''}`;
 
   clearBoardZones();
 
@@ -1487,7 +1497,7 @@ function renderManualBoard(st, playFX = true) {
   }
 
   if (st.finished) {
-    const isFarmableDuel = !st.puzzle_id && !st.tower_floor && !st.raid_id;
+    const isFarmableDuel = !st.puzzle_id && !st.tower_floor && !st.raid_id && !st.story_mode;
     const keepAutoFarm = manualAutoOn && isFarmableDuel;
     clearPendingDuelFX();
     if (!keepAutoFarm) {
@@ -1511,7 +1521,9 @@ function renderManualBoard(st, playFX = true) {
     }
     const outEl = document.getElementById('duelOutcomeOverlay');
     outEl.className = `duel-outcome ${st.player_won ? '' : 'defeat'}`;
-    document.getElementById('outcomeTitle').textContent = st.player_won ? 'VICTORY' : 'DEFEAT';
+    document.getElementById('outcomeTitle').textContent = st.player_won
+      ? (isPT ? 'VITÓRIA' : isES ? 'VICTORIA' : 'VICTORY')
+      : (isPT ? 'DERROTA' : isES ? 'DERROTA' : 'DEFEAT');
     let outcomeSub = '';
     if (st.puzzle_id) {
       outcomeSub = st.player_won
@@ -1563,10 +1575,21 @@ async function checkResumeActiveDuel() {
   try {
     const res = await api('/duels/pve/manual/active');
     if (!res || !res.duel || res.duel.finished) return;
-    manualState = res.duel;
+    const d = res.duel;
+    manualState = d;
     matchPaused = false;
-    if (typeof switchTab === 'function') switchTab('farm');
-    if (typeof renderManualBoard === 'function') renderManualBoard(res.duel);
+    if (d.tower_floor > 0 && typeof window.openFloatingDuel === 'function') {
+      window.openFloatingDuel(`🗼 Torre do Milênio — Andar ${d.tower_floor} • ${d.opponent_name}`);
+    } else if (d.raid_id && typeof window.openFloatingDuel === 'function') {
+      window.openFloatingDuel(`👹 Shadow Boss Raid • ${d.opponent_name}`);
+    } else if (d.puzzle_id && typeof window.openFloatingDuel === 'function') {
+      window.openFloatingDuel(`🧩 Puzzle • ${d.opponent_name}`);
+    } else if (d.story_mode && typeof window.openFloatingDuel === 'function') {
+      window.openFloatingDuel(`📖 História • ${d.opponent_name}`);
+    } else if (typeof switchTab === 'function') {
+      switchTab('farm');
+    }
+    if (typeof renderManualBoard === 'function') renderManualBoard(d);
     const lang = window.DW_I18N ? window.DW_I18N.getLang() : 'en';
     if (res.auto_mode) {
       toast(lang === 'pt-BR'
@@ -1641,14 +1664,17 @@ function setManualAutoMode(enabled, silent = false, autoPauseIfInMatch = false) 
 
   if (!inActiveMatch) matchPaused = false;
   updateAutoSwitchUI();
-  if (inActiveMatch && manualState?.duel_id && !silent) {
+  if (inActiveMatch && manualState?.duel_id) {
     api(`/duels/pve/manual/${manualState.duel_id}/auto-mode`, 'POST', { auto_mode: manualAutoOn }).catch(() => {});
   }
+  const al = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
   if (manualAutoOn && inActiveMatch && !matchPaused) {
-    if (!silent) toast('🤖 Auto-Duel ON!');
+    if (!silent) toast(al.startsWith('pt') ? '🤖 Auto-Duelo ATIVADO!' : al.startsWith('es') ? '🤖 ¡Auto-Duelo ACTIVADO!' : '🤖 Auto-Duel ON!');
     manualAutoTimer = setTimeout(runManualAutoStep, 380);
   } else if (!silent) {
-    toast(manualAutoOn ? '🤖 Auto-Duel pre-enabled for your next PvE duel!' : '🎮 Auto-Duel turned OFF.');
+    toast(manualAutoOn
+      ? (al.startsWith('pt') ? '🤖 Auto-Duelo pré-ativado para o próximo duelo!' : al.startsWith('es') ? '🤖 ¡Auto-Duelo pre-activado!' : '🤖 Auto-Duel pre-enabled for your next PvE duel!')
+      : (al.startsWith('pt') ? '🎮 Auto-Duelo DESATIVADO.' : al.startsWith('es') ? '🎮 Auto-Duelo DESACTIVADO.' : '🎮 Auto-Duel turned OFF.'));
   }
 }
 
@@ -1743,18 +1769,30 @@ document.getElementById('resumeMatchBtn')?.addEventListener('click', () => {
 let startingManualDuel = false;
 document.getElementById('startDuelBtn')?.addEventListener('click', async (e) => {
   if (startingManualDuel) return;
+  const sl = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
   if (window.LivePvP?.isActive()) {
-    toast('Finish or forfeit your active Live PvP match first!');
+    toast(sl.startsWith('pt') ? 'Finalize ou desista da sua partida PvP ao vivo primeiro!' : 'Finish or forfeit your active Live PvP match first!');
     return;
   }
   if (manualState && !manualState.finished) {
-    toast('You already have an active PvE duel! Finish or forfeit it first.');
-    return;
+    const ok = await dwConfirm({
+      title: sl.startsWith('pt') ? 'Duelo em Andamento' : 'Active Duel in Progress',
+      message: sl.startsWith('pt')
+        ? `Você já possui um duelo contra ${manualState.opponent_name || 'um oponente'} em andamento. Deseja encerrá-lo e iniciar um novo duelo na Arena?`
+        : `You already have an active duel vs ${manualState.opponent_name || 'an opponent'}. Replace it and start a new Arena duel?`,
+      okLabel: sl.startsWith('pt') ? 'Iniciar Novo Duelo' : 'Start New Duel',
+    });
+    if (!ok) {
+      document.getElementById('manualHandTray')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
+    window.closeFloatingDuel?.();
   }
   startingManualDuel = true;
   const startBtn = e.currentTarget;
   if (startBtn) startBtn.disabled = true;
   try {
+    window.closeFloatingDuel?.();
     clearPendingDuelFX();
     if (manualAutoTimer) { clearTimeout(manualAutoTimer); manualAutoTimer = null; }
     matchPaused = false;
@@ -3072,13 +3110,16 @@ window.setupDuelOutcomeActions = function (st, isLivePvP = false) {
       if (logEl) logEl.textContent = '';
       if (typeof playSFX === 'function') playSFX('turnChange');
       const { duel } = await api(url, 'POST', {});
-      if (typeof switchTab === 'function') switchTab('farm');
-      renderManualBoard(duel);
-      if (duel.tower_floor > 0 && typeof window.updateFloatingDuelTitle === 'function') {
-        window.updateFloatingDuelTitle(`🗼 Torre do Milênio — Andar ${duel.tower_floor} • ${duel.opponent_name}`);
-      } else if (duel.raid_id && typeof window.updateFloatingDuelTitle === 'function') {
-        window.updateFloatingDuelTitle(`👹 Shadow Boss Raid • ${duel.opponent_name}`);
+      if (duel.tower_floor > 0 && typeof window.openFloatingDuel === 'function') {
+        window.openFloatingDuel(`🗼 Torre do Milênio — Andar ${duel.tower_floor} • ${duel.opponent_name}`);
+      } else if (duel.raid_id && typeof window.openFloatingDuel === 'function') {
+        window.openFloatingDuel(`👹 Shadow Boss Raid • ${duel.opponent_name}`);
+      } else if (duel.puzzle_id && typeof window.openFloatingDuel === 'function') {
+        window.openFloatingDuel(`🧩 Puzzle • ${duel.opponent_name}`);
+      } else if (typeof switchTab === 'function') {
+        switchTab('farm');
       }
+      renderManualBoard(duel);
       document.getElementById('duelStage')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       if (toastMsg && typeof toast === 'function') toast(toastMsg);
     } catch (e) {
@@ -3195,11 +3236,12 @@ window.setupDuelOutcomeActions = function (st, isLivePvP = false) {
     hideOutcome();
     document.getElementById('startDuelBtn')?.click();
   };
-  if (st.player_won) {
+  if (st.player_won && (st.story_mode || st.subzone_id > 0)) {
     continueBtn.textContent = L('➡️ Campaign', '➡️ Prosseguir', '➡️ Continuar');
     continueBtn.onclick = (e) => {
       e.stopPropagation();
       hideOutcome();
+      window.closeFloatingDuel?.();
       if (typeof switchTab === 'function') switchTab('campaign');
     };
   } else {
@@ -3249,15 +3291,14 @@ async function pollBgArenaAuto() {
 // background slot before launching Tower, Story, Raid, or Puzzle duels.
 window.handoffArenaAutoToBg = async function () {
   if (!manualAutoOn) return;
-  if (manualState && (manualState.tower_floor || manualState.raid_id || manualState.puzzle_id || manualState.subzone_id)) {
+  if (manualState && (manualState.tower_floor || manualState.raid_id || manualState.puzzle_id || manualState.subzone_id || manualState.story_mode)) {
     return;
   }
   try {
     if (!bgArenaAuto.running) {
-      const zoneSel = document.getElementById('zoneSelect');
-      const zone_id = parseInt(zoneSel?.value || (manualState?.zone_id) || '1', 10) || 1;
-      const duelist_id = activeDuelistId || '';
-      const diff = (typeof activeDifficulty !== 'undefined' && activeDifficulty) ? activeDifficulty : (manualState?.difficulty || 'normal');
+      const zone_id = parseInt(manualState?.zone_id || activeZoneId || '1', 10) || 1;
+      const duelist_id = activeDuelistId || manualState?.duelist_id || '';
+      const diff = document.getElementById('duelDifficultySelect')?.value || manualState?.difficulty || 'normal';
       const res = await api('/duels/pve/arena-auto/start', 'POST', { zone_id, duelist_id, difficulty: diff });
       bgArenaAuto = res?.arena_auto || { running: true };
       startBgArenaAutoPoll();

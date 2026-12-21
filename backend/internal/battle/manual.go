@@ -56,6 +56,9 @@ type ManualDuelState struct {
 	SubZoneID        int          `json:"subzone_id,omitempty"`
 	ZoneTier         int          `json:"zone_tier"`
 	Difficulty       string       `json:"difficulty,omitempty"`
+	Slot             string       `json:"slot,omitempty"`
+	DuelistID        string       `json:"duelist_id,omitempty"`
+	StoryMode        bool         `json:"story_mode,omitempty"`
 	PuzzleID         string       `json:"puzzle_id,omitempty"`
 	TowerFloor       int          `json:"tower_floor,omitempty"`
 	TowerModifier    string       `json:"tower_modifier,omitempty"`
@@ -289,6 +292,9 @@ func (s *Service) startManualPvEWithSlot(ctx context.Context, accountID string, 
 	}
 	rand.Shuffle(len(npcPool), func(i, j int) { npcPool[i], npcPool[j] = npcPool[j], npcPool[i] })
 
+	if slot == "" {
+		slot = "interactive"
+	}
 	st := &ManualDuelState{
 		DuelID:        uuid.New().String(),
 		AccountID:     accountID,
@@ -296,6 +302,9 @@ func (s *Service) startManualPvEWithSlot(ctx context.Context, accountID string, 
 		SubZoneID:     req.SubZoneID,
 		ZoneTier:      zoneTier,
 		Difficulty:    dc.Key,
+		Slot:          slot,
+		DuelistID:     req.DuelistID,
+		StoryMode:     req.StoryMode,
 		OpponentName:  npcName,
 		Turn:          1,
 		Phase:         "MAIN1",
@@ -319,10 +328,14 @@ func (s *Service) startManualPvEWithSlot(ctx context.Context, accountID string, 
 	for id, d := range manualDuels {
 		if time.Since(d.updated) > 30*time.Minute {
 			delete(manualDuels, id)
+			continue
 		}
-		// Only replace previous interactive duel when starting another interactive duel;
-		// keep background Arena AUTO running cleanly in parallel!
-		if slot == "interactive" && d.AccountID == accountID && !s.isDuelAutoMode(id) {
+		dSlot := d.Slot
+		if dSlot == "" {
+			dSlot = "interactive"
+		}
+		// Evict only older duels belonging to the SAME slot so interactive & arena_auto never collide!
+		if d.AccountID == accountID && dSlot == slot {
 			delete(manualDuels, id)
 		}
 	}
@@ -762,7 +775,11 @@ func (s *Service) DoManualAction(ctx context.Context, accountID, duelID string, 
 		manualMu.Unlock()
 		s.deleteActiveDuel(ctx, duelID)
 	} else {
-		s.saveActiveDuel(ctx, snap, s.isDuelAutoMode(duelID))
+		saveSlot := snap.Slot
+		if saveSlot == "" {
+			saveSlot = "interactive"
+		}
+		s.saveActiveDuelWithSlot(ctx, snap, s.isDuelAutoMode(duelID), saveSlot)
 	}
 	return snap, nil
 }

@@ -186,9 +186,21 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223g",
+			"version":    "20261223h",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223h",
+					"date":    "2026-12-21",
+					"title":   "Comprehensive Duel Arena Bugfix Pass",
+					"items": []string{
+						"Fixed backend slot persistence in DoManualAction so background 'arena_auto' duels are never overwritten into 'interactive' slot",
+						"Stopped server restart ResumePendingAutoDuels from racing foreground interactive duels while preserving DuelistID for background Arena AUTO",
+						"Fixed Live PvP disconnect crash (ReferenceError: activeLiveState / sendAction) that permanently locked START DUEL, END TURN & FORFEIT in Duel Arena",
+						"Fixed startup race condition loading Anime Duelists before Arena Rival picker so legacy Zone Guardians don't replace Mokuba/Joey/Kaiba",
+						"Fixed AUTO BG reading #duelDifficultySelect and syncing /auto-mode on stop; isolated Floating Duel Window from Arena controls & Story auto-next timer",
+					},
+				},
 				{
 					"version": "20261223g",
 					"date":    "2026-12-21",

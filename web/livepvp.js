@@ -74,7 +74,7 @@
         timerTxt = ` • ⏱️ ${rem}s`;
         if (rem === 0 && st.is_my_turn && ws && ws.readyState === 1 && !window._liveTurnAutoEnded) {
           window._liveTurnAutoEnded = true;
-          sendAction({ action: 'end_turn' });
+          sendLiveAction({ action: 'end_turn' });
         }
       }
       el.textContent = `${modeTag} • Turn ${st.turn} • ${turnTag}${timerTxt}`;
@@ -276,7 +276,11 @@
       clearQueueTimer();
       if (window._liveTurnTimer) { clearInterval(window._liveTurnTimer); window._liveTurnTimer = null; }
       $('pvpQueueModal')?.classList.add('hidden');
-      if (activeLiveState && !activeLiveState.finished) {
+      const hadUnfinished = !!(liveState && !liveState.finished);
+      liveState = null;
+      $('manualAutoToggleBtn')?.classList.remove('hidden');
+      $('autoDuelSwitchBtn')?.classList.remove('hidden');
+      if (hadUnfinished) {
         toast('🔌 Disconnected from Live PvP server.');
       }
       ws = null;

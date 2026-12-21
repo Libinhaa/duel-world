@@ -397,8 +397,13 @@
   }
 
   function onDuelFinished(st) {
-    if (!st || !pendingStoryDuelId || st.duel_id !== pendingStoryDuelId) return;
+    if (!st || (!pendingStoryDuelId && !st.story_mode)) return;
+    if (pendingStoryDuelId && st.duel_id !== pendingStoryDuelId) return;
     pendingStoryDuelId = null;
+    if (window._autoNextDuelTimer) {
+      clearTimeout(window._autoNextDuelTimer);
+      window._autoNextDuelTimer = null;
+    }
     if (st.player_won && activeCh) {
       markCleared(activeCh.id);
       renderChaptersGrid();

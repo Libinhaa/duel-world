@@ -92,6 +92,7 @@ func (s *Service) resumeArenaAutoWorker(accountID, duelID string) {
 	}
 	req := StartDuelRequest{
 		ZoneID:     st.ZoneID,
+		DuelistID:  st.DuelistID,
 		Difficulty: st.Difficulty,
 	}
 	if req.ZoneID <= 0 {
@@ -107,6 +108,7 @@ func (s *Service) resumeArenaAutoWorker(accountID, duelID string) {
 		status: ArenaAutoStatus{
 			Running:         true,
 			ZoneID:          req.ZoneID,
+			DuelistID:       req.DuelistID,
 			Difficulty:      req.Difficulty,
 			CurrentDuelID:   st.DuelID,
 			CurrentOpponent: st.OpponentName,

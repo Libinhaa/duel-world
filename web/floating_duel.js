@@ -90,6 +90,10 @@
         margin: 0 !important;
         width: 100%;
       }
+      #floatingDuelMount .stage-controls,
+      #floatingDuelMount #arenaFarmSessionBar {
+        display: none !important;
+      }
       .duel-stage-docked-placeholder {
         padding: 28px 18px;
         text-align: center;

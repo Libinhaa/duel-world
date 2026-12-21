@@ -67,6 +67,7 @@ func (s *Service) saveActiveDuelWithSlot(ctx context.Context, st *ManualDuelStat
 		VALUES ($1::uuid, $2::uuid, $3, $4, $5::jsonb, NOW())
 		ON CONFLICT (duel_id) DO UPDATE SET
 			auto_mode = EXCLUDED.auto_mode,
+			slot = EXCLUDED.slot,
 			state_json = EXCLUDED.state_json,
 			updated_at = NOW()`,
 		st.DuelID, st.AccountID, autoMode, slot, raw)
@@ -110,12 +111,18 @@ func (s *Service) deleteAccountActiveDuels(ctx context.Context, accountID string
 // registerInteractiveDuel stores a Tower, Raid, Puzzle, or manual duel in the
 // 'interactive' slot without ever evicting or colliding with a running background 'arena_auto' duel.
 func (s *Service) registerInteractiveDuel(ctx context.Context, accountID string, st *ManualDuelState) *ManualDuelState {
+	st.Slot = "interactive"
 	manualMu.Lock()
 	for id, d := range manualDuels {
 		if time.Since(d.updated) > 30*time.Minute {
 			delete(manualDuels, id)
+			continue
 		}
-		if d.AccountID == accountID && !s.isDuelAutoMode(id) {
+		dSlot := d.Slot
+		if dSlot == "" {
+			dSlot = "interactive"
+		}
+		if d.AccountID == accountID && dSlot == "interactive" {
 			delete(manualDuels, id)
 		}
 	}
@@ -163,14 +170,18 @@ func (s *Service) loadActiveDuelByID(ctx context.Context, duelID string) (*Manua
 	defer cancel()
 	var raw []byte
 	var autoMode bool
+	var slot string
 	err := s.db.QueryRow(loadCtx, `
-		SELECT state_json, auto_mode FROM active_manual_duels WHERE duel_id = $1::uuid`, duelID).Scan(&raw, &autoMode)
+		SELECT state_json, auto_mode, COALESCE(slot, 'interactive') FROM active_manual_duels WHERE duel_id = $1::uuid`, duelID).Scan(&raw, &autoMode, &slot)
 	if err != nil {
 		return nil, false, err
 	}
 	st, err := restoreEnvelope(raw)
 	if err != nil {
 		return nil, false, err
+	}
+	if st.Slot == "" {
+		st.Slot = slot
 	}
 	manualMu.Lock()
 	manualDuels[st.DuelID] = st
@@ -270,24 +281,8 @@ func (s *Service) ResumePendingAutoDuels(ctx context.Context) {
 			s.resumeArenaAutoWorker(item.accountID, item.duelID)
 			continue
 		}
-		go func(p pending) {
-			const maxSteps = 300
-			for step := 0; step < maxSteps; step++ {
-				if !s.isDuelAutoMode(p.duelID) && step > 0 {
-					return
-				}
-				st, _, err := s.RunAutoDuelStep(context.Background(), p.accountID, p.duelID)
-				if err != nil {
-					log.Printf("[duel-resume] duel=%s stopped at step=%d err=%v", p.duelID, step, err)
-					return
-				}
-				if st == nil || st.Finished {
-					log.Printf("[duel-resume] duel=%s auto-completed (won=%v) in %d step(s)", p.duelID, st != nil && st.PlayerWon, step+1)
-					return
-				}
-				time.Sleep(150 * time.Millisecond)
-			}
-		}(item)
+		// Leave 'interactive' duels persisted in Postgres so the player's browser (checkResumeActiveDuel)
+		// seamlessly resumes them at the exact turn without a background server goroutine racing the UI!
 	}
 }
 
