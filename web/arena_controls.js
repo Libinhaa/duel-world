@@ -39,13 +39,13 @@
       <div class="arena-ctrl-group">
         <span class="arena-ctrl-label" id="acDiffLbl">⚖️ DIFFICULTY</span>
         <div class="arena-seg-group" id="acDiffGroup">
-          <button type="button" class="arena-seg-btn diff-normal" data-diff="normal">
+          <button type="button" class="arena-seg-btn diff-normal" data-diff="normal" title="Base: ~75 DP / 140 XP (+VIP/Tier)">
             <span>🛡️ Normal</span><small>1.0x</small>
           </button>
-          <button type="button" class="arena-seg-btn diff-hard" data-diff="hard">
+          <button type="button" class="arena-seg-btn diff-hard" data-diff="hard" title="Base: ~165 DP / 308 XP (+VIP/Tier)">
             <span>⚔️ Hard</span><small>2.2x</small>
           </button>
-          <button type="button" class="arena-seg-btn diff-shadow" data-diff="shadow">
+          <button type="button" class="arena-seg-btn diff-shadow" data-diff="shadow" title="Base: ~285 DP / 532 XP (+VIP/Tier)">
             <span>👁️ Shadow</span><small>3.8x</small>
           </button>
         </div>

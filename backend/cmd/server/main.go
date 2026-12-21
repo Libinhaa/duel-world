@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222y",
+			"version":    "20261222z",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222z",
+					"date":    "2026-12-21",
+					"title":   "Duel Arena Polish & Current Parameter Sync",
+					"items": []string{
+						"Updated Arena outcome placeholder rewards (+75 DP / +140 XP), simplified AUTO button label/tooltip, removed legacy 'Zone Guardian' tooltip, and added real base DP/XP reward tooltips on Normal/Hard/Shadow difficulty buttons",
+						"Updated Arena ready log to reflect automatic move-by-move server persistence",
+					},
+				},
 				{
 					"version": "20261222y",
 					"date":    "2026-12-21",

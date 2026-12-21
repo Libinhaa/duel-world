@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>⚔️ DUEL WORLD — Yu-Gi-Oh! Idle Auto-Duel TCG</title>
-  <link rel="icon" type="image/jpeg" href="assets/app-icon.jpg?v=20261222y" />
-  <link rel="apple-touch-icon" href="assets/app-icon.jpg?v=20261222y" />
+  <link rel="icon" type="image/jpeg" href="assets/app-icon.jpg?v=20261222z" />
+  <link rel="apple-touch-icon" href="assets/app-icon.jpg?v=20261222z" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;800;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spectral+SC:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261222y" />
+  <link rel="stylesheet" href="styles.css?v=20261222z" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -496,7 +496,7 @@
               <div id="floatingDmg" class="floating-dmg hidden">-1500</div>
               <div id="duelOutcomeOverlay" class="duel-outcome hidden">
                 <div class="outcome-title" id="outcomeTitle">VICTORY</div>
-                <div class="outcome-sub" id="outcomeSub">+250 DP • +100 XP</div>
+                <div class="outcome-sub" id="outcomeSub">+75 DP • +140 XP</div>
                 <div class="outcome-actions" id="outcomeActions">
                   <button type="button" class="btn-gold sm" id="outcomeRematchBtn">🔁 Rematch</button>
                   <button type="button" class="btn-cyan sm" id="outcomeContinueBtn">➡️ Continue</button>
@@ -510,13 +510,13 @@
               <div class="manual-bar-top">
                 <div>
                   <span style="color:var(--gold-bright);">⚔️ ACTIVE PvE DUEL</span>
-                  <span id="manualTurnInfo" class="muted" style="margin-left:8px;">Turn 1 • Click a card in Hand to Play, or toggle AUTO-DUEL ON/OFF anytime!</span>
+                  <span id="manualTurnInfo" class="muted" style="margin-left:8px;">Turn 1 • Click a card to play or toggle AUTO.</span>
                 </div>
                 <div class="btn-row">
                   <span class="z-pill speed" id="manualDeckLeft">Deck: 35</span>
                   <span class="z-pill" id="manualGYInfo">GY: 0 / 0</span>
                   <span class="z-pill" id="manualTrapsSet">Traps: 0/5</span>
-                  <button class="btn-auto-toggle sm" id="manualAutoToggleBtn" title="Toggle Auto-Duel ON/OFF (automatically pauses match to give you time)">🤖 AUTO-DUEL: OFF</button>
+                  <button class="btn-auto-toggle sm" id="manualAutoToggleBtn" title="AUTO ON/OFF">AUTO</button>
                   <button class="btn-ghost sm" id="manualForfeitBtn">🏳️ FORFEIT</button>
                   <button class="btn-gold sm" id="manualEndTurnBtn">⏭️ END TURN</button>
                 </div>
@@ -535,7 +535,7 @@
             <div class="stage-controls">
               <div id="arenaStageHint" class="farm-inline-status" data-i18n-html="arena_hint">⚔️ Duel Arena — Pick your Rival &amp; Difficulty, then click <strong>START DUEL</strong>!</div>
               <div class="btn-row">
-                <select id="rivalSelect" style="max-width:190px;padding:7px 10px;" title="Select Zone Guardian Rival"></select>
+                <select id="rivalSelect" style="max-width:190px;padding:7px 10px;" title="Select Arena Duelist"></select>
                 <select id="duelDifficultySelect" style="max-width:130px;padding:7px 8px;" title="PvE Difficulty Tier">
                   <option value="normal" selected>Normal (1.0x)</option>
                   <option value="hard">Hard (2.2x)</option>
@@ -560,7 +560,7 @@
               </div>
               <button type="button" class="btn-ghost sm" id="afbResetBtn" title="Reset session stats">↺</button>
             </div>
-            <div id="duelLog" class="duel-log" data-i18n-html="arena_ready_log">Ready in the Duel Arena. Click START DUEL to challenge the selected rival!</div>
+            <div id="duelLog" class="duel-log" data-i18n-html="arena_ready_log">Ready! Pick a duelist and difficulty to begin. Every move is saved automatically.</div>
           </div>
         </section>
 
@@ -1593,7 +1593,7 @@
       <div class="row-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:8px;">
           <h3 id="changelogTitle" class="panel-title" style="margin:0;">📜 PATCH NOTES &amp; CHANGELOG</h3>
-          <span class="pve-pill hot" id="changelogVerBadge">v20261222y</span>
+          <span class="pve-pill hot" id="changelogVerBadge">v20261222z</span>
         </div>
         <div class="btn-row" style="gap:6px;">
           <button type="button" class="btn-gold sm" id="changelogHardRefreshBtn">🔄 Hard Refresh</button>
@@ -1604,24 +1604,24 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=20261222y"></script>
-  <script src="fx.js?v=20261222y"></script>
-  <script src="app.js?v=20261222y"></script>
-  <script src="deckmgr.js?v=20261222y"></script>
-  <script src="pve.js?v=20261222y"></script>
-  <script src="vip.js?v=20261222y"></script>
-  <script src="livepvp.js?v=20261222y"></script>
-  <script src="social.js?v=20261222y"></script>
-  <script src="tournaments.js?v=20261222y"></script>
-  <script src="updates.js?v=20261222y"></script>
-  <script src="tutorial.js?v=20261222y"></script>
-  <script src="arena_controls.js?v=20261222y"></script>
-  <script src="timers.js?v=20261222y"></script>
-  <script src="floating_duel.js?v=20261222y"></script>
-  <script src="offline_farm_ui.js?v=20261222y"></script>
-  <script src="shop_carousel.js?v=20261222y"></script>
-  <script src="battlepass.js?v=20261222y"></script>
-  <script src="profile.js?v=20261222y"></script>
-  <script src="story_vn.js?v=20261222y"></script>
+  <script src="i18n.js?v=20261222z"></script>
+  <script src="fx.js?v=20261222z"></script>
+  <script src="app.js?v=20261222z"></script>
+  <script src="deckmgr.js?v=20261222z"></script>
+  <script src="pve.js?v=20261222z"></script>
+  <script src="vip.js?v=20261222z"></script>
+  <script src="livepvp.js?v=20261222z"></script>
+  <script src="social.js?v=20261222z"></script>
+  <script src="tournaments.js?v=20261222z"></script>
+  <script src="updates.js?v=20261222z"></script>
+  <script src="tutorial.js?v=20261222z"></script>
+  <script src="arena_controls.js?v=20261222z"></script>
+  <script src="timers.js?v=20261222z"></script>
+  <script src="floating_duel.js?v=20261222z"></script>
+  <script src="offline_farm_ui.js?v=20261222z"></script>
+  <script src="shop_carousel.js?v=20261222z"></script>
+  <script src="battlepass.js?v=20261222z"></script>
+  <script src="profile.js?v=20261222z"></script>
+  <script src="story_vn.js?v=20261222z"></script>
 </body>
 </html>
