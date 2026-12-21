@@ -64,6 +64,7 @@ function dwConfirm({ title = 'Confirm Action', message = '', okLabel = 'Confirm'
   document.getElementById('dwConfirmMsg').textContent = tr(message);
   document.getElementById('dwConfirmInputWrap').classList.add('hidden');
   document.getElementById('dwConfirmOkBtn').textContent = tr(okLabel);
+  document.body.appendChild(modal);
   modal.classList.remove('hidden');
   return new Promise(resolve => { dwConfirmResolver = resolve; });
 }
@@ -81,6 +82,7 @@ function dwPrompt({ title = 'Enter Value', message = '', label = '', defaultValu
   inp.value = defaultValue;
   wrap.classList.remove('hidden');
   document.getElementById('dwConfirmOkBtn').textContent = tr(okLabel);
+  document.body.appendChild(modal);
   modal.classList.remove('hidden');
   setTimeout(() => { inp.focus(); inp.select(); }, 20);
   return new Promise(resolve => {

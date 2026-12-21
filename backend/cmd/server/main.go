@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224a",
+			"version":    "20261224b",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224b",
+					"date":    "2026-12-21",
+					"title":   "Global Top-Layer Rule for Confirmation Modals",
+					"items": []string{
+						"Pinned #dwConfirmModal (and .dw-confirm-top) to z-index: 2147483000 !important so confirmation & prompt dialogs ALWAYS appear above every other modal, tutorial, cart, or overlay",
+						"Updated dwConfirm() and dwPrompt() to always re-mount #dwConfirmModal at the end of document.body before opening",
+					},
+				},
 				{
 					"version": "20261224a",
 					"date":    "2026-12-21",

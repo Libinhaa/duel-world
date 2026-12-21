@@ -506,6 +506,11 @@ input:focus, select:focus { outline: none; border-color: var(--gold); }
   padding: 16px;
 }
 .modal-backdrop.hidden { display: none !important; }
+/* PROJECT RULE: Every confirmation/prompt dialog ALWAYS sits on top of ALL other windows */
+#dwConfirmModal,
+.dw-confirm-top {
+  z-index: 2147483000 !important;
+}
 .modal-card {
   max-width: 680px; width: 100%; background: #0d1428; border: 1px solid var(--gold);
   padding: 20px; display: grid; grid-template-columns: 220px 1fr; gap: 18px;
