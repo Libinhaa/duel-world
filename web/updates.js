@@ -1,6 +1,6 @@
 // ==================== AUTO-UPDATE DETECTOR, HARD REFRESH & FLOATING CHANGELOG ====================
 (function () {
-  const CLIENT_VERSION = '20261224h';
+  const CLIENT_VERSION = '20261224i';
   const $ = (id) => document.getElementById(id);
 
   let changelogCache = [];
@@ -15,6 +15,7 @@
         await Promise.all(keys.map(k => caches.delete(k)));
       }
     } catch (_) {}
+    try { window.DW_SINGLE_TAB?.releaseLock?.(); } catch (_) {}
     const url = new URL(window.location.href);
     url.searchParams.set('_dwv', `${latestVersion}-${Date.now()}`);
     window.location.replace(url.toString());

@@ -1,6 +1,16 @@
 // ==================== SINGLE ACTIVE TAB LOCK (PREVENT MULTI-TAB CONFLICTS) ====================
 (function () {
-  const TAB_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  const TAB_ID_KEY = 'dw_tab_id_v1';
+  let TAB_ID = '';
+  try {
+    TAB_ID = sessionStorage.getItem(TAB_ID_KEY) || '';
+    if (!TAB_ID) {
+      TAB_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      sessionStorage.setItem(TAB_ID_KEY, TAB_ID);
+    }
+  } catch {
+    TAB_ID = `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+  }
   const LOCK_KEY = 'dw_active_tab_lock_v1';
   const CHANNEL_NAME = 'dw_single_tab_channel_v1';
   const HEARTBEAT_MS = 2500;
@@ -115,16 +125,21 @@
     } catch {}
   });
 
-  window.addEventListener('beforeunload', () => {
+  function releaseLock() {
     const cur = readLock();
     if (cur && cur.tabId === TAB_ID) {
       try { localStorage.removeItem(LOCK_KEY); } catch {}
     }
-  });
+  }
+
+  window.addEventListener('beforeunload', releaseLock);
+  window.addEventListener('pagehide', releaseLock);
 
   // Initial check + heartbeat keepalive
   claimLock(false);
   setInterval(() => {
     if (!isLockedOut) writeLock();
   }, HEARTBEAT_MS);
+
+  window.DW_SINGLE_TAB = { claimLock, releaseLock, tabId: TAB_ID };
 })();

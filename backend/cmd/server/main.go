@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224h",
+			"version":    "20261224i",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224i",
+					"date":    "2026-12-21",
+					"title":   "Fix False Multi-Tab Warning After Update Refresh",
+					"items": []string{
+						"Persisted TAB_ID in sessionStorage so same-tab reloads and update hard refreshes keep the same tab identity and never trigger 'Account Open in Another Tab'",
+						"Released the tab lock cleanly on pagehide and inside hardRefreshNow() before navigating",
+					},
+				},
 				{
 					"version": "20261224h",
 					"date":    "2026-12-21",
