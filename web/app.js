@@ -456,7 +456,8 @@ async function refreshHUD() {
     document.getElementById('hudSC').textContent = h.soul_crystals.toLocaleString();
     document.getElementById('hudDust').textContent = h.card_dust.toLocaleString();
     document.getElementById('hudEssence').textContent = h.shadow_essence.toLocaleString();
-    document.getElementById('hudPassTier').textContent = `${(h.duel_pass_tier || 'free').toUpperCase()} PASS`;
+    const passBadge = document.getElementById('hudPassTier');
+    if (passBadge) passBadge.textContent = `${(h.duel_pass_tier || 'free').toUpperCase()} PASS`;
     const vipBtn = document.getElementById('hudVipBtn');
     if (vipBtn) {
       vipBtn.textContent = `👑 VIP ${h.vip_level || 0}`;

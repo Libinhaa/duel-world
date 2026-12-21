@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222n",
+			"version":    "20261222o",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222o",
+					"date":    "2026-12-21",
+					"title":   "Featured Battle Pass HUD Button",
+					"items": []string{
+						"Removed the redundant non-clickable FREE PASS badge from the top HUD",
+						"Added a larger, glowing purple-and-gold BATTLE PASS button with live claimable reward counter",
+					},
+				},
 				{
 					"version": "20261222n",
 					"date":    "2026-12-21",

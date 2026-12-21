@@ -77,6 +77,48 @@
       .bp-tag.ok { background: #4ade80; color: #0b140d; }
       .bp-tag.done { background: rgba(255,255,255,0.15); color: #d8ceb8; }
       .bp-tag.lock { color: #a99f8b; }
+      .bp-hud-btn {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 999px;
+        border: 1.5px solid #f4d27a;
+        background: linear-gradient(120deg, #6d28d9 0%, #b45309 55%, #d97706 100%);
+        color: #fff8e1;
+        font-family: 'Cinzel', system-ui, serif;
+        font-weight: 800;
+        font-size: 0.78rem;
+        letter-spacing: 0.07em;
+        white-space: nowrap;
+        cursor: pointer;
+        box-shadow: 0 0 16px rgba(244, 210, 122, 0.35), 0 4px 12px rgba(0, 0, 0, 0.45);
+        transition: transform 0.15s ease, box-shadow 0.15s ease, filter 0.15s ease;
+      }
+      .bp-hud-btn:hover {
+        transform: translateY(-1px) scale(1.03);
+        box-shadow: 0 0 22px rgba(244, 210, 122, 0.58), 0 6px 16px rgba(0, 0, 0, 0.55);
+        filter: brightness(1.1);
+      }
+      .bp-hud-icon { font-size: 1rem; line-height: 1; }
+      .bp-hud-count {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 18px;
+        height: 18px;
+        padding: 0 5px;
+        border-radius: 999px;
+        background: #ef4444;
+        color: #fff;
+        font-family: system-ui, sans-serif;
+        font-size: 0.68rem;
+        font-weight: 800;
+        box-shadow: 0 0 8px rgba(239, 68, 68, 0.75);
+      }
+      .bp-hud-count.hidden { display: none !important; }
     `;
     document.head.appendChild(s);
   }
@@ -247,7 +289,9 @@
     await load();
   }
 
+  injectStyles();
   document.addEventListener('DOMContentLoaded', () => {
+    injectStyles();
     $('openBattlePassBtn')?.addEventListener('click', open);
     $('hudBattlePassBtn')?.addEventListener('click', open);
   });
