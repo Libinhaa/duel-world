@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222m",
+			"version":    "20261222n",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222n",
+					"date":    "2026-12-21",
+					"title":   "Season 1 Battle Pass (30 Levels)",
+					"items": []string{
+						"Added full 30-level Season 1 Battle Pass with Free and Premium tracks (DP, SC, Card Dust, Shadow Essence, Random Cards & guaranteed Foil Lv.1 Cards)",
+						"Added migration 030_battle_pass_claims and endpoints /pass/tiers, /pass/claim, /pass/claim-all, and /pass/buy-sc (Gold Pass 600 SC / Shadow Pass 1100 SC with 2x numeric premium rewards)",
+						"Added interactive horizontal Battle Pass modal accessible from the top HUD (🎫) and Shop VIP & Passe tab",
+					},
+				},
 				{
 					"version": "20261222m",
 					"date":    "2026-12-21",
@@ -885,6 +895,10 @@ func main() {
 	p.Post("/vip/autofarm/toggle", monH.ToggleVIPAutoFarm)
 	p.Post("/vip/daily-claim",     monH.ClaimDailyVIP)
 	p.Get("/pass/status",          monH.GetDuelPass)
+	p.Get("/pass/tiers",           monH.GetBattlePassTiers)
+	p.Post("/pass/claim",          monH.ClaimBattlePass)
+	p.Post("/pass/claim-all",      monH.ClaimAllBattlePass)
+	p.Post("/pass/buy-sc",         monH.BuyBattlePassSC)
 	p.Post("/pass/subscribe",      monH.SubscribeDuelPass)
 	p.Get("/quests/daily",         monH.GetDailyQuests)
 	p.Post("/quests/:id/claim",    monH.ClaimDailyQuest)
