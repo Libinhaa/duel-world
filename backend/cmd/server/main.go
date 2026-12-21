@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224y",
+			"version":    "20261224z",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224z",
+					"date":    "2026-12-21",
+					"title":   "1-Click Guest Login (Instant Onboarding)",
+					"items": []string{
+						"Added POST /api/v1/auth/guest endpoint with crypto-random guest identity, strict IP rate limiting, and 2-account-per-device protection",
+						"Added Jogar como Convidado (1 clique) button on the title screen for frictionless instant entry",
+					},
+				},
 				{
 					"version": "20261224y",
 					"date":    "2026-12-21",
@@ -1325,6 +1334,7 @@ func main() {
 	a := api.Group("/auth", limiter.New(limiter.Config{Max: 15, Expiration: time.Minute}))
 	a.Post("/register", authH.Register)
 	a.Post("/login", authH.Login)
+	a.Post("/guest", authH.GuestLogin)
 	a.Post("/refresh", authH.Refresh)
 	a.Get("/oauth/:provider", authH.OAuthRedirect)
 	a.Get("/oauth/:provider/callback", authH.OAuthCallback)

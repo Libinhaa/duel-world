@@ -2,6 +2,8 @@ package auth
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"fmt"
 	"net/mail"
 	"strings"
@@ -146,6 +148,38 @@ func (s *Service) Login(ctx context.Context, req LoginRequest) (*AuthResponse, e
 		return nil, err
 	}
 	return &AuthResponse{Token: token, AccountID: acctID, DuelistID: duelistID, Username: username}, nil
+}
+
+// GuestLogin creates an instant guest account using a cryptographically random
+// username, non-routable email, and strong password, delegating to Register so
+// device limits, wallets, progression, and single-session locks apply identically.
+func (s *Service) GuestLogin(ctx context.Context, deviceFingerprint string) (*AuthResponse, error) {
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		raw := make([]byte, 4)
+		if _, err := rand.Read(raw); err != nil {
+			return nil, fmt.Errorf("failed to generate guest identity")
+		}
+		tag := strings.ToUpper(hex.EncodeToString(raw))
+		pwRaw := make([]byte, 16)
+		if _, err := rand.Read(pwRaw); err != nil {
+			return nil, fmt.Errorf("failed to generate guest credentials")
+		}
+		res, err := s.Register(ctx, RegisterRequest{
+			Username:          "Duelist_" + tag[:6],
+			Email:             "guest_" + strings.ToLower(tag) + "@guest.duelworld.local",
+			Password:          hex.EncodeToString(pwRaw),
+			DeviceFingerprint: deviceFingerprint,
+		})
+		if err == nil {
+			return res, nil
+		}
+		lastErr = err
+		if !strings.Contains(err.Error(), "already in use") {
+			return nil, err
+		}
+	}
+	return nil, lastErr
 }
 
 func (s *Service) Logout(ctx context.Context, accountID string) error {

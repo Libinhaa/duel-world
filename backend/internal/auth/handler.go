@@ -24,6 +24,13 @@ func (h *Handler) Login(c *fiber.Ctx) error {
 	if err != nil { return fiber.NewError(fiber.StatusUnauthorized, "invalid credentials") }
 	return c.JSON(res)
 }
+func (h *Handler) GuestLogin(c *fiber.Ctx) error {
+	res, err := h.svc.GuestLogin(c.Context(), c.Get("X-Device-Fingerprint"))
+	if err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, err.Error())
+	}
+	return c.Status(fiber.StatusCreated).JSON(res)
+}
 func (h *Handler) Logout(c *fiber.Ctx) error {
 	acctID, _ := c.Locals("account_id").(string)
 	_ = h.svc.Logout(c.Context(), acctID)

@@ -265,6 +265,30 @@ document.getElementById('authForm').onsubmit = async (e) => {
   } catch (err) { errEl.textContent = err.message; }
 };
 
+document.getElementById('guestPlayBtn')?.addEventListener('click', async () => {
+  const btn = document.getElementById('guestPlayBtn');
+  const errEl = document.getElementById('authError');
+  if (errEl) errEl.textContent = '';
+  const origText = btn ? btn.textContent : '';
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = '⏳ Entrando...';
+  }
+  try {
+    const res = await api('/auth/guest', 'POST', {});
+    token = res.token;
+    localStorage.setItem('dw_token', token);
+    enterApp();
+  } catch (err) {
+    if (errEl) errEl.textContent = err.message;
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = origText;
+    }
+  }
+});
+
 document.getElementById('logoutBtn')?.addEventListener('click', async () => {
   const prevToken = token;
   if (prevToken) {
