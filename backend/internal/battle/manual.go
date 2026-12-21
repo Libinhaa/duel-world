@@ -1020,24 +1020,11 @@ func (s *Service) finalizeManualRewards(ctx context.Context, st *ManualDuelState
 	st.NewLevel = curLvl
 
 	if st.PlayerWon && (pityTriggered || rand.Float64() < cardDropChance) {
-		var dc DroppedCard
-		if err := tx.QueryRow(ctx, `
-			SELECT c.id, c.name, c.card_type, COALESCE(c.image_url_small,'')
-			FROM cards c JOIN card_set_membership csm ON csm.card_id = c.id
-			JOIN editions e ON e.set_name = csm.set_name
-			WHERE e.is_unlocked = TRUE AND e.farm_zone_tier <= $1
-			ORDER BY RANDOM() LIMIT 1`, st.ZoneTier,
-		).Scan(&dc.ID, &dc.Name, &dc.CardType, &dc.Image); err == nil && dc.ID > 0 {
-			tag, uErr := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, st.AccountID, dc.ID)
-			if uErr != nil {
-				return uErr
+		if dc, err := rollRarityWeightedDuelDrop(ctx, tx, st.ZoneTier); err == nil && dc != nil {
+			if err := grantDroppedCard(ctx, tx, st.AccountID, dc.ID); err != nil {
+				return err
 			}
-			if tag.RowsAffected() == 0 {
-				if _, err := tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, 1, TRUE)`, st.AccountID, dc.ID); err != nil {
-					return err
-				}
-			}
-			st.CardDropped = &dc
+			st.CardDropped = dc
 		}
 	}
 

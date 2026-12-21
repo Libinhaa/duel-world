@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224u",
+			"version":    "20261224v",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224v",
+					"date":    "2026-12-21",
+					"title":   "Unified Rarity-Weighted Drop System Overhaul",
+					"items": []string{
+						"Added shared rarity-weighted drop helper (drops.go) used across Manual Duels, Arena AUTO, Sim Duels, and Sweeps",
+						"Locked every single drop source (including fallback queries and Battle Pass random card rewards) strictly to unlocked editions (editions.is_unlocked = TRUE)",
+						"Added card rarity to DroppedCard responses and Victory/Defeat outcome subtitles so rare drops stand out clearly",
+					},
+				},
 				{
 					"version": "20261224u",
 					"date":    "2026-12-21",

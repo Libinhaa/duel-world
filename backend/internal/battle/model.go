@@ -54,6 +54,7 @@ type DroppedCard struct {
 	ID       int64  `json:"id"`
 	Name     string `json:"name"`
 	CardType string `json:"type"`
+	Rarity   string `json:"rarity,omitempty"`
 	Image    string `json:"image_url_small"`
 }
 

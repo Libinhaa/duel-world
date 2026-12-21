@@ -1792,7 +1792,7 @@ function renderManualBoard(st, playFX = true) {
       const essTxt = st.shadow_essence > 0 ? ` • +${st.shadow_essence} Shadow Essence` : '';
       outcomeSub = `👹 Dealt ${dealt.toLocaleString()} DMG • +${st.dp_awarded} DP${essTxt}`;
     } else {
-      const dropTxt = st.card_dropped ? ` • 🎁 CARD DROP: ${st.card_dropped.name}!` : '';
+      const dropTxt = st.card_dropped ? ` • 🎁 DROP: ${st.card_dropped.name}${st.card_dropped.rarity ? ' [' + st.card_dropped.rarity + ']' : ''}!` : '';
       outcomeSub = `+${st.dp_awarded} DP • +${st.xp_awarded} XP • Lv.${st.new_duelist_level}${dropTxt}`;
     }
     const subEl = document.getElementById('outcomeSub');

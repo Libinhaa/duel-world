@@ -229,24 +229,11 @@ func (s *Service) QuickSweepSubZone(ctx context.Context, accountID string, subZo
 	var drops []DroppedCard
 	for r := 0; r < runs; r++ {
 		if rand.Float64() < cardDropChance {
-			var drop DroppedCard
-			if err := tx.QueryRow(ctx, `
-				SELECT c.id, c.name, c.card_type, COALESCE(c.image_url_small,'')
-				FROM cards c JOIN card_set_membership csm ON csm.card_id = c.id
-				JOIN editions e ON e.set_name = csm.set_name
-				WHERE e.is_unlocked = TRUE AND e.farm_zone_tier <= $1
-				ORDER BY RANDOM() LIMIT 1`, zoneTier,
-			).Scan(&drop.ID, &drop.Name, &drop.CardType, &drop.Image); err == nil && drop.ID > 0 {
-				tag, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, drop.ID)
-				if err != nil {
+			if drop, err := rollRarityWeightedDuelDrop(ctx, tx, zoneTier); err == nil && drop != nil {
+				if err := grantDroppedCard(ctx, tx, accountID, drop.ID); err != nil {
 					return nil, err
 				}
-				if tag.RowsAffected() == 0 {
-					if _, err := tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, 1, TRUE)`, accountID, drop.ID); err != nil {
-						return nil, err
-					}
-				}
-				drops = append(drops, drop)
+				drops = append(drops, *drop)
 			}
 		}
 	}

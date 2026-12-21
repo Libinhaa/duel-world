@@ -558,27 +558,13 @@ func (s *Service) RunPvEDuel(ctx context.Context, accountID string, req StartDue
 		return nil, err
 	}
 
-	// Victory Card Drop (35% chance — locked to Season 1 unlocked Editions matching zone tier)
+	// Victory Card Drop (35% chance — rarity-weighted & strictly locked to unlocked Editions matching zone tier)
 	var dropped *DroppedCard
 	if playerWon && rand.Float64() < cardDropChance {
-		var dc DroppedCard
-		qErr := tx.QueryRow(ctx, `
-			SELECT c.id, c.name, c.card_type, COALESCE(c.image_url_small,'')
-			FROM cards c
-			JOIN card_set_membership csm ON csm.card_id = c.id
-			JOIN editions e ON e.set_name = csm.set_name
-			WHERE e.is_unlocked = TRUE AND e.farm_zone_tier <= $1
-			ORDER BY RANDOM() LIMIT 1`, zoneTier,
-		).Scan(&dc.ID, &dc.Name, &dc.CardType, &dc.Image)
-		if qErr != nil {
-			qErr = tx.QueryRow(ctx, `SELECT id, name, card_type, COALESCE(image_url_small,'') FROM cards ORDER BY RANDOM() LIMIT 1`).Scan(&dc.ID, &dc.Name, &dc.CardType, &dc.Image)
-		}
-		if qErr == nil && dc.ID > 0 {
-			tag, uErr := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, dc.ID)
-			if uErr == nil && tag.RowsAffected() == 0 {
-				_, _ = tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, 1, TRUE)`, accountID, dc.ID)
+		if dc, qErr := rollRarityWeightedDuelDrop(ctx, tx, zoneTier); qErr == nil && dc != nil {
+			if err := grantDroppedCard(ctx, tx, accountID, dc.ID); err == nil {
+				dropped = dc
 			}
-			dropped = &dc
 		}
 	}
 
