@@ -3314,6 +3314,9 @@ window.setupDuelOutcomeActions = function (st, isLivePvP = false) {
 let bgArenaAuto = { running: false, wins: 0, losses: 0, dp_earned: 0, xp_earned: 0, drops: 0, current_opponent: '', current_turn: 0 };
 let bgArenaAutoTimer = null;
 let bgArenaAutoLastCount = 0;
+let bgArenaAutoLastMirrorKey = '';
+let bgArenaAutoCurrentInterval = 0;
+let bgArenaAutoInFlight = false;
 
 function isArenaBoardMirrorSafe() {
   const farmTab = document.getElementById('tab-farm');
@@ -3331,7 +3334,8 @@ window.toggleUnifiedArenaAuto = async function () {
       const res = await api('/duels/pve/arena-auto/stop', 'POST', {});
       bgArenaAuto = res?.arena_auto || { running: false };
       manualAutoOn = false;
-      if (bgArenaAutoTimer) { clearInterval(bgArenaAutoTimer); bgArenaAutoTimer = null; }
+      bgArenaAutoLastMirrorKey = '';
+      if (bgArenaAutoTimer) { clearInterval(bgArenaAutoTimer); bgArenaAutoTimer = null; bgArenaAutoCurrentInterval = 0; }
       if (window._autoNextDuelTimer) { clearTimeout(window._autoNextDuelTimer); window._autoNextDuelTimer = null; }
       if (manualState && manualState.slot === 'arena_auto') {
         manualState = null;
@@ -3342,6 +3346,9 @@ window.toggleUnifiedArenaAuto = async function () {
       // Stop any legacy foreground timer so there is only ever ONE Arena AUTO worker
       setManualAutoMode(false, true, false);
       if (window._autoNextDuelTimer) { clearTimeout(window._autoNextDuelTimer); window._autoNextDuelTimer = null; }
+      bgArenaAutoLastMirrorKey = '';
+      const logEl = document.getElementById('duelLog');
+      if (logEl) logEl.textContent = '';
       const zone_id = (typeof activeZoneId === 'number' && activeZoneId > 0) ? activeZoneId : 1;
       const duelist_id = activeDuelistId || '';
       const diff = document.getElementById('duelDifficultySelect')?.value || 'normal';
@@ -3364,15 +3371,21 @@ window.toggleUnifiedArenaAuto = async function () {
 };
 
 function startBgArenaAutoPoll() {
+  const desiredMs = isArenaBoardMirrorSafe() ? 450 : 3500;
+  if (bgArenaAutoTimer && bgArenaAutoCurrentInterval === desiredMs) return;
   if (bgArenaAutoTimer) clearInterval(bgArenaAutoTimer);
+  bgArenaAutoCurrentInterval = desiredMs;
   bgArenaAutoTimer = setInterval(() => {
     if (!document.hidden && token) pollBgArenaAuto();
-  }, 1500);
+  }, desiredMs);
 }
 
 async function pollBgArenaAuto() {
+  if (bgArenaAutoInFlight) return;
+  bgArenaAutoInFlight = true;
   try {
     const mirror = isArenaBoardMirrorSafe();
+    if (bgArenaAuto.running) startBgArenaAutoPoll();
     const res = await api(mirror ? '/duels/pve/arena-auto/status?include_duel=1' : '/duels/pve/arena-auto/status');
     if (res && res.arena_auto) {
       const prevCount = bgArenaAutoLastCount;
@@ -3382,20 +3395,51 @@ async function pollBgArenaAuto() {
       bgArenaAutoLastCount = newCount;
       updateAutoSwitchUI();
       window.syncArenaFarmBar();
+
+      if (newCount > prevCount) {
+        if (typeof refreshHUD === 'function') refreshHUD();
+        if (mirror) {
+          const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+          const won = !!bgArenaAuto.last_won;
+          const opp = bgArenaAuto.last_opponent || 'Rival';
+          if (typeof playSFX === 'function') playSFX(won ? 'victory' : 'defeat');
+          toast(lang.startsWith('pt')
+            ? `${won ? '🏆 Vitória' : '💀 Derrota'} vs ${opp} (AUTO) — iniciando próximo duelo...`
+            : `${won ? '🏆 Victory' : '💀 Defeat'} vs ${opp} (AUTO) — next duel starting...`);
+          // Reset log cleanly for the next mirrored match
+          const logEl = document.getElementById('duelLog');
+          if (logEl) logEl.textContent = '';
+        }
+      }
+
       if (mirror && res.current_duel && bgArenaAuto.running) {
-        document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
-        renderManualBoard(res.current_duel, false);
+        const d = res.current_duel;
+        const evSig = (d.last_events || []).map(e => `${e.turn}:${e.action}:${e.details?.length || 0}`).join('|');
+        const key = `${d.duel_id}|${d.turn}|${d.phase}|${d.player_lp}|${d.opponent_lp}|${(d.player_field || []).length}|${(d.opponent_field || []).length}|${(d.hand || []).length}|${evSig}`;
+        if (key !== bgArenaAutoLastMirrorKey) {
+          const isNewDuel = !bgArenaAutoLastMirrorKey.startsWith(`${d.duel_id}|`);
+          bgArenaAutoLastMirrorKey = key;
+          if (isNewDuel) {
+            const logEl = document.getElementById('duelLog');
+            if (logEl) logEl.textContent = '';
+          }
+          document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+          renderManualBoard(d, true);
+        }
       }
-      if (newCount > prevCount && typeof refreshHUD === 'function') {
-        refreshHUD();
-      }
+
       if (bgArenaAuto.running && !bgArenaAutoTimer) startBgArenaAutoPoll();
       if (!bgArenaAuto.running && bgArenaAutoTimer) {
         clearInterval(bgArenaAutoTimer);
         bgArenaAutoTimer = null;
+        bgArenaAutoCurrentInterval = 0;
+        bgArenaAutoLastMirrorKey = '';
       }
     }
   } catch (_) {}
+  finally {
+    bgArenaAutoInFlight = false;
+  }
 }
 
 // Automatically promotes foreground Arena AUTO into the independent server-side

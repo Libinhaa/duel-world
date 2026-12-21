@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223r",
+			"version":    "20261223s",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223s",
+					"date":    "2026-12-21",
+					"title":   "Restore Live FX, SFX, Logs & 450ms Fluidity in Unified Arena AUTO",
+					"items": []string{
+						"Adaptive polling: 450ms live mirroring on Arena tab (captures every server step without skipping), 3.5s lightweight polling on other tabs",
+						"Diff-checked board mirroring with playFX=true restores attack beams, clash banners, floating damage, SFX, and duel log with zero flicker",
+						"Added match completion SFX/toast and clean duel log reset between mirrored matches",
+					},
+				},
 				{
 					"version": "20261223r",
 					"date":    "2026-12-21",
