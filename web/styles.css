@@ -4645,3 +4645,62 @@ header.top-bar,
     inset 0 0 0 1px rgba(201, 164, 92, 0.14),
     0 12px 32px rgba(0, 0, 0, 0.65) !important;
 }
+
+/* ==================== COLLAPSED SIDEBAR & ACTIVE BRASS ICON POLISH ==================== */
+.sidebar .side-btn.active .si:has(.side-icon-img) {
+  background: rgba(201, 164, 92, 0.16) !important;
+  border-color: rgba(227, 200, 136, 0.72) !important;
+  box-shadow: 0 0 12px rgba(201, 164, 92, 0.32) !important;
+}
+.sidebar.collapsed {
+  width: 68px !important;
+  min-width: 68px !important;
+  max-width: 68px !important;
+  padding: 12px 8px 84px !important;
+  align-items: center !important;
+  overflow-x: visible !important;
+}
+.sidebar.collapsed .sidebar-head {
+  width: 100% !important;
+  display: flex !important;
+  justify-content: center !important;
+  padding: 2px 0 10px !important;
+}
+.sidebar.collapsed .sidebar-brand,
+.sidebar.collapsed .nav-group-label,
+.sidebar.collapsed .side-btn .sl,
+.sidebar.collapsed .side-btn .nav-timer,
+.sidebar.collapsed .side-btn .nav-indicator {
+  display: none !important;
+}
+.sidebar.collapsed .side-btn {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 44px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  margin: 2px auto !important;
+  padding: 0 !important;
+  border-radius: 10px !important;
+  position: relative !important;
+}
+.sidebar.collapsed .side-btn::before {
+  left: -8px !important;
+  top: 10px !important;
+  bottom: 10px !important;
+}
+.sidebar.collapsed .side-btn .si {
+  width: 34px !important;
+  height: 34px !important;
+  min-width: 34px !important;
+  margin: 0 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  border-radius: 8px !important;
+}
+.sidebar.collapsed .side-btn .side-icon-img {
+  width: 24px !important;
+  height: 24px !important;
+}

@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224q",
+			"version":    "20261224r",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224r",
+					"date":    "2026-12-21",
+					"title":   "Fix Collapsed Sidebar Layout & Active Brass Icon Contrast",
+					"items": []string{
+						"Fixed collapsed sidebar button dimensions (44×44 centered icon rail) and removed conflicting grid spacing",
+						"Replaced bright yellow background behind active PNG brass icons with a clean translucent antique-gold frame",
+					},
+				},
 				{
 					"version": "20261224q",
 					"date":    "2026-12-21",
