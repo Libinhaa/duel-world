@@ -941,6 +941,7 @@ let phaseFlashHideTimer = null;
 let lastRenderedDuelId = '';
 let lastRenderedTurn = 0;
 let lastRenderedPhase = '';
+let lastRenderedHandCount = 0;
 
 const PHASE_LABELS = {
   DP:  { icon: '🃏', en: 'DRAW PHASE',    pt: 'FASE DE COMPRA',    es: 'FASE DE ROBO' },
@@ -1040,6 +1041,7 @@ function clearPendingDuelFX() {
   manualFxTimers.forEach(id => clearTimeout(id));
   manualFxTimers = [];
   clearPhaseSequenceTimers();
+  try { window.CardFX?.clear?.(); } catch (_) {}
   clearTimeout(clashHideTimer);
   clearTimeout(waveHideTimer);
   document.getElementById('battleClashBanner')?.classList.add('hidden');
@@ -1522,8 +1524,31 @@ function renderManualBoard(st, playFX = true) {
   const phaseLbl = st.phase === 'BATTLE'
     ? (isPT ? 'Fase de Batalha' : isES ? 'Fase de Batalla' : 'Battle Phase')
     : (isPT ? 'Fase Principal 1' : isES ? 'Fase Principal 1' : 'Main Phase 1');
+  const prevDuelIdForFX = lastRenderedDuelId;
+  const prevTurnForFX = lastRenderedTurn;
+  const prevHandForFX = lastRenderedHandCount;
+  const curHandCount = (st.hand || []).length;
+  lastRenderedHandCount = curHandCount;
+
   const targetRibbonPhase = st.finished ? 'EP' : (st.phase === 'BATTLE' ? 'BP' : 'MP1');
   if (playFX) {
+    const isNewDuelFX = (st.duel_id || '') !== prevDuelIdForFX;
+    const isNewTurnFX = !isNewDuelFX && Number(st.turn || 1) > prevTurnForFX;
+    const handGain = !isNewDuelFX ? Math.max(0, curHandCount - prevHandForFX) : 0;
+    const hasShuffleEv = (st.last_events || []).some(ev => /shuffl|embaralh/i.test(String(ev.action || '') + ' ' + String(ev.details || '')));
+    if (isNewDuelFX && !st.finished) {
+      window.CardFX?.shuffle?.({ fast: !!manualAutoOn });
+      setTimeout(() => {
+        if (!st.finished) window.CardFX?.draw?.(Math.min(5, Math.max(1, curHandCount)), { fast: !!manualAutoOn });
+      }, manualAutoOn ? 240 : 420);
+    } else if (!st.finished) {
+      if (hasShuffleEv) window.CardFX?.shuffle?.({ fast: !!manualAutoOn });
+      if (handGain > 0) {
+        window.CardFX?.draw?.(handGain, { fast: !!manualAutoOn });
+      } else if (isNewTurnFX) {
+        window.CardFX?.draw?.(1, { fast: !!manualAutoOn });
+      }
+    }
     animateDuelPhaseTransition(st.duel_id || '', Number(st.turn || 1), targetRibbonPhase, !!manualAutoOn);
   } else {
     lastRenderedDuelId = st.duel_id || '';

@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224g",
+			"version":    "20261224h",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224h",
+					"date":    "2026-12-21",
+					"title":   "Deck Shuffle & Card Draw Animations",
+					"items": []string{
+						"Created card_fx.js with tactile riffle-shuffle overlay animation on new duels and shuffle events",
+						"Added flying 3D-flip card draw animation from the Deck zone to your Hand on duel start, turn transitions, and draw effects",
+						"Added Deck zone golden glow pulse synchronized with shuffles and draws (accelerated cleanly in AUTO mode)",
+					},
+				},
 				{
 					"version": "20261224g",
 					"date":    "2026-12-21",
