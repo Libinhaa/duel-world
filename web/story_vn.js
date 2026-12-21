@@ -433,6 +433,15 @@
     if (!box) return;
     const lk = langKey();
     const cleared = new Set(getCleared());
+    const doneCount = CHAPTERS.filter(ch => cleared.has(ch.id)).length;
+    const pill = $('vnProgressPill');
+    const fill = $('vnProgressFill');
+    if (pill) {
+      pill.textContent = `${doneCount} / ${CHAPTERS.length} ${L('Cleared', 'Concluídos', 'Completados')}`;
+    }
+    if (fill) {
+      fill.style.width = `${Math.round((doneCount / CHAPTERS.length) * 100)}%`;
+    }
     box.innerHTML = CHAPTERS.map(ch => {
       const done = cleared.has(ch.id);
       return `

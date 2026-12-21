@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222x",
+			"version":    "20261222y",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222y",
+					"date":    "2026-12-21",
+					"title":   "Pure Visual Novel Story Tab & Progress Bar",
+					"items": []string{
+						"Hidden the redundant legacy guardian list/filters from the Story tab so it focuses purely on the 7-chapter Visual Novel saga",
+						"Added live chapter completion counter (X / 7) and progress bar to the Story header",
+					},
+				},
 				{
 					"version": "20261222x",
 					"date":    "2026-12-21",
