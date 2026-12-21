@@ -505,6 +505,7 @@ input:focus, select:focus { outline: none; border-color: var(--gold); }
   z-index: 10070 !important;
   padding: 16px;
 }
+.modal-backdrop.hidden { display: none !important; }
 .modal-card {
   max-width: 680px; width: 100%; background: #0d1428; border: 1px solid var(--gold);
   padding: 20px; display: grid; grid-template-columns: 220px 1fr; gap: 18px;

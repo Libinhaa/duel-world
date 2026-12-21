@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223u",
+			"version":    "20261223v",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223v",
+					"date":    "2026-12-21",
+					"title":   "Hotfix: Restore .modal-backdrop.hidden Visibility",
+					"items": []string{
+						"Added .modal-backdrop.hidden { display: none !important; } so closed modals stay hidden while keeping open modals dead-center at z-index 10070",
+					},
+				},
 				{
 					"version": "20261223u",
 					"date":    "2026-12-21",
