@@ -280,9 +280,9 @@ document.querySelectorAll('.side-btn').forEach(btn => {
     playSFX('click');
   };
 })();
-document.getElementById('dockDeckBtn').onclick = () => switchTab('decks');
-document.getElementById('dockCardsBtn').onclick = () => switchTab('collection');
-document.getElementById('dockQuestsBtn').onclick = () => switchTab('missions');
+document.getElementById('dockDeckBtn')?.addEventListener('click', () => switchTab('decks'));
+document.getElementById('dockCardsBtn')?.addEventListener('click', () => switchTab('collection'));
+document.getElementById('dockQuestsBtn')?.addEventListener('click', () => switchTab('missions'));
 document.getElementById('dockAutoText')?.addEventListener('click', () => switchTab('farm'));
 document.getElementById('dockAutoBtn')?.addEventListener('click', () => switchTab('farm'));
 document.getElementById('dockAutoToggleBtn')?.addEventListener('click', async () => {
@@ -464,9 +464,12 @@ async function refreshHUD() {
     }
 
     if (typeof window.syncArenaFarmBar === 'function') window.syncArenaFarmBar();
-    document.getElementById('dockDeckName').textContent = h.active_deck_name ? `${h.active_deck_name} (${h.active_deck_strategy})` : 'No Active Deck';
-    document.getElementById('dockCardsCount').textContent = h.total_cards_owned;
-    document.getElementById('dockQuestsCount').textContent = h.quests_ready_count;
+    const dn = document.getElementById('dockDeckName');
+    const dc = document.getElementById('dockCardsCount');
+    const dq = document.getElementById('dockQuestsCount');
+    if (dn) dn.textContent = h.active_deck_name ? `${h.active_deck_name} (${h.active_deck_strategy})` : 'No Active Deck';
+    if (dc) dc.textContent = h.total_cards_owned;
+    if (dq) dq.textContent = h.quests_ready_count;
   } catch (e) { console.warn('HUD:', e); }
 }
 
@@ -3266,9 +3269,13 @@ window.syncArenaFarmBar = function () {
   if (dockDot) dockDot.style.background = activeAny ? '#4ade80' : '#a99f8b';
   if (dockToggle) {
     dockToggle.textContent = isBg
-      ? (isPT ? '⏹ PARAR AUTO' : (isES ? '⏹ PARAR AUTO' : '⏹ STOP AUTO'))
+      ? (isPT ? `⏹ AUTO (${totalW}V/${totalL}D)` : (isES ? `⏹ AUTO (${totalW}V/${totalL}D)` : `⏹ AUTO (${totalW}W/${totalL}L)`))
       : (isPT ? '▶ AUTO BG' : (isES ? '▶ AUTO BG' : '▶ AUTO BG'));
-    dockToggle.className = isBg ? 'btn-red sm' : 'btn-gold sm';
+    dockToggle.title = isBg
+      ? `AUTO BG • ${bgArenaAuto.current_opponent || 'Arena'} (T${bgArenaAuto.current_turn || 1}) • +${totalDP.toLocaleString()} DP`
+      : (isPT ? 'Iniciar Arena AUTO em segundo plano' : 'Start background Arena AUTO');
+    dockToggle.className = isBg ? 'dock-pill gold' : 'dock-pill';
+    dockToggle.style.whiteSpace = 'nowrap';
   }
 };
 window.recordArenaFarmDuel = function (st) {

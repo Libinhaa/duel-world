@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222j",
+			"version":    "20261222k",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222k",
+					"date":    "2026-12-21",
+					"title":   "Cleaner UI: Removed Obsolete Bottom Bar",
+					"items": []string{
+						"Removed the redundant full-width bottom status dock to free up vertical screen space",
+						"Moved the live AUTO BG toggle/record pill and Offline Farm remaining time pill into the top HUD bar",
+					},
+				},
 				{
 					"version": "20261222j",
 					"date":    "2026-12-21",
