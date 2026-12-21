@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224b",
+			"version":    "20261224c",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224c",
+					"date":    "2026-12-21",
+					"title":   "Codex Restricted to Unlocked Editions",
+					"items": []string{
+						"Updated Card Codex API (/api/v1/cards) to join card_set_membership and editions with e.is_unlocked = TRUE so cards from unreleased editions no longer appear",
+					},
+				},
 				{
 					"version": "20261224b",
 					"date":    "2026-12-21",

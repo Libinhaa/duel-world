@@ -20,11 +20,11 @@ func NewService(db *pgxpool.Pool, rdb *redis.Client, cfg *config.Config) *Servic
 }
 
 func (s *Service) ListCards(ctx context.Context, archetype, attribute, cardType, editionCode string, limit, offset int) ([]Card, int, error) {
-	fromWhere := ` FROM cards c`
+	fromWhere := ` FROM cards c JOIN card_set_membership csm ON csm.card_id = c.id JOIN editions e ON e.set_name = csm.set_name AND e.is_unlocked = TRUE`
 	var args []interface{}
 	i := 1
 	if editionCode != "" {
-		fromWhere += fmt.Sprintf(" JOIN card_set_membership csm ON csm.card_id = c.id JOIN editions e ON e.set_name = csm.set_name AND UPPER(e.code) = UPPER($%d)", i)
+		fromWhere += fmt.Sprintf(" AND UPPER(e.code) = UPPER($%d)", i)
 		args = append(args, editionCode)
 		i++
 	}
