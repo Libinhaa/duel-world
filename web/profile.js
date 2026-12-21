@@ -367,15 +367,37 @@
 
   function syncHudAvatar(avatarId, frameId) {
     const lvlBadge = $('hudLevelBadge');
-    if (!lvlBadge) return;
+    const crestWrap = lvlBadge?.closest('.hud-crest-wrap') || lvlBadge?.parentElement;
+    if (!lvlBadge || !crestWrap) return;
+    const legacyImg = crestWrap.querySelector('.hud-avatar-img');
+    if (legacyImg) legacyImg.style.display = 'none';
+
     let avSpan = $('hudAvatarChip');
     if (!avSpan) {
       avSpan = document.createElement('span');
       avSpan.id = 'hudAvatarChip';
-      avSpan.style.cssText = 'display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;font-size:1rem;margin-right:6px;cursor:pointer;background:#1a140c;';
+      avSpan.style.cssText = [
+        'position:absolute',
+        'inset:4px',
+        'width:34px',
+        'height:34px',
+        'display:flex',
+        'align-items:center',
+        'justify-content:center',
+        'border-radius:50%',
+        'font-size:1.15rem',
+        'line-height:1',
+        'cursor:pointer',
+        'background:radial-gradient(circle at 35% 30%, #2c2114 0%, #140f09 100%)',
+        'box-shadow:0 2px 6px rgba(0,0,0,0.75)',
+        'z-index:2',
+        'user-select:none',
+      ].join(';');
+      avSpan.title = L('Click to open your Duelist Profile', 'Clique para abrir seu Perfil de Duelista', 'Clic para abrir tu Perfil');
       avSpan.addEventListener('click', () => open('me'));
-      lvlBadge.parentElement?.insertBefore(avSpan, lvlBadge);
+      crestWrap.insertBefore(avSpan, lvlBadge);
     }
+    lvlBadge.style.zIndex = '4';
     avSpan.textContent = avatarIcon(avatarId);
     avSpan.style.border = `2px solid ${frameColor(frameId)}`;
   }

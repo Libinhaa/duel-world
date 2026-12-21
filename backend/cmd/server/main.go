@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223c",
+			"version":    "20261223d",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223d",
+					"date":    "2026-12-21",
+					"title":   "Fix HUD Profile Avatar Overlap",
+					"items": []string{
+						"Fixed #hudAvatarChip overlapping the legacy .hud-avatar-img inside the 42x42 .hud-crest-wrap",
+						"Centered the live profile avatar cleanly inside the XP ring with level badge layered above it",
+					},
+				},
 				{
 					"version": "20261223c",
 					"date":    "2026-12-21",
