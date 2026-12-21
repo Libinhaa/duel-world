@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224p",
+			"version":    "20261224q",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224q",
+					"date":    "2026-12-21",
+					"title":   "Full Sovereign Cartouche & Basalt HUD Polish + Editorial Avatars",
+					"items": []string{
+						"Applied cohesive matte basalt & brushed antique brass frames across Top Bar, Currency Plates, Sidebar Rail, LP Gauges, Card Slots, Modal Panels, and Gold Buttons",
+						"Integrated all 4 new editorial anime-TCG portraits into the Profile Avatar Picker and live HUD avatar badge",
+					},
+				},
 				{
 					"version": "20261224p",
 					"date":    "2026-12-21",

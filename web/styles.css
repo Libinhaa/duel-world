@@ -4589,3 +4589,59 @@ html, body {
   color: #f4d27a !important;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.95) !important;
 }
+
+/* ==================== SOVEREIGN CARTOUCHE & BASALT — FULL HUD FRAMES ==================== */
+header.top-bar,
+.top-hud {
+  background:
+    linear-gradient(180deg, rgba(25, 29, 36, 0.98) 0%, rgba(15, 17, 21, 0.99) 100%) !important;
+  border-bottom: 1.5px solid #8e6d35 !important;
+  box-shadow:
+    inset 0 -1px 0 rgba(201, 164, 92, 0.35),
+    0 6px 20px rgba(0, 0, 0, 0.65) !important;
+}
+.cur-plate {
+  background: linear-gradient(180deg, #13161b 0%, #0d0f13 100%) !important;
+  border: 1px solid #8e6d35 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(201, 164, 92, 0.25),
+    inset 0 0 8px rgba(0, 0, 0, 0.65) !important;
+}
+.sidebar {
+  background: linear-gradient(180deg, #15181e 0%, #0f1115 100%) !important;
+  border-right: 1.5px solid rgba(142, 109, 53, 0.72) !important;
+  box-shadow: inset -1px 0 0 rgba(201, 164, 92, 0.16) !important;
+}
+.lp-gauge {
+  background: #0d0f13 !important;
+  border: 1.5px solid #9c793e !important;
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.8),
+    0 0 0 1px rgba(15, 17, 21, 0.95) !important;
+}
+.mat-zone {
+  background: rgba(13, 15, 19, 0.58) !important;
+  border: 1px solid rgba(142, 109, 53, 0.55) !important;
+  box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.55) !important;
+}
+.btn-gold {
+  background: linear-gradient(180deg, #d2ad63 0%, #a9823c 55%, #846128 100%) !important;
+  border: 1px solid #e3c888 !important;
+  color: #161108 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 212, 0.45),
+    0 3px 0 #5b4219,
+    0 6px 14px rgba(0, 0, 0, 0.45) !important;
+}
+.btn-gold:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+.chamfer-panel,
+.dw-confirm-box {
+  background: linear-gradient(180deg, rgba(22, 25, 31, 0.96) 0%, rgba(13, 15, 19, 0.98) 100%) !important;
+  border: 1px solid rgba(169, 130, 60, 0.65) !important;
+  box-shadow:
+    inset 0 0 0 1px rgba(201, 164, 92, 0.14),
+    0 12px 32px rgba(0, 0, 0, 0.65) !important;
+}

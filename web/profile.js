@@ -13,6 +13,19 @@
     yami: '👑', kaiba: '🐉', magician: '🧙', joey: '🔥',
     mai: '🦅', marik: '👁️', bakura: '💀', pegasus: '🎭',
   };
+  const AVATAR_IMG = {
+    yami: 'assets/ui/portrait-strategist.jpg?v=20261224q',
+    kaiba: 'assets/ui/portrait-rival.jpg?v=20261224q',
+    mai: 'assets/ui/portrait-veteran.jpg?v=20261224q',
+    bakura: 'assets/ui/portrait-shadow.jpg?v=20261224q',
+  };
+  function renderAvatarHtml(id, size = 44) {
+    const img = AVATAR_IMG[id];
+    if (img) {
+      return `<img src="${img}" alt="" style="width:${size}px;height:${size}px;border-radius:50%;object-fit:cover;display:block;" />`;
+    }
+    return `<span>${AVATAR_MAP[id] || '👑'}</span>`;
+  }
   const FRAME_STYLES = {
     bronze: 'border:3px solid #b45309;box-shadow:0 0 14px rgba(180,83,9,0.5);',
     gold: 'border:3px solid #f4d27a;box-shadow:0 0 18px rgba(244,210,122,0.55);',
@@ -168,7 +181,7 @@
       body.innerHTML = `
         <div class="muted" style="font-size:0.72rem;text-transform:uppercase;margin-bottom:6px;">${L('Avatar', 'Avatar', 'Avatar')}</div>
         <div class="prof-grid-pick">
-          ${(catalog?.avatars || []).map(a => `<div class="prof-opt ${a.id === selAv ? 'active' : ''}" data-av="${esc(a.id)}"><div style="font-size:1.5rem;">${a.icon}</div><div>${esc(a.label)}</div></div>`).join('')}
+          ${(catalog?.avatars || []).map(a => `<div class="prof-opt ${a.id === selAv ? 'active' : ''}" data-av="${esc(a.id)}"><div style="display:flex;justify-content:center;font-size:1.5rem;margin-bottom:3px;">${renderAvatarHtml(a.id, 46)}</div><div>${esc(a.label)}</div></div>`).join('')}
         </div>
 
         <div class="muted" style="font-size:0.72rem;text-transform:uppercase;margin-bottom:6px;">${L('Profile Banner', 'Banner de Capa', 'Banner de Fondo')}</div>
@@ -267,7 +280,7 @@
 
     body.innerHTML = `
       <div class="prof-hero" style="background:${bannerCss};">
-        <div class="prof-avatar" style="${frameCss}">${avIcon}</div>
+        <div class="prof-avatar" style="${frameCss}overflow:hidden;padding:0;">${AVATAR_IMG[e.avatar_id] ? renderAvatarHtml(e.avatar_id, 84) : avIcon}</div>
         <div style="flex:1;min-width:200px;">
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <strong style="font-size:1.3rem;color:#fff;">${esc(p.username)}</strong>
@@ -398,7 +411,13 @@
       crestWrap.insertBefore(avSpan, lvlBadge);
     }
     lvlBadge.style.zIndex = '4';
-    avSpan.textContent = avatarIcon(avatarId);
+    if (AVATAR_IMG[avatarId]) {
+      avSpan.innerHTML = `<img src="${AVATAR_IMG[avatarId]}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;" />`;
+      avSpan.style.padding = '0';
+      avSpan.style.overflow = 'hidden';
+    } else {
+      avSpan.textContent = avatarIcon(avatarId);
+    }
     avSpan.style.border = `2px solid ${frameColor(frameId)}`;
   }
 
