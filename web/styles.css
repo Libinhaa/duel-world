@@ -3635,7 +3635,7 @@ html, body {
 .tut-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 10050;
+  z-index: 10060;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -3676,7 +3676,7 @@ html, body {
 .tut-dot.active { background: #f4d27a; transform: scale(1.25); }
 .tut-spotlight {
   position: relative !important;
-  z-index: 10051 !important;
+  z-index: 10040 !important;
   box-shadow: 0 0 0 3px #f4d27a, 0 0 28px rgba(244, 210, 122, 0.85) !important;
   border-radius: 8px;
   transition: box-shadow 0.2s ease;

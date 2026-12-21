@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223m",
+			"version":    "20261223n",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223n",
+					"date":    "2026-12-21",
+					"title":   "Fix Tutorial Card Hidden Behind Arena Spotlight (z-index)",
+					"items": []string{
+						"Lowered .tut-spotlight z-index from 10051 to 10040 and raised .tut-backdrop to 10060 so the mandatory Tutorial card always renders above the highlighted Duel Arena",
+						"Updated styles.css cache-busting version to v20261223n",
+					},
+				},
 				{
 					"version": "20261223m",
 					"date":    "2026-12-21",
