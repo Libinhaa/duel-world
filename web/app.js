@@ -2871,6 +2871,7 @@ async function loadStore() {
     document.getElementById('shopSecPacks')?.classList.toggle('hidden', !showPacks);
     document.getElementById('shopSecVip')?.classList.toggle('hidden', !showVip);
     document.getElementById('shopSecBundles')?.classList.toggle('hidden', !showBundles);
+    window.ShopCarousel?.setVisible?.(activeShopTab === 'all');
     document.querySelectorAll('#shopFilterTabs [data-shop-tab]').forEach(btn => {
       btn.className = btn.dataset.shopTab === activeShopTab ? 'btn-gold sm' : 'btn-ghost sm';
     });

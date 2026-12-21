@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222k",
+			"version":    "20261222l",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222l",
+					"date":    "2026-12-21",
+					"title":   "Featured Items Carousel in Shop",
+					"items": []string{
+						"Added auto-rotating Featured Items Carousel in the Grand Emporium highlighting Time Warp 2h, Premium Foil Pack, Triple Pack Combo, Hyper Speed 6h, and Duelist Supply Chest with direct buy buttons",
+					},
+				},
 				{
 					"version": "20261222k",
 					"date":    "2026-12-21",
