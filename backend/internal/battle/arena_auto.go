@@ -122,9 +122,22 @@ func (s *Service) resumeArenaAutoWorker(accountID, duelID string) {
 	go s.runArenaAutoLoop(wCtx, accountID, w, req, duelID)
 }
 
+func (s *Service) arenaAutoDelayForAccount(ctx context.Context, accountID string) time.Duration {
+	if s == nil || s.db == nil {
+		return 850 * time.Millisecond
+	}
+	var isVIP bool
+	_ = s.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM player_vip WHERE account_id = $1::uuid AND vip_expires_at > NOW())`, accountID).Scan(&isVIP)
+	if isVIP {
+		return 500 * time.Millisecond // Active VIP perk: faster AUTO BG
+	}
+	return 850 * time.Millisecond
+}
+
 func (s *Service) runArenaAutoLoop(ctx context.Context, accountID string, w *arenaAutoWorker, req StartDuelRequest, initialDuelID string) {
 	duelID := initialDuelID
 	const maxStepsPerDuel = 250
+	stepDelay := s.arenaAutoDelayForAccount(ctx, accountID)
 	for {
 		if ctx.Err() != nil {
 			return
@@ -187,7 +200,7 @@ func (s *Service) runArenaAutoLoop(ctx context.Context, accountID string, w *are
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(850 * time.Millisecond):
+			case <-time.After(stepDelay):
 			}
 		}
 

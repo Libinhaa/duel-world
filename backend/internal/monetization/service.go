@@ -128,15 +128,28 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 	}
 	defer tx.Rollback(ctx)
 
+	// Apply 20% VIP discount on Boosts category for active VIP subscribers
+	effectiveCost := item.CostSC
+	if item.Category == "boosts" {
+		var vipActive bool
+		_ = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM player_vip WHERE account_id = $1 AND vip_expires_at > NOW())`, accountID).Scan(&vipActive)
+		if vipActive {
+			effectiveCost = (item.CostSC * 80) / 100
+			if effectiveCost < 1 {
+				effectiveCost = 1
+			}
+		}
+	}
+
 	var balanceAfter int
 	err = tx.QueryRow(ctx, `
 		UPDATE account_wallets SET soul_crystals = soul_crystals - $1, updated_at = NOW()
 		WHERE account_id = $2 AND soul_crystals >= $1
 		RETURNING soul_crystals`,
-		item.CostSC, accountID,
+		effectiveCost, accountID,
 	).Scan(&balanceAfter)
 	if err != nil {
-		return 0, "", fmt.Errorf("insufficient Soul Crystals (need %d SC)", item.CostSC)
+		return 0, "", fmt.Errorf("insufficient Soul Crystals (need %d SC)", effectiveCost)
 	}
 
 	// Apply pay-to-fast effect (all checked; rollback on failure)
@@ -272,7 +285,7 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 	if _, err := tx.Exec(ctx, `
 		INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason)
 		VALUES ($1, $2, $3, $4)`,
-		accountID, -item.CostSC, balanceAfter, item.Code,
+		accountID, -effectiveCost, balanceAfter, item.Code,
 	); err != nil {
 		return 0, "", err
 	}

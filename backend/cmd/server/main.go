@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222l",
+			"version":    "20261222m",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222m",
+					"date":    "2026-12-21",
+					"title":   "Unified Temporary VIP System Overhaul",
+					"items": []string{
+						"Replaced confusing legacy 6-tier points VIP with a clean Free vs Active VIP subscription (7 / 30 / 90 days, stacking time)",
+						"Real VIP perks: 2.0x Offline Farm, 36h Cap, 15m collect cooldown, faster AUTO BG (500ms), +30% DP, +35% XP, +20% Drops, 20% off Shop Boosts, and daily VIP gift (+150 DP, +10 SC, +50 Dust, +2 Ess.)",
+						"Added clean Free vs VIP comparison table in the Shop VIP section",
+					},
+				},
 				{
 					"version": "20261222l",
 					"date":    "2026-12-21",

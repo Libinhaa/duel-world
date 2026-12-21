@@ -34,12 +34,12 @@ func TestComputePreviewAndRatesConsistency(t *testing.T) {
 	if prev.DuelPoints != r.DuelPoints || prev.CardDust != r.CardDust || prev.ShadowEssence != r.ShadowEssence || prev.DuelistXP != r.DuelistXP {
 		t.Fatalf("preview %+v must match actual payout %+v", prev, r)
 	}
-	// Effective speed = 2.25; DP/hr = 180 * 2.25 * 1.2 * 1.5 = 729 -> 2h = 1458 DP
-	if prev.DuelPoints != 1458 {
-		t.Fatalf("expected 1458 DP with VIP+Spotlight multipliers, got %d", prev.DuelPoints)
+	// Effective speed = 2.25; Unified VIP DP mult = 1.3 * 1.5 (Spotlight) = 1.95; DP/hr = 180 * 2.25 * 1.3 * 1.5 = 789.75 -> 2h = 1579 DP
+	if prev.DuelPoints != 1579 {
+		t.Fatalf("expected 1579 DP with unified VIP+Spotlight multipliers, got %d", prev.DuelPoints)
 	}
-	if rates.DPPerHour != 729 {
-		t.Fatalf("expected 729 DP/hr, got %d", rates.DPPerHour)
+	if rates.DPPerHour != 790 {
+		t.Fatalf("expected 790 DP/hr, got %d", rates.DPPerHour)
 	}
 	// Spotlight doubles card rate: 0.5 * 2.25 * 2.0 = 2.25 cards/hr -> 2h = 4.5 (4 guaranteed, 50% next)
 	if prev.GuaranteedCards != 4 || prev.NextCardPct != 50 {
@@ -51,15 +51,16 @@ func TestComputePreviewAndRatesConsistency(t *testing.T) {
 }
 
 func TestVIPProfileAndRankTierOrder(t *testing.T) {
-	var prevSpeed float64
-	var prevCap int
-	var prevDP float64
-	for lvl := 0; lvl <= 5; lvl++ {
-		spd, capH, dpM, _ := vipProfile(lvl)
-		if spd <= prevSpeed || capH <= prevCap || dpM < prevDP {
-			t.Fatalf("VIP %d profile must monotonically increase: spd=%v cap=%d dpM=%v", lvl, spd, capH, dpM)
-		}
-		prevSpeed, prevCap, prevDP = spd, capH, dpM
+	fSpd, fCap, fDP, _ := vipProfile(0)
+	vSpd, vCap, vDP, _ := vipProfile(3)
+	if fSpd != 1.0 || fCap != 12 || fDP != 1.0 {
+		t.Fatalf("unexpected Free profile: spd=%v cap=%d dpM=%v", fSpd, fCap, fDP)
+	}
+	if vSpd != 2.0 || vCap != 36 || vDP != 1.30 {
+		t.Fatalf("unexpected Unified VIP profile: spd=%v cap=%d dpM=%v", vSpd, vCap, vDP)
+	}
+	if minCollectForVIP(0) != 1800 || minCollectForVIP(3) != 900 {
+		t.Fatalf("unexpected collect cooldowns: free=%d vip=%d", minCollectForVIP(0), minCollectForVIP(3))
 	}
 	if rankTierOrder("King of Games") <= rankTierOrder("Diamond") || rankTierOrder("Rookie") != 0 {
 		t.Fatal("unexpected rankTierOrder hierarchy")

@@ -37,17 +37,18 @@ func currentSpotlightWeek() int {
 }
 
 func vipProfile(vipLvl int) (speedMult float64, capHrs int, dpBonusMult float64, dpBonusPct int) {
-	if vipLvl < 0 {
-		vipLvl = 0
+	// Unified Temporary VIP: Free (0) vs Active VIP (>= 1)
+	if vipLvl >= 1 {
+		return 2.0, 36, 1.30, 30
 	}
-	if vipLvl > 5 {
-		vipLvl = 5
+	return 1.0, 12, 1.0, 0
+}
+
+func minCollectForVIP(vipLvl int) int64 {
+	if vipLvl >= 1 {
+		return 900 // 15 minutes for Active VIP
 	}
-	mults := []float64{1.0, 1.25, 1.5, 2.0, 2.5, 3.0}
-	caps := []int{12, 18, 24, 36, 48, 72}
-	dpMults := []float64{1.0, 1.10, 1.20, 1.35, 1.50, 1.75}
-	dpPcts := []int{0, 10, 20, 35, 50, 75}
-	return mults[vipLvl], caps[vipLvl], dpMults[vipLvl], dpPcts[vipLvl]
+	return minCollectSeconds // 30 minutes for Free
 }
 
 func rankTierOrder(tier string) int {
@@ -230,7 +231,8 @@ func (s *Service) GetFarmStatus(ctx context.Context, accountID string) (*FarmSta
 	if capSec > 0 {
 		fillPct = int(math.Min(100, math.Round((float64(elapsedSec)/float64(capSec))*100)))
 	}
-	secToCollect := int64(minCollectSeconds) - elapsedSec
+	minCol := minCollectForVIP(vipLvl)
+	secToCollect := minCol - elapsedSec
 	if secToCollect < 0 {
 		secToCollect = 0
 	}
@@ -243,9 +245,9 @@ func (s *Service) GetFarmStatus(ctx context.Context, accountID string) (*FarmSta
 		ElapsedSeconds:    elapsedSec,
 		CapSeconds:        capSec,
 		FillPct:           fillPct,
-		MinCollectSeconds: minCollectSeconds,
+		MinCollectSeconds: minCol,
 		SecondsToCollect:  secToCollect,
-		CanCollect:        elapsedSec >= minCollectSeconds,
+		CanCollect:        elapsedSec >= minCol,
 		Pending:           &prev,
 		Rates:             &rates,
 	}, nil
@@ -417,8 +419,9 @@ func (s *Service) CollectFarm(ctx context.Context, accountID string) (*FarmRewar
 	}
 
 	elapsedSec := int64(math.Floor(time.Since(sess.LastCollected).Seconds()))
-	if elapsedSec < minCollectSeconds {
-		wait := minCollectSeconds - elapsedSec
+	minCol := minCollectForVIP(vipLvl)
+	if elapsedSec < minCol {
+		wait := minCol - elapsedSec
 		if wait < 1 {
 			wait = 1
 		}
