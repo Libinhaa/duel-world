@@ -1549,6 +1549,11 @@ let selectedTargetSlot = 0;
 
 function renderManualBoard(st, playFX = true) {
   manualState = st;
+  if (st && !st.finished && (!bgArenaAutoOutcomeUntil || Date.now() >= bgArenaAutoOutcomeUntil)) {
+    const outEl = document.getElementById('duelOutcomeOverlay');
+    if (outEl && !outEl.classList.contains('hidden')) outEl.classList.add('hidden');
+    if (typeof window.stopOutcomeCountdown === 'function') window.stopOutcomeCountdown();
+  }
   hideDuelCardPreview();
   if (selectedTargetSlot >= (st.opponent_field || []).length) selectedTargetSlot = 0;
   updateLPBars(st.player_lp, st.opponent_lp, st.opponent_name);
@@ -3646,6 +3651,10 @@ window.startOutcomeCountdown = function (targetMs) {
         clearInterval(outcomeCountdownInterval);
         outcomeCountdownInterval = null;
       }
+      if ((typeof bgArenaAuto !== 'undefined' && bgArenaAuto.running) || (typeof manualAutoOn !== 'undefined' && manualAutoOn)) {
+        document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+        cdEl.classList.add('hidden');
+      }
     }
   };
   update();
@@ -3806,7 +3815,10 @@ async function pollBgArenaAuto() {
         }
         if (bgArenaAutoOutcomeUntil > 0) {
           bgArenaAutoOutcomeUntil = 0;
-          document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+        }
+        const staleOutEl = document.getElementById('duelOutcomeOverlay');
+        if (staleOutEl && !staleOutEl.classList.contains('hidden')) {
+          staleOutEl.classList.add('hidden');
           window.stopOutcomeCountdown();
         }
         const d = res.current_duel;

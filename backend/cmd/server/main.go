@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225c",
+			"version":    "20261225d",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225d",
+					"date":    "2026-12-21",
+					"title":   "Auto-Close Result Overlay on Next Match",
+					"items": []string{
+						"Automatically hides the duel outcome overlay whenever the countdown reaches 0.0s in AUTO mode",
+						"Forces outcome overlay cleanup whenever renderManualBoard or Arena AUTO mirror renders an active non-finished duel",
+					},
+				},
 				{
 					"version": "20261225c",
 					"date":    "2026-12-21",
