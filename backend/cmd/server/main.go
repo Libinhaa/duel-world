@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222z",
+			"version":    "20261223a",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223a",
+					"date":    "2026-12-21",
+					"title":   "Profile v2: Banners, 3-Card Showcase, Progress Badges & Live Avatars",
+					"items": []string{
+						"Added migration 032_profile_banners_showcase with 5 customizable Profile Banners (including VIP Millennium Temple) and up to 3 Showcase Cards",
+						"Added live Avatar & Frame badges in the top HUD and clickable rows in the Millennium Tower Leaderboard",
+						"Added Copy ID & Share buttons, expanded stats (Total Duels, Battle Pass Lv., Story X/7), and achievement badges with real progress bars",
+					},
+				},
 				{
 					"version": "20261222z",
 					"date":    "2026-12-21",

@@ -302,6 +302,8 @@ type TowerLeaderboardEntry struct {
 	Rank         int       `json:"rank"`
 	AccountID    string    `json:"account_id"`
 	Username     string    `json:"username"`
+	AvatarID     string    `json:"avatar_id"`
+	FrameID      string    `json:"frame_id"`
 	DuelistLevel int       `json:"duelist_level"`
 	RankTier     string    `json:"rank_tier"`
 	BestFloor    int       `json:"best_floor"`
@@ -320,6 +322,8 @@ func (s *Service) GetTowerLeaderboard(ctx context.Context, accountID string, lim
 				ROW_NUMBER() OVER (ORDER BY tr.best_floor DESC, tr.current_floor DESC, tr.current_lp DESC, tr.updated_at ASC)::int AS rank,
 				a.id::text AS account_id,
 				a.username,
+				COALESCE(a.avatar_id, 'yami') AS avatar_id,
+				COALESCE(a.frame_id, 'gold') AS frame_id,
 				COALESCE(ap.duelist_level, 1) AS duelist_level,
 				COALESCE(ap.rank_tier, 'Rookie') AS rank_tier,
 				tr.best_floor,
@@ -331,7 +335,7 @@ func (s *Service) GetTowerLeaderboard(ctx context.Context, accountID string, lim
 			LEFT JOIN account_progression ap ON ap.account_id = a.id
 			WHERE tr.season = 1 AND a.is_banned = FALSE
 		)
-		SELECT rank, account_id, username, duelist_level, rank_tier, best_floor, current_floor, current_lp, updated_at
+		SELECT rank, account_id, username, avatar_id, frame_id, duelist_level, rank_tier, best_floor, current_floor, current_lp, updated_at
 		FROM ranked
 		ORDER BY rank ASC
 		LIMIT $1`, limit)
@@ -344,7 +348,7 @@ func (s *Service) GetTowerLeaderboard(ctx context.Context, accountID string, lim
 	var me *TowerLeaderboardEntry
 	for rows.Next() {
 		var e TowerLeaderboardEntry
-		if rows.Scan(&e.Rank, &e.AccountID, &e.Username, &e.DuelistLevel, &e.RankTier, &e.BestFloor, &e.CurrentFloor, &e.CurrentLP, &e.UpdatedAt) == nil {
+		if rows.Scan(&e.Rank, &e.AccountID, &e.Username, &e.AvatarID, &e.FrameID, &e.DuelistLevel, &e.RankTier, &e.BestFloor, &e.CurrentFloor, &e.CurrentLP, &e.UpdatedAt) == nil {
 			list = append(list, e)
 			if e.AccountID == accountID {
 				cp := e
@@ -361,6 +365,8 @@ func (s *Service) GetTowerLeaderboard(ctx context.Context, accountID string, lim
 					ROW_NUMBER() OVER (ORDER BY tr.best_floor DESC, tr.current_floor DESC, tr.current_lp DESC, tr.updated_at ASC)::int AS rank,
 					a.id::text AS account_id,
 					a.username,
+					COALESCE(a.avatar_id, 'yami') AS avatar_id,
+					COALESCE(a.frame_id, 'gold') AS frame_id,
 					COALESCE(ap.duelist_level, 1) AS duelist_level,
 					COALESCE(ap.rank_tier, 'Rookie') AS rank_tier,
 					tr.best_floor,
@@ -372,10 +378,10 @@ func (s *Service) GetTowerLeaderboard(ctx context.Context, accountID string, lim
 				LEFT JOIN account_progression ap ON ap.account_id = a.id
 				WHERE tr.season = 1 AND a.is_banned = FALSE
 			)
-			SELECT rank, account_id, username, duelist_level, rank_tier, best_floor, current_floor, current_lp, updated_at
+			SELECT rank, account_id, username, avatar_id, frame_id, duelist_level, rank_tier, best_floor, current_floor, current_lp, updated_at
 			FROM ranked
 			WHERE account_id = $1`, accountID).Scan(
-			&e.Rank, &e.AccountID, &e.Username, &e.DuelistLevel, &e.RankTier, &e.BestFloor, &e.CurrentFloor, &e.CurrentLP, &e.UpdatedAt,
+			&e.Rank, &e.AccountID, &e.Username, &e.AvatarID, &e.FrameID, &e.DuelistLevel, &e.RankTier, &e.BestFloor, &e.CurrentFloor, &e.CurrentLP, &e.UpdatedAt,
 		)
 		if err == nil {
 			me = &e

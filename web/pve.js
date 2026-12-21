@@ -227,9 +227,11 @@
           <tbody>
             ${leaderboard.map(row => {
               const isMe = meId && row.account_id === meId;
-              return `<tr style="border-bottom:1px solid rgba(255,255,255,0.06);${isMe ? 'background:rgba(244,210,122,0.12);' : ''}">
+              const av = window.PlayerProfileUI?.avatarIcon ? window.PlayerProfileUI.avatarIcon(row.avatar_id) : '👑';
+              const fcol = window.PlayerProfileUI?.frameColor ? window.PlayerProfileUI.frameColor(row.frame_id) : '#f4d27a';
+              return `<tr style="border-bottom:1px solid rgba(255,255,255,0.06);cursor:pointer;${isMe ? 'background:rgba(244,210,122,0.12);' : ''}" data-open-prof="${escapeHtml(row.account_id)}">
                 <td style="padding:8px 6px;font-weight:800;color:${row.rank <= 3 ? 'var(--gold-bright)' : 'inherit'};">${medal(row.rank)}</td>
-                <td style="padding:8px 6px;"><strong>${escapeHtml(row.username)}</strong>${isMe ? ' <span class="pve-pill hot" style="font-size:0.65rem;">VOCÊ</span>' : ''}<div class="muted" style="font-size:0.72rem;">${escapeHtml(row.rank_tier)} • Lv.${row.duelist_level}</div></td>
+                <td style="padding:8px 6px;"><div style="display:flex;align-items:center;gap:8px;"><span style="width:28px;height:28px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;border:2px solid ${fcol};background:#15110b;flex-shrink:0;">${av}</span><div><strong>${escapeHtml(row.username)}</strong>${isMe ? ' <span class="pve-pill hot" style="font-size:0.65rem;">VOCÊ</span>' : ''}<div class="muted" style="font-size:0.72rem;">${escapeHtml(row.rank_tier)} • Lv.${row.duelist_level}</div></div></div></td>
                 <td style="padding:8px 6px;font-weight:800;color:var(--cyan);">F${row.best_floor}</td>
                 <td style="padding:8px 6px;">F${row.current_floor}</td>
                 <td style="padding:8px 6px;color:var(--green);">${Number(row.current_lp || 0).toLocaleString()}</td>
@@ -238,6 +240,9 @@
           </tbody>
         </table>
       `;
+      box.querySelectorAll('[data-open-prof]').forEach(trEl => {
+        trEl.addEventListener('click', () => window.PlayerProfileUI?.open?.(trEl.dataset.openProf));
+      });
     } catch (e) {
       box.innerHTML = `<div class="muted" style="font-size:0.84rem;">${escapeHtml(e.message)}</div>`;
     }
