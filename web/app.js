@@ -1583,11 +1583,19 @@ function renderManualBoard(st, playFX = true) {
     }
     if (keepAutoFarm && playFX) {
       clearTimeout(window._autoNextDuelTimer);
+      const nextMs = Date.now() + 3500;
+      if (typeof window.startOutcomeCountdown === 'function') window.startOutcomeCountdown(nextMs);
       window._autoNextDuelTimer = setTimeout(() => {
-        if (!manualAutoOn) return;
+        if (!manualAutoOn) {
+          if (typeof window.stopOutcomeCountdown === 'function') window.stopOutcomeCountdown();
+          return;
+        }
+        if (typeof window.stopOutcomeCountdown === 'function') window.stopOutcomeCountdown();
         document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
         document.getElementById('startDuelBtn')?.click();
-      }, 1400);
+      }, 3500);
+    } else if (!keepAutoFarm && typeof window.stopOutcomeCountdown === 'function') {
+      window.stopOutcomeCountdown();
     }
     const outEl = document.getElementById('duelOutcomeOverlay');
     outEl.className = `duel-outcome ${st.player_won ? '' : 'defeat'}`;
@@ -3210,7 +3218,11 @@ window.setupDuelOutcomeActions = function (st, isLivePvP = false) {
   const lang = (window.getLang ? window.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
   const L = (en, pt, es) => (lang.startsWith('pt') ? pt : (lang.startsWith('es') ? es : en));
 
-  const hideOutcome = () => outEl.classList.add('hidden');
+  const hideOutcome = () => {
+    outEl.classList.add('hidden');
+    if (typeof window.stopOutcomeCountdown === 'function') window.stopOutcomeCountdown();
+    bgArenaAutoOutcomeUntil = 0;
+  };
   const launchManualDuel = async (url, toastMsg) => {
     try {
       hideOutcome();
@@ -3368,6 +3380,45 @@ let bgArenaAutoLastCount = 0;
 let bgArenaAutoLastMirrorKey = '';
 let bgArenaAutoCurrentInterval = 0;
 let bgArenaAutoInFlight = false;
+let bgArenaAutoOutcomeUntil = 0;
+let outcomeCountdownInterval = null;
+
+window.stopOutcomeCountdown = function () {
+  if (outcomeCountdownInterval) {
+    clearInterval(outcomeCountdownInterval);
+    outcomeCountdownInterval = null;
+  }
+  const cdEl = document.getElementById('outcomeCountdown');
+  if (cdEl) {
+    cdEl.classList.add('hidden');
+    cdEl.textContent = '';
+  }
+};
+
+window.startOutcomeCountdown = function (targetMs) {
+  window.stopOutcomeCountdown();
+  const cdEl = document.getElementById('outcomeCountdown');
+  if (!cdEl) return;
+  const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'pt-BR').toLowerCase();
+  const update = () => {
+    const remMs = Math.max(0, targetMs - Date.now());
+    const remSec = (remMs / 1000).toFixed(1);
+    cdEl.textContent = lang.startsWith('pt')
+      ? `⏳ Próxima partida em ${remSec}s...`
+      : lang.startsWith('es')
+        ? `⏳ Próxima partida en ${remSec}s...`
+        : `⏳ Next match in ${remSec}s...`;
+    cdEl.classList.remove('hidden');
+    if (remMs <= 0) {
+      if (outcomeCountdownInterval) {
+        clearInterval(outcomeCountdownInterval);
+        outcomeCountdownInterval = null;
+      }
+    }
+  };
+  update();
+  outcomeCountdownInterval = setInterval(update, 100);
+};
 
 function isArenaBoardMirrorSafe() {
   const farmTab = document.getElementById('tab-farm');
@@ -3388,6 +3439,8 @@ window.toggleUnifiedArenaAuto = async function () {
       bgArenaAutoLastMirrorKey = '';
       if (bgArenaAutoTimer) { clearInterval(bgArenaAutoTimer); bgArenaAutoTimer = null; bgArenaAutoCurrentInterval = 0; }
       if (window._autoNextDuelTimer) { clearTimeout(window._autoNextDuelTimer); window._autoNextDuelTimer = null; }
+      window.stopOutcomeCountdown();
+      bgArenaAutoOutcomeUntil = 0;
       if (manualState && manualState.slot === 'arena_auto') {
         manualState = null;
         document.getElementById('manualHandTray')?.classList.add('hidden');
@@ -3449,14 +3502,51 @@ async function pollBgArenaAuto() {
 
       if (newCount > prevCount) {
         if (typeof refreshHUD === 'function') refreshHUD();
+        if (typeof loadDailyQuests === 'function') loadDailyQuests();
         if (mirror) {
           const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+          const isPT = lang.startsWith('pt');
+          const isES = lang.startsWith('es');
           const won = !!bgArenaAuto.last_won;
           const opp = bgArenaAuto.last_opponent || 'Rival';
+          const lastDP = Number(bgArenaAuto.last_dp || 0);
+          const lastXP = Number(bgArenaAuto.last_xp || 0);
+          const dropName = bgArenaAuto.last_card_drop || '';
+          const dropTxt = dropName ? ` • 🎁 DROP: ${dropName}!` : '';
+          const nextMs = (bgArenaAuto.next_duel_at && bgArenaAuto.next_duel_at > Date.now())
+            ? bgArenaAuto.next_duel_at
+            : (Date.now() + 4000);
+          bgArenaAutoOutcomeUntil = nextMs;
+
+          const outEl = document.getElementById('duelOutcomeOverlay');
+          if (outEl) {
+            outEl.className = `duel-outcome ${won ? '' : 'defeat'}`;
+            const titleEl = document.getElementById('outcomeTitle');
+            if (titleEl) {
+              titleEl.textContent = won
+                ? (isPT ? 'VITÓRIA' : isES ? 'VICTORIA' : 'VICTORY')
+                : (isPT ? 'DERROTA' : isES ? 'DERROTA' : 'DEFEAT');
+            }
+            const subEl = document.getElementById('outcomeSub');
+            if (subEl) {
+              subEl.textContent = `vs ${opp} • +${lastDP} DP • +${lastXP} XP${dropTxt}`;
+            }
+            if (typeof window.setupDuelOutcomeActions === 'function') {
+              window.setupDuelOutcomeActions({
+                zone_id: bgArenaAuto.zone_id,
+                duelist_id: bgArenaAuto.duelist_id,
+                difficulty: bgArenaAuto.difficulty,
+                player_won: won,
+              }, false);
+            }
+            if (bgArenaAuto.running) {
+              window.startOutcomeCountdown(nextMs);
+            } else {
+              window.stopOutcomeCountdown();
+            }
+          }
           if (typeof playSFX === 'function') playSFX(won ? 'victory' : 'defeat');
-          toast(lang.startsWith('pt')
-            ? `${won ? '🏆 Vitória' : '💀 Derrota'} vs ${opp} (AUTO) — iniciando próximo duelo...`
-            : `${won ? '🏆 Victory' : '💀 Defeat'} vs ${opp} (AUTO) — next duel starting...`);
+          if (dropName && typeof toast === 'function') toast(`🎁 AUTO Drop: ${dropName}!`);
           // Reset log cleanly for the next mirrored match
           const logEl = document.getElementById('duelLog');
           if (logEl) logEl.textContent = '';
@@ -3474,9 +3564,16 @@ async function pollBgArenaAuto() {
             const logEl = document.getElementById('duelLog');
             if (logEl) logEl.textContent = '';
           }
-          document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+          if (Date.now() >= bgArenaAutoOutcomeUntil) {
+            document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+            window.stopOutcomeCountdown();
+          }
           renderManualBoard(d, true);
         }
+      } else if (mirror && Date.now() >= bgArenaAutoOutcomeUntil && bgArenaAutoOutcomeUntil > 0 && bgArenaAuto.running) {
+        bgArenaAutoOutcomeUntil = 0;
+        document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+        window.stopOutcomeCountdown();
       }
 
       if (bgArenaAuto.running && !bgArenaAutoTimer) startBgArenaAutoPoll();

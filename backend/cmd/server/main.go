@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223y",
+			"version":    "20261223z",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223z",
+					"date":    "2026-12-21",
+					"title":   "Match Result Window Restored & AUTO Countdown Timer",
+					"items": []string{
+						"Restored #duelOutcomeOverlay (Victory/Defeat window) when matches finish in unified Arena AUTO mode",
+						"Added live countdown timer pill (#outcomeCountdown) showing exact seconds until the next match when AUTO is enabled",
+						"Added last_dp, last_xp, last_card_drop, and next_duel_at fields to ArenaAutoStatus with a 4.0s inter-match breather",
+					},
+				},
 				{
 					"version": "20261223y",
 					"date":    "2026-12-21",

@@ -644,6 +644,15 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
   filter: drop-shadow(0 0 22px rgba(239,68,68,0.7));
 }
 .outcome-sub { font-family: 'Rajdhani', sans-serif; font-size: 1.08rem; font-weight: 700; color: #e2e8f0; letter-spacing: 0.1em; }
+.outcome-countdown {
+  margin-top: 6px; padding: 5px 14px; border-radius: 999px;
+  font-family: 'Rajdhani', sans-serif; font-size: 0.92rem; font-weight: 700;
+  letter-spacing: 0.06em; color: #fde68a;
+  background: rgba(245, 185, 53, 0.16);
+  border: 1px solid rgba(245, 185, 53, 0.55);
+  box-shadow: 0 0 14px rgba(245, 185, 53, 0.25);
+  font-variant-numeric: tabular-nums;
+}
 
 /* Themed Story-Arc Farm Zone Banners */
 .zone-banner {

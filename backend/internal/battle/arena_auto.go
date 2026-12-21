@@ -28,6 +28,10 @@ type ArenaAutoStatus struct {
 	CurrentOppLP    int    `json:"current_opp_lp,omitempty"`
 	LastOpponent    string `json:"last_opponent,omitempty"`
 	LastWon         bool   `json:"last_won,omitempty"`
+	LastDP          int64  `json:"last_dp,omitempty"`
+	LastXP          int64  `json:"last_xp,omitempty"`
+	LastCardDrop    string `json:"last_card_drop,omitempty"`
+	NextDuelAt      int64  `json:"next_duel_at,omitempty"`
 	StartedAt       int64  `json:"started_at,omitempty"`
 }
 
@@ -160,6 +164,7 @@ func (s *Service) runArenaAutoLoop(ctx context.Context, accountID string, w *are
 			w.status.CurrentTurn = st.Turn
 			w.status.CurrentPlayerLP = st.PlayerLP
 			w.status.CurrentOppLP = st.OpponentLP
+			w.status.NextDuelAt = 0
 			w.mu.Unlock()
 		}
 
@@ -182,6 +187,14 @@ func (s *Service) runArenaAutoLoop(ctx context.Context, accountID string, w *are
 			if st.Finished {
 				w.status.LastOpponent = st.OpponentName
 				w.status.LastWon = st.PlayerWon
+				w.status.LastDP = st.DPAwarded
+				w.status.LastXP = st.XPAwarded
+				if st.CardDropped != nil {
+					w.status.LastCardDrop = st.CardDropped.Name
+					w.status.Drops++
+				} else {
+					w.status.LastCardDrop = ""
+				}
 				if st.PlayerWon {
 					w.status.Wins++
 				} else {
@@ -189,10 +202,8 @@ func (s *Service) runArenaAutoLoop(ctx context.Context, accountID string, w *are
 				}
 				w.status.DPEarned += st.DPAwarded
 				w.status.XPEarned += st.XPAwarded
-				if st.CardDropped != nil {
-					w.status.Drops++
-				}
 				w.status.CurrentDuelID = ""
+				w.status.NextDuelAt = time.Now().Add(4000 * time.Millisecond).UnixMilli()
 				w.mu.Unlock()
 				duelID = ""
 				break
@@ -206,11 +217,11 @@ func (s *Service) runArenaAutoLoop(ctx context.Context, accountID string, w *are
 			}
 		}
 
-		// Short breather between Arena AUTO matches
+		// Breather between Arena AUTO matches so result window & countdown are visible
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(1800 * time.Millisecond):
+		case <-time.After(4000 * time.Millisecond):
 		}
 	}
 }
