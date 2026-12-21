@@ -161,6 +161,11 @@
         ? `🎁 ${L('Claim All', 'Resgatar Tudo', 'Reclamar Todo')} (${p.claimable_count})`
         : `✓ ${L('Up to Date', 'Tudo Resgatado', 'Al Día')}`;
     }
+    const pill = $('hudBpBadge');
+    if (pill) {
+      pill.textContent = p.claimable_count ? String(p.claimable_count) : '';
+      pill.classList.toggle('hidden', !p.claimable_count);
+    }
     if (!body) return;
 
     const pct = Math.min(100, Math.round((p.xp_in_level / Math.max(1, p.xp_per_level)) * 100));
@@ -261,7 +266,14 @@
     try {
       const r = await api('/pass/claim-all', 'POST', {});
       playSFX?.('victory');
-      toast(L(`🎁 Claimed ${r.claimed_count} reward(s)!`, `🎁 ${r.claimed_count} recompensa(s) resgatada(s)!`, `🎁 ¡${r.claimed_count} recompensa(s) reclamada(s)!`));
+      const details = Array.isArray(r.summaries) && r.summaries.length
+        ? ` — ${r.summaries.slice(0, 4).join(', ')}${r.summaries.length > 4 ? '…' : ''}`
+        : '';
+      toast(L(
+        `🎁 Claimed ${r.claimed_count} reward(s)${details}!`,
+        `🎁 ${r.claimed_count} recompensa(s) resgatada(s)${details}!`,
+        `🎁 ¡${r.claimed_count} recompensa(s) reclamada(s)${details}!`
+      ));
       render(r.pass);
       refreshHUD?.();
     } catch (e) { playSFX?.('error'); toast(e.message); }

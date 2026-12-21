@@ -292,6 +292,7 @@ function switchTab(tabName) {
   if (tabName === 'idlefarm') { safeRun(async () => { await loadFarmStatus(); await loadZones(); }); }
   if (tabName === 'missions') safeRun(loadDailyQuests);
   if (tabName === 'collection') { safeRun(loadEditions); safeRun(loadMyCards); }
+  if (tabName === 'backpack') safeRun(() => window.BackpackUI?.load?.());
   if (tabName === 'decks') safeRun(loadDecks);
   if (tabName === 'cards') safeRun(() => loadCards(0));
   if (tabName === 'pvp') { safeRun(loadRank); safeRun(loadLeaderboard); safeRun(loadPvPHistory); }

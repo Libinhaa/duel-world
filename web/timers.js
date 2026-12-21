@@ -5,12 +5,11 @@
 
   const DEFAULT_SETTINGS = {
     enabled: true,
-    idlefarm: true,
+    farm: true,
     missions: true,
     raid: true,
     tower: true,
     store: true,
-    campaign: true,
   };
 
   function loadSettings() {
@@ -118,67 +117,62 @@
     const dailyResetSec = secsUntilNextUTCMidnight();
     const weeklyResetSec = secsUntilNextMondayUTC();
 
-    // 1. Idle Farm
+    // 1. Farm Offline (Arena)
     let farmReady = false;
-    let farmPill = 'IDLE';
-    let farmDetail = 'Deploy to a Story-Arc Zone to start earning';
+    let farmPill = 'ATIVO';
+    let farmDetail = 'Acumulando recompensas automaticamente na Arena';
     if (state.farmActive && state.farmStart) {
       const elapsedSec = Math.max(0, Math.floor((Date.now() - state.farmStart.getTime()) / 1000));
       const capSec = (state.farmCapHrs || 12) * 3600;
       const remSec = Math.max(0, capSec - elapsedSec);
       if (remSec === 0) {
         farmReady = true;
-        farmPill = 'FULL!';
-        farmDetail = 'Offline cap reached — collect rewards now!';
-      } else if (elapsedSec >= 5) {
+        farmPill = 'CHEIO!';
+        farmDetail = 'Limite offline atingido — colete suas recompensas agora!';
+      } else if (elapsedSec >= 1800) {
         farmReady = true;
-        farmPill = 'READY';
-        farmDetail = `Rewards ready • Cap in ${fmtHMS(remSec)}`;
+        farmPill = 'PRONTO';
+        farmDetail = `Recompensas prontas • Limite em ${fmtHMS(remSec)}`;
       } else {
-        farmPill = fmtHMS(5 - elapsedSec);
-        farmDetail = `Gathering • Ready in ${fmtHMS(5 - elapsedSec)} (Cap: ${fmtHMS(remSec)})`;
+        farmPill = fmtHMS(1800 - elapsedSec);
+        farmDetail = `Coletando • Disponível em ${fmtHMS(1800 - elapsedSec)} (Cap: ${fmtHMS(remSec)})`;
       }
     }
 
-    // 2. Daily Missions
+    // 2. Missões Diárias
     const mReady = state.missionsReady > 0;
-    const mPill = mReady ? `READY (${state.missionsReady})` : fmtHMS(dailyResetSec);
+    const mPill = mReady ? `PRONTO (${state.missionsReady})` : fmtHMS(dailyResetSec);
     const mDetail = mReady
-      ? `${state.missionsReady} mission reward(s) ready to claim!`
-      : `Resets in ${fmtHMS(dailyResetSec)}`;
+      ? `${state.missionsReady} recompensa(s) de missão pronta(s) para resgatar!`
+      : `Reseta em ${fmtHMS(dailyResetSec)}`;
 
-    // 3. Shadow Boss Raid
+    // 3. Raid do Chefe das Sombras
     const rReady = state.raidKeys > 0;
-    const rPill = rReady ? `${state.raidKeys}/3 READY` : fmtHMS(dailyResetSec);
+    const rPill = rReady ? `${state.raidKeys}/3 PRONTO` : fmtHMS(dailyResetSec);
     const rDetail = rReady
-      ? `${state.raidKeys}/3 Daily Raid Keys available`
-      : `Keys refill in ${fmtHMS(dailyResetSec)}`;
+      ? `${state.raidKeys}/3 Chaves de Raid diárias disponíveis`
+      : `Chaves recarregam em ${fmtHMS(dailyResetSec)}`;
 
-    // 4. Millennium Tower
+    // 4. Torre do Milênio
     const tReady = state.towerLP > 0 && state.towerFloor <= 50;
     const tPill = tReady ? `F${state.towerFloor}` : fmtHMS(weeklyResetSec);
     const tDetail = tReady
-      ? `Floor ${state.towerFloor}/50 ready (${state.towerLP} LP) • Reset in ${fmtHMS(weeklyResetSec)}`
-      : `Weekly reset in ${fmtHMS(weeklyResetSec)}`;
+      ? `Andar ${state.towerFloor}/50 disponível (${state.towerLP} LP) • Reset em ${fmtHMS(weeklyResetSec)}`
+      : `Reset semanal em ${fmtHMS(weeklyResetSec)}`;
 
-    // 5. Shop & VIP Daily Check-In
+    // 5. Bônus Diário da Loja
     const sReady = state.vipDailyReady;
-    const sPill = sReady ? 'READY' : fmtHMS(dailyResetSec);
+    const sPill = sReady ? 'PRONTO' : fmtHMS(dailyResetSec);
     const sDetail = sReady
-      ? 'Daily +25 VIP Pts & Daily +15 SC check-in ready!'
-      : `Next daily bonus in ${fmtHMS(dailyResetSec)}`;
-
-    // 6. Campaign 2x Spotlight
-    const cPill = fmtHMS(dailyResetSec);
-    const cDetail = `Next 2x Spotlight Guardian rotates in ${fmtHMS(dailyResetSec)}`;
+      ? 'Bônus diário disponível na Loja!'
+      : `Próximo bônus diário em ${fmtHMS(dailyResetSec)}`;
 
     return [
-      { key: 'idlefarm', tab: 'idlefarm', icon: '🌾', name: 'Story-Arc Idle Farm', pill: farmPill, detail: farmDetail, ready: farmReady },
-      { key: 'missions', tab: 'missions', icon: '📋', name: 'Daily Missions', pill: mPill, detail: mDetail, ready: mReady },
-      { key: 'raid', tab: 'raid', icon: '👹', name: 'Shadow Boss Raid', pill: rPill, detail: rDetail, ready: rReady },
-      { key: 'tower', tab: 'tower', icon: '🗼', name: 'Millennium Tower', pill: tPill, detail: tDetail, ready: tReady },
-      { key: 'store', tab: 'store', icon: '🎁', name: 'Shop & Daily VIP', pill: sPill, detail: sDetail, ready: sReady },
-      { key: 'campaign', tab: 'campaign', icon: '🗺️', name: 'Campaign 2x Spotlight', pill: cPill, detail: cDetail, ready: false },
+      { key: 'farm', tab: 'farm', icon: '⏳', name: 'Farm Offline (Arena)', pill: farmPill, detail: farmDetail, ready: farmReady },
+      { key: 'missions', tab: 'missions', icon: '📋', name: 'Missões Diárias', pill: mPill, detail: mDetail, ready: mReady },
+      { key: 'raid', tab: 'raid', icon: '👹', name: 'Raid das Sombras', pill: rPill, detail: rDetail, ready: rReady },
+      { key: 'tower', tab: 'tower', icon: '🗼', name: 'Torre do Milênio', pill: tPill, detail: tDetail, ready: tReady },
+      { key: 'store', tab: 'store', icon: '🎁', name: 'Bônus Diário (Loja)', pill: sPill, detail: sDetail, ready: sReady },
     ];
   }
 
@@ -279,7 +273,7 @@
     }
     notifiedThisSession.delete('_test');
     settings._test = true;
-    pushFloatingNotification('_test', '🔔', 'Content Ready Alert!', 'You will receive alerts like this whenever content timers finish.', 'idlefarm');
+    pushFloatingNotification('_test', '🔔', 'Alerta de Conteúdo Pronto!', 'Você receberá alertas como este sempre que os temporizadores terminarem.', 'farm');
     delete settings._test;
   });
 

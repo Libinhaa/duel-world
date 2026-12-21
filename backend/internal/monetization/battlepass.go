@@ -3,6 +3,7 @@ package monetization
 import (
 	"context"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/gofiber/fiber/v2"
@@ -215,7 +216,12 @@ func (s *Service) ClaimBattlePassReward(ctx context.Context, accountID string, l
 		_, err = tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + $1, updated_at = NOW() WHERE account_id = $2`, amt, accountID)
 		summary = fmt.Sprintf("+%d DP", amt)
 	case "sc":
-		_, err = tx.Exec(ctx, `UPDATE account_wallets SET soul_crystals = soul_crystals + $1, updated_at = NOW() WHERE account_id = $2`, amt, accountID)
+		var bal int
+		err = tx.QueryRow(ctx, `UPDATE account_wallets SET soul_crystals = soul_crystals + $1, updated_at = NOW() WHERE account_id = $2 RETURNING soul_crystals`, amt, accountID).Scan(&bal)
+		if err == nil {
+			_, _ = tx.Exec(ctx, `INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason) VALUES ($1, $2, $3, $4)`,
+				accountID, amt, bal, fmt.Sprintf("battlepass_s%d_l%d_%s", currentSeason, level, track))
+		}
 		summary = fmt.Sprintf("+%d SC", amt)
 	case "dust":
 		_, err = tx.Exec(ctx, `UPDATE account_wallets SET card_dust = card_dust + $1, updated_at = NOW() WHERE account_id = $2`, amt, accountID)
@@ -256,29 +262,36 @@ func (s *Service) ClaimBattlePassReward(ctx context.Context, accountID string, l
 	return updated, summary, err
 }
 
-func (s *Service) ClaimAllBattlePassRewards(ctx context.Context, accountID string) (*BattlePassOverview, int, error) {
+func (s *Service) ClaimAllBattlePassRewards(ctx context.Context, accountID string) (*BattlePassOverview, int, []string, error) {
 	ov, err := s.GetBattlePassOverview(ctx, accountID)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	claimed := 0
+	var summaries []string
 	for _, t := range ov.Tiers {
 		if !t.Unlocked {
 			continue
 		}
 		if !t.FreeClaimed {
-			if _, _, err := s.ClaimBattlePassReward(ctx, accountID, t.Level, "free"); err == nil {
+			if _, sum, err := s.ClaimBattlePassReward(ctx, accountID, t.Level, "free"); err == nil {
 				claimed++
+				summaries = append(summaries, sum)
+			} else {
+				log.Printf("[battlepass] claim-all free failed acct=%s lvl=%d err=%v", accountID, t.Level, err)
 			}
 		}
 		if ov.IsPremium && !t.PremiumClaimed {
-			if _, _, err := s.ClaimBattlePassReward(ctx, accountID, t.Level, "premium"); err == nil {
+			if _, sum, err := s.ClaimBattlePassReward(ctx, accountID, t.Level, "premium"); err == nil {
 				claimed++
+				summaries = append(summaries, sum)
+			} else {
+				log.Printf("[battlepass] claim-all premium failed acct=%s lvl=%d err=%v", accountID, t.Level, err)
 			}
 		}
 	}
 	updated, err := s.GetBattlePassOverview(ctx, accountID)
-	return updated, claimed, err
+	return updated, claimed, summaries, err
 }
 
 // BuyBattlePassWithSC unlocks Gold or Shadow Pass using Soul Crystals (no Stripe required).
@@ -364,11 +377,11 @@ func (h *Handler) ClaimBattlePass(c *fiber.Ctx) error {
 }
 
 func (h *Handler) ClaimAllBattlePass(c *fiber.Ctx) error {
-	ov, cnt, err := h.svc.ClaimAllBattlePassRewards(c.Context(), c.Locals("account_id").(string))
+	ov, cnt, summaries, err := h.svc.ClaimAllBattlePassRewards(c.Context(), c.Locals("account_id").(string))
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
-	return c.JSON(fiber.Map{"pass": ov, "claimed_count": cnt})
+	return c.JSON(fiber.Map{"pass": ov, "claimed_count": cnt, "summaries": summaries})
 }
 
 func (h *Handler) BuyBattlePassSC(c *fiber.Ctx) error {

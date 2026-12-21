@@ -1028,6 +1028,7 @@
     'Farm': { 'pt-BR': 'Farm', es: 'Granja' },
     'Quests': { 'pt-BR': 'Missões', es: 'Misiones' },
     'Packs': { 'pt-BR': 'Pacotes', es: 'Sobres' },
+    'Backpack': { 'pt-BR': 'Mochila', es: 'Mochila' },
     'Decks': { 'pt-BR': 'Decks', es: 'Mazos' },
     'Guild': { 'pt-BR': 'Guilda', es: 'Gremio' },
     'Cups': { 'pt-BR': 'Torneios', es: 'Copas' },

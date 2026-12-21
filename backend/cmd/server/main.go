@@ -186,9 +186,20 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223x",
+			"version":    "20261223y",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223y",
+					"date":    "2026-12-21",
+					"title":   "Mochila (Backpack), Battle Pass Rewards Fix & Clean Notifications",
+					"items": []string{
+						"Removed redundant Tutorial button from the top bar (now accessible inside Duel Academy)",
+						"Fixed Battle Pass reward delivery logging/audit (soul_crystal_transactions) and added detailed claim summaries + instant HUD badge refresh",
+						"Added new Mochila (Backpack) menu in the sidebar displaying active boosts (VIP, Farm Speed, XP Booster, Offline Cap) and account resources",
+						"Cleaned up Content Timers & Notifications to remove legacy Idle Farm / Campaign 2x Spotlight / VIP Pts references and translated alerts to PT-BR",
+					},
+				},
 				{
 					"version": "20261223x",
 					"date":    "2026-12-21",
