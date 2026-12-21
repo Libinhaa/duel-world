@@ -33,6 +33,7 @@ type ArenaAutoStatus struct {
 	LastXP          int64  `json:"last_xp,omitempty"`
 	LastCardDrop    string `json:"last_card_drop,omitempty"`
 	NextDuelAt      int64  `json:"next_duel_at,omitempty"`
+	NextDuelInMs    int64  `json:"next_duel_in_ms,omitempty"`
 	StartedAt       int64  `json:"started_at,omitempty"`
 }
 
@@ -307,6 +308,15 @@ func (s *Service) GetArenaAutoStatus(accountID string) ArenaAutoStatus {
 	w.mu.Lock()
 	snap := w.status
 	w.mu.Unlock()
+	if snap.NextDuelAt > 0 {
+		rem := snap.NextDuelAt - time.Now().UnixMilli()
+		if rem < 0 {
+			rem = 0
+		} else if rem > 5000 {
+			rem = 5000
+		}
+		snap.NextDuelInMs = rem
+	}
 	return snap
 }
 

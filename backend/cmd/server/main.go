@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225b",
+			"version":    "20261225c",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225c",
+					"date":    "2026-12-21",
+					"title":   "Fix 40s Auto-Duel Countdown (Clock Skew)",
+					"items": []string{
+						"Added relative next_duel_in_ms field (clamped 0-5000ms) to ArenaAutoStatus so players with skewed local clocks never wait longer than 4s between matches",
+						"Capped client outcome countdown strictly to 5s max even if the player's system clock is behind UTC",
+					},
+				},
 				{
 					"version": "20261225b",
 					"date":    "2026-12-21",

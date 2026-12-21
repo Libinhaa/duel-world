@@ -3755,9 +3755,13 @@ async function pollBgArenaAuto() {
           const lastXP = Number(bgArenaAuto.last_xp || 0);
           const dropName = bgArenaAuto.last_card_drop || '';
           const dropTxt = dropName ? ` • 🎁 DROP: ${dropName}!` : '';
-          const nextMs = (bgArenaAuto.next_duel_at && bgArenaAuto.next_duel_at > Date.now())
-            ? bgArenaAuto.next_duel_at
-            : (Date.now() + 4000);
+          const rawInMs = Number(bgArenaAuto.next_duel_in_ms);
+          const delayMs = (Number.isFinite(rawInMs) && rawInMs > 0)
+            ? Math.min(5000, rawInMs)
+            : (bgArenaAuto.next_duel_at
+              ? Math.min(5000, Math.max(0, bgArenaAuto.next_duel_at - Date.now()))
+              : 4000);
+          const nextMs = Date.now() + delayMs;
           bgArenaAutoOutcomeUntil = nextMs;
 
           const outEl = document.getElementById('duelOutcomeOverlay');
