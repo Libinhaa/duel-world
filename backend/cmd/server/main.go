@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224s",
+			"version":    "20261224t",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224t",
+					"date":    "2026-12-21",
+					"title":   "Hotfix: Remove Repeating Gold Filigree Grid on Panels",
+					"items": []string{
+						"Fixed CSS shorthand conflict between .chamfer-panel background and legacy 22×22 corner filigree SVG that caused a repeating gold lattice grid over panels",
+					},
+				},
 				{
 					"version": "20261224s",
 					"date":    "2026-12-21",
