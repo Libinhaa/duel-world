@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224w",
+			"version":    "20261224x",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224x",
+					"date":    "2026-12-21",
+					"title":   "Let Players Choose Pix or Card on Direct SC Bundle Buy",
+					"items": []string{
+						"Direct Buy on Soul Crystal bundles now opens the Cart checkout modal so players can choose between Pix or Credit/Debit Card in BRL (or Card / PayPal in USD) instead of forcing Pix",
+					},
+				},
 				{
 					"version": "20261224w",
 					"date":    "2026-12-21",

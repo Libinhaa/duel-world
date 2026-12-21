@@ -3268,6 +3268,19 @@ async function loadStore() {
         });
       };
       div.querySelector('.bundle-buy-now-btn').onclick = async (e) => {
+        if (window.DWStoreCart && typeof window.DWStoreCart.addItem === 'function' && typeof window.DWStoreCart.open === 'function') {
+          window.DWStoreCart.addItem({
+            item_type: 'sc_bundle',
+            item_code: b.code,
+            item_name: b.name,
+            icon: '💎',
+            quantity: 1,
+            price_brl_cents: b.price_brl_cents || Math.round(b.price_usd_cents * 5),
+            price_usd_cents: b.price_usd_cents,
+          });
+          window.DWStoreCart.open('cart');
+          return;
+        }
         await withBtnLoading(e.currentTarget, async () => {
           try {
             const payMethod = isBR ? 'pix' : 'paypal';
