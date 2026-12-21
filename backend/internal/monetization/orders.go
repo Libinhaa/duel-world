@@ -107,7 +107,8 @@ func minInt(a, b int) int {
 }
 
 func isSandboxEnv() bool {
-	return os.Getenv("SERVER_ENV") != "production" || os.Getenv("ALLOW_SANDBOX_PAYMENTS") == "true"
+	// Sandbox confirmation grants SC without payment, so it can never be enabled in production.
+	return os.Getenv("SERVER_ENV") != "production"
 }
 
 func (s *Service) applyStoreItemTx(ctx context.Context, tx pgx.Tx, accountID string, item *StoreItem) (string, error) {
@@ -588,7 +589,7 @@ func (s *Service) PayOrder(ctx context.Context, accountID, orderID, methodOverri
 			mpRes, mpErr := createMercadoPagoPix(ctx, orderID, orderNum, payerEmail, totalCents)
 			if mpErr != nil {
 				if isSandboxEnv() {
-					log.Printf("[payments] Mercado Pago Pix failed (%v); falling back to sandbox Pix because ALLOW_SANDBOX_PAYMENTS is enabled", mpErr)
+					log.Printf("[payments] Mercado Pago Pix failed (%v); falling back to sandbox Pix outside production", mpErr)
 					provider = "sandbox"
 					pixCode = buildPixCode(orderNum, totalCents)
 					_ = s.logOrderEvent(ctx, tx, orderID, "payment_warning", fmt.Sprintf("Mercado Pago returned error; using Sandbox Pix fallback so testing can proceed (%v).", mpErr))
@@ -610,7 +611,7 @@ func (s *Service) PayOrder(ctx context.Context, accountID, orderID, methodOverri
 			ppRes, ppErr := createPayPalOrder(ctx, orderID, orderNum, currency, totalCents)
 			if ppErr != nil {
 				if isSandboxEnv() {
-					log.Printf("[payments] PayPal failed (%v); falling back to sandbox because ALLOW_SANDBOX_PAYMENTS is enabled", ppErr)
+					log.Printf("[payments] PayPal failed (%v); falling back to sandbox outside production", ppErr)
 					provider = "sandbox"
 					_ = s.logOrderEvent(ctx, tx, orderID, "payment_warning", fmt.Sprintf("PayPal returned error; using Sandbox fallback (%v).", ppErr))
 				} else {

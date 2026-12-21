@@ -5,8 +5,12 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"github.com/jackc/pgx/v5"
 	"io"
+	"log"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -44,7 +48,7 @@ func paypalClientSecret() string {
 	return strings.TrimSpace(os.Getenv("PAYPAL_CLIENT_SECRET"))
 }
 
-func paypalBaseURL() string {
+var paypalBaseURL = func() string {
 	if strings.EqualFold(strings.TrimSpace(os.Getenv("PAYPAL_ENV")), "live") {
 		return "https://api-m.paypal.com"
 	}
@@ -245,34 +249,41 @@ func createMercadoPagoPix(ctx context.Context, orderID, orderNum, payerEmail str
 	}, nil
 }
 
-func fetchMercadoPagoPayment(ctx context.Context, paymentID string) (status string, externalRef string, err error) {
+func fetchMercadoPagoPayment(ctx context.Context, paymentID string) (status string, externalRef string, currency string, cents int64, err error) {
 	token := mpAccessToken()
 	if token == "" {
-		return "", "", fmt.Errorf("MP_ACCESS_TOKEN not configured")
+		return "", "", "", 0, fmt.Errorf("MP_ACCESS_TOKEN not configured")
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "https://api.mercadopago.com/v1/payments/"+url.PathEscape(paymentID), nil)
 	if err != nil {
-		return "", "", err
+		return "", "", "", 0, err
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 
 	resp, err := gatewayHTTPClient.Do(req)
 	if err != nil {
-		return "", "", err
+		return "", "", "", 0, err
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", "", fmt.Errorf("mercado pago verify error (%d): %s", resp.StatusCode, string(raw))
+		return "", "", "", 0, fmt.Errorf("mercado pago verify error (%d): %s", resp.StatusCode, string(raw))
 	}
 	var parsed struct {
-		Status            string `json:"status"`
-		ExternalReference string `json:"external_reference"`
+		Status            string  `json:"status"`
+		ExternalReference string  `json:"external_reference"`
+		Currency          string  `json:"currency_id"`
+		Amount            float64 `json:"transaction_amount"`
 	}
 	if err := json.Unmarshal(raw, &parsed); err != nil {
-		return "", "", err
+		return "", "", "", 0, err
 	}
-	return parsed.Status, parsed.ExternalReference, nil
+	return parsed.Status, parsed.ExternalReference, parsed.Currency, int64(math.Round(parsed.Amount * 100)), nil
+}
+
+// paidInFull reports whether a payment covers the order total in the order's currency.
+func paidInFull(paidCurrency string, paidCents int64, currency string, totalCents int64) bool {
+	return paidCurrency == currency && paidCents >= totalCents
 }
 
 // MercadoPagoWebhook receives payment notifications and verifies status via Mercado Pago API before delivering.
@@ -300,7 +311,7 @@ func (h *Handler) MercadoPagoWebhook(c *fiber.Ctx) error {
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{"ignored": true, "reason": "no payment id"})
 	}
 
-	status, externalRef, err := fetchMercadoPagoPayment(c.Context(), paymentID)
+	status, externalRef, paidCurrency, paidCents, err := fetchMercadoPagoPayment(c.Context(), paymentID)
 	if err != nil {
 		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": err.Error()})
 	}
@@ -314,6 +325,19 @@ func (h *Handler) MercadoPagoWebhook(c *fiber.Ctx) error {
 	}
 	if externalRef == "" {
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{"ignored": true, "reason": "order not matched"})
+	}
+
+	var currency string
+	var totalCents int64
+	if err := h.svc.db.QueryRow(c.Context(),
+		`SELECT currency, total_cents FROM store_orders WHERE id::text = $1`, externalRef,
+	).Scan(&currency, &totalCents); err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, "order lookup failed")
+	}
+	if !paidInFull(paidCurrency, paidCents, currency, totalCents) {
+		log.Printf("[payments] Mercado Pago payment %s does not match order %s: paid %d %s, expected %d %s",
+			paymentID, externalRef, paidCents, paidCurrency, totalCents, currency)
+		return c.JSON(fiber.Map{"delivered": false, "reason": "amount mismatch"})
 	}
 
 	order, _, err := h.svc.fulfillRealMoneyOrder(c.Context(), externalRef, "mercadopago", "mp_"+paymentID)
@@ -432,14 +456,113 @@ func createPayPalOrder(ctx context.Context, orderID, orderNum, currency string, 
 	return &paypalOrderResult{OrderID: parsed.ID, ApproveURL: approve}, nil
 }
 
-// PayPalWebhook listens for PAYMENT.CAPTURE.COMPLETED and delivers the corresponding order.
+// paypalCall performs an authenticated PayPal API request and decodes the order it returns.
+func paypalCall(ctx context.Context, method, path, requestID string) (*paypalOrder, error) {
+	token, err := getPayPalAccessToken(ctx)
+	if err != nil {
+		return nil, err
+	}
+	req, err := http.NewRequestWithContext(ctx, method, paypalBaseURL()+path, nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	if requestID != "" {
+		req.Header.Set("PayPal-Request-Id", requestID)
+	}
+	resp, err := gatewayHTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("paypal api error (%d)", resp.StatusCode)
+	}
+	var o paypalOrder
+	if err := json.NewDecoder(resp.Body).Decode(&o); err != nil {
+		return nil, err
+	}
+	return &o, nil
+}
+
+type paypalAmount struct {
+	Currency string `json:"currency_code"`
+	Value    string `json:"value"`
+}
+
+type paypalOrder struct {
+	Status        string `json:"status"`
+	PurchaseUnits []struct {
+		CustomID string       `json:"custom_id"`
+		Amount   paypalAmount `json:"amount"`
+		Payments struct {
+			Captures []struct {
+				ID     string       `json:"id"`
+				Status string       `json:"status"`
+				Amount paypalAmount `json:"amount"`
+			} `json:"captures"`
+		} `json:"payments"`
+	} `json:"purchase_units"`
+}
+
+// matches checks that PayPal's own record refers to our order with the expected price.
+func (o *paypalOrder) matches(orderID, currency string, totalCents int64) bool {
+	if len(o.PurchaseUnits) != 1 {
+		return false
+	}
+	u := o.PurchaseUnits[0]
+	return u.CustomID == orderID && u.Amount.Currency == currency &&
+		u.Amount.Value == fmt.Sprintf("%d.%02d", totalCents/100, totalCents%100)
+}
+
+// completedCapture returns the ID of a completed capture for the full amount, or "".
+func (o *paypalOrder) completedCapture() string {
+	if len(o.PurchaseUnits) != 1 {
+		return ""
+	}
+	u := o.PurchaseUnits[0]
+	for _, c := range u.Payments.Captures {
+		if c.Status == "COMPLETED" && c.Amount == u.Amount {
+			return c.ID
+		}
+	}
+	return ""
+}
+
+// verifyPayPalPayment asks PayPal for the order, captures it if the buyer approved it,
+// and returns the capture ID only when the money was actually collected.
+func verifyPayPalPayment(ctx context.Context, ppOrderID, orderID, currency string, totalCents int64) (string, error) {
+	path := "/v2/checkout/orders/" + url.PathEscape(ppOrderID)
+	o, err := paypalCall(ctx, http.MethodGet, path, "")
+	if err != nil {
+		return "", err
+	}
+	if !o.matches(orderID, currency, totalCents) {
+		return "", fmt.Errorf("paypal order does not match store order")
+	}
+	if o.Status == "APPROVED" {
+		if _, err := paypalCall(ctx, http.MethodPost, path+"/capture", "dw-cap-"+orderID); err != nil {
+			return "", err
+		}
+		if o, err = paypalCall(ctx, http.MethodGet, path, ""); err != nil {
+			return "", err
+		}
+	}
+	id := o.completedCapture()
+	if o.Status != "COMPLETED" || id == "" {
+		return "", fmt.Errorf("paypal payment not completed")
+	}
+	return id, nil
+}
+
+// PayPalWebhook treats the request body only as a hint: the PayPal order ID must belong to
+// a stored PayPal order, and payment status and amount are read back from the PayPal API.
 func (h *Handler) PayPalWebhook(c *fiber.Ctx) error {
 	var evt struct {
 		EventType string `json:"event_type"`
 		Resource  struct {
-			ID       string `json:"id"`
-			Status   string `json:"status"`
-			CustomID string `json:"custom_id"`
+			ID                string `json:"id"`
 			SupplementaryData struct {
 				RelatedIDs struct {
 					OrderID string `json:"order_id"`
@@ -450,30 +573,45 @@ func (h *Handler) PayPalWebhook(c *fiber.Ctx) error {
 	if err := json.Unmarshal(c.Body(), &evt); err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, "invalid paypal webhook payload")
 	}
-	if evt.EventType != "PAYMENT.CAPTURE.COMPLETED" {
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{"ignored": true, "event_type": evt.EventType})
+	var ppOrderID string
+	switch evt.EventType {
+	case "CHECKOUT.ORDER.APPROVED":
+		ppOrderID = evt.Resource.ID
+	case "PAYMENT.CAPTURE.COMPLETED":
+		ppOrderID = evt.Resource.SupplementaryData.RelatedIDs.OrderID
+	default:
+		return c.JSON(fiber.Map{"ignored": true})
 	}
-	if evt.Resource.Status != "" && !strings.EqualFold(evt.Resource.Status, "COMPLETED") {
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{"delivered": false, "status": evt.Resource.Status})
-	}
-
-	internalOrderID := strings.TrimSpace(evt.Resource.CustomID)
-	ppOrderID := strings.TrimSpace(evt.Resource.SupplementaryData.RelatedIDs.OrderID)
-	if internalOrderID == "" && ppOrderID != "" {
-		_ = h.svc.db.QueryRow(c.Context(),
-			`SELECT id::text FROM store_orders WHERE external_payment_id = $1 LIMIT 1`, ppOrderID).Scan(&internalOrderID)
-	}
-	if internalOrderID == "" {
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{"ignored": true, "reason": "order not matched"})
+	if ppOrderID == "" {
+		return c.JSON(fiber.Map{"ignored": true, "reason": "no order id"})
 	}
 
-	ref := "pp_" + evt.Resource.ID
-	if evt.Resource.ID == "" {
-		ref = "pp_" + ppOrderID
+	var orderID, currency, status string
+	var totalCents int64
+	err := h.svc.db.QueryRow(c.Context(), `
+		SELECT id::text, currency, status, total_cents FROM store_orders
+		WHERE external_payment_id = $1 AND provider = 'paypal' LIMIT 1`, ppOrderID,
+	).Scan(&orderID, &currency, &status, &totalCents)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return c.JSON(fiber.Map{"ignored": true, "reason": "order not matched"})
 	}
-	order, _, err := h.svc.fulfillRealMoneyOrder(c.Context(), internalOrderID, "paypal", ref)
 	if err != nil {
-		return c.Status(fiber.StatusOK).JSON(fiber.Map{"warning": err.Error()})
+		return fiber.NewError(fiber.StatusInternalServerError, "order lookup failed")
 	}
-	return c.Status(fiber.StatusOK).JSON(fiber.Map{"delivered": true, "order_number": order.OrderNumber})
+	if status != "awaiting_payment" {
+		return c.JSON(fiber.Map{"ignored": true, "status": status})
+	}
+
+	captureID, err := verifyPayPalPayment(c.Context(), ppOrderID, orderID, currency, totalCents)
+	if err != nil {
+		// Non-2xx makes PayPal retry the notification later.
+		log.Printf("[payments] PayPal verification failed for order %s: %v", orderID, err)
+		return fiber.NewError(fiber.StatusBadGateway, "paypal verification failed")
+	}
+	order, _, err := h.svc.fulfillRealMoneyOrder(c.Context(), orderID, "paypal", "pp_"+captureID)
+	if err != nil {
+		log.Printf("[payments] PayPal delivery failed for order %s: %v", orderID, err)
+		return fiber.NewError(fiber.StatusInternalServerError, "delivery failed")
+	}
+	return c.JSON(fiber.Map{"delivered": true, "order_number": order.OrderNumber})
 }

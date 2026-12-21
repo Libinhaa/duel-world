@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224t",
+			"version":    "20261224u",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224u",
+					"date":    "2026-12-21",
+					"title":   "Payment Security Fixes",
+					"items": []string{
+						"PayPal payments are verified and captured through the PayPal API before delivery",
+						"Mercado Pago deliveries require the full order amount",
+						"Sandbox payment confirmation is disabled in production",
+					},
+				},
 				{
 					"version": "20261224t",
 					"date":    "2026-12-21",
