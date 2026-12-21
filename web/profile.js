@@ -83,11 +83,11 @@
   }
 
   function ensureModal() {
-    let m = $('duelistProfileModal');
+    let m = $('dwProfileModal');
     if (m) return m;
     injectStyles();
     m = document.createElement('div');
-    m.id = 'duelistProfileModal';
+    m.id = 'dwProfileModal';
     m.className = 'prof-backdrop hidden';
     m.innerHTML = `
       <div class="prof-modal">
@@ -283,6 +283,8 @@
 
   async function open(targetId = 'me') {
     ensureModal().classList.remove('hidden');
+    // Ensure old legacy profile modal stays hidden if opened elsewhere
+    $('duelistProfileModal')?.classList.add('hidden');
     activeTab = 'view';
     $('profBody').innerHTML = `<div class="muted">${L('Loading profile...', 'Carregando perfil...', 'Cargando perfil...')}</div>`;
     try {

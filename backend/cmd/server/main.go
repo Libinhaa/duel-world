@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222v",
+			"version":    "20261222w",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222w",
+					"date":    "2026-12-21",
+					"title":   "Fix Profile Modal ID Collision",
+					"items": []string{
+						"Renamed the new full Duelist Profile modal to dwProfileModal so it no longer collides with the legacy #duelistProfileModal element in index.html",
+					},
+				},
 				{
 					"version": "20261222v",
 					"date":    "2026-12-21",
