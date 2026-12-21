@@ -3,6 +3,7 @@ package cards
 import (
 	"context"
 	"fmt"
+	"strings"
 )
 
 const (
@@ -15,6 +16,7 @@ type OpenPackRequest struct {
 	Currency    string `json:"currency"`     // "dp" (default) | "sc"
 	EditionCode string `json:"edition_code"` // e.g. "LOB", "MRD", "SRL", "PSV", "LON", "IOC"
 	Archetype   string `json:"archetype"`    // optional focus
+	Count       int    `json:"count"`        // number of packs to open (1-10, default 1)
 }
 
 type DisenchantRequest struct {
@@ -26,13 +28,21 @@ type CraftRequest struct {
 	CardID int64 `json:"card_id"`
 }
 
-// OpenBoosterPack deducts DP or SC and grants 5 real synced YGOProDeck cards from the selected Edition.
+// OpenBoosterPack deducts DP or SC and grants 5 real synced YGOProDeck cards per pack (up to 10 packs) from the selected Edition.
 func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req OpenPackRequest) ([]Card, error) {
+	req.Currency = strings.ToLower(strings.TrimSpace(req.Currency))
 	if req.Currency == "" {
 		req.Currency = "dp"
 	}
 	if req.EditionCode == "" {
 		req.EditionCode = "LOB"
+	}
+	count := req.Count
+	if count <= 0 {
+		count = 1
+	}
+	if count > 10 {
+		return nil, fmt.Errorf("you can open at most 10 booster packs at once")
 	}
 
 	var setName string
@@ -50,6 +60,9 @@ func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req Ope
 		return nil, fmt.Errorf("edition %s (%s) is locked until a future season", req.EditionCode, setName)
 	}
 
+	totalCostDP := costDP * int64(count)
+	totalCostSC := costSC * count
+
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return nil, err
@@ -60,16 +73,16 @@ func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req Ope
 	case "dp":
 		tag, err := tx.Exec(ctx, `
 			UPDATE account_wallets SET duel_points = duel_points - $1, updated_at = NOW()
-			WHERE account_id = $2 AND duel_points >= $1`, costDP, accountID)
+			WHERE account_id = $2 AND duel_points >= $1`, totalCostDP, accountID)
 		if err != nil || tag.RowsAffected() == 0 {
-			return nil, fmt.Errorf("insufficient Duel Points (need %d DP for %s)", costDP, req.EditionCode)
+			return nil, fmt.Errorf("insufficient Duel Points (need %d DP for %dx %s)", totalCostDP, count, req.EditionCode)
 		}
 	case "sc":
 		tag, err := tx.Exec(ctx, `
 			UPDATE account_wallets SET soul_crystals = soul_crystals - $1, updated_at = NOW()
-			WHERE account_id = $2 AND soul_crystals >= $1`, costSC, accountID)
+			WHERE account_id = $2 AND soul_crystals >= $1`, totalCostSC, accountID)
 		if err != nil || tag.RowsAffected() == 0 {
-			return nil, fmt.Errorf("insufficient Soul Crystals (need %d SC for %s)", costSC, req.EditionCode)
+			return nil, fmt.Errorf("insufficient Soul Crystals (need %d SC for %dx %s)", totalCostSC, count, req.EditionCode)
 		}
 	default:
 		return nil, fmt.Errorf("currency must be 'dp' or 'sc'")
@@ -114,29 +127,35 @@ func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req Ope
 		return nil, fmt.Errorf("no cards available in database yet (sync may still be starting)")
 	}
 
-	// Roll 5 authentic TCG rarity-weighted pack slots (3 Common/Rare, 1 Rare+, 1 Chase Foil)
-	slotRarities := RollPackSlotRarities(req.Currency, nil)
-	pulled := make([]Card, 0, packCardCount)
-	for _, desired := range slotRarities {
-		if card, ok := pickFromRarityBuckets(buckets, desired, nil); ok {
-			pulled = append(pulled, card)
+	// Roll 5 authentic TCG rarity-weighted pack slots per pack (3 Common/Rare, 1 Rare+, 1 Chase Foil)
+	pulled := make([]Card, 0, packCardCount*count)
+	for p := 0; p < count; p++ {
+		slotRarities := RollPackSlotRarities(req.Currency, nil)
+		for _, desired := range slotRarities {
+			if card, ok := pickFromRarityBuckets(buckets, desired, nil); ok {
+				pulled = append(pulled, card)
+			}
 		}
 	}
 	if len(pulled) == 0 {
 		return nil, fmt.Errorf("no cards available in database yet (sync may still be starting)")
 	}
 
+	qtyByCard := make(map[int64]int, len(pulled))
 	for _, c := range pulled {
+		qtyByCard[c.ID]++
+	}
+	for cardID, addQty := range qtyByCard {
 		tag, err := tx.Exec(ctx, `
-			UPDATE player_cards SET quantity = quantity + 1
-			WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, c.ID)
+			UPDATE player_cards SET quantity = quantity + $3
+			WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, cardID, addQty)
 		if err != nil {
 			return nil, err
 		}
 		if tag.RowsAffected() == 0 {
 			if _, err := tx.Exec(ctx, `
 				INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable)
-				VALUES ($1, $2, 1, TRUE)`, accountID, c.ID); err != nil {
+				VALUES ($1, $2, $3, TRUE)`, accountID, cardID, addQty); err != nil {
 				return nil, err
 			}
 		}

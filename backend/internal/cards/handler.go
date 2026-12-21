@@ -90,11 +90,20 @@ func (h *Handler) UpdateDeck(c *fiber.Ctx) error {
 func (h *Handler) OpenPack(c *fiber.Ctx) error {
 	var req OpenPackRequest
 	_ = c.BodyParser(&req)
+	packsOpened := req.Count
+	if packsOpened <= 0 {
+		packsOpened = 1
+	}
 	pulled, err := h.svc.OpenBoosterPack(c.Context(), c.Locals("account_id").(string), req)
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	return c.JSON(fiber.Map{"cards": pulled, "count": len(pulled)})
+	return c.JSON(fiber.Map{
+		"cards":        pulled,
+		"count":        len(pulled),
+		"packs_opened": packsOpened,
+		"edition_code": req.EditionCode,
+	})
 }
 
 func (h *Handler) DisenchantCard(c *fiber.Ctx) error {

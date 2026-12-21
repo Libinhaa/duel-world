@@ -186,9 +186,20 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223b",
+			"version":    "20261223c",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223c",
+					"date":    "2026-12-21",
+					"title":   "Floating Booster Opening Animation, Pull Results Modal & Multi-Pack (1x/3x/5x/10x)",
+					"items": []string{
+						"Added floating animated booster opening overlay with energy rings, foil tear shake, flash & particle burst",
+						"Added floating Pull Results window with 3D card flip reveal, rarity summary chips, filter (All / Super+Ultra+Secret), Reveal All, and Open Again",
+						"Added multi-booster pack opening support (1x, 3x, 5x, 10x) atomically on backend and in Shop/Chamber UI",
+						"Fixed uppercase currency bug ('DP'/'SC') on quick Shop booster buttons",
+					},
+				},
 				{
 					"version": "20261223b",
 					"date":    "2026-12-21",

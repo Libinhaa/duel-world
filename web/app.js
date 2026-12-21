@@ -2017,8 +2017,12 @@ function updateSelectedEditionUI() {
     <div class="muted">Season ${ed.season} • ${ed.era}${ed.card_count ? ` • ${ed.card_count} Official Cards` : ''}</div>
     ${ed.headline_cards ? `<div style="font-size:0.78rem;color:var(--gold-bright);margin-top:3px;">★ Chase: ${ed.headline_cards}</div>` : ''}
   `;
-  document.getElementById('openPackDPBtn').textContent = `🎴 OPEN ${ed.code} PACK (${ed.pack_cost_dp} DP)`;
-  document.getElementById('openPackSCBtn').textContent = `💎 ${ed.code} PREMIUM (${ed.pack_cost_sc} SC)`;
+  const qty = window.DWPackOpener ? window.DWPackOpener.getCount() : 1;
+  const totalDP = Number(ed.pack_cost_dp || 200) * qty;
+  const totalSC = Number(ed.pack_cost_sc || 50) * qty;
+  const qtySuffix = qty > 1 ? ` ×${qty}` : '';
+  document.getElementById('openPackDPBtn').textContent = `🎴 OPEN ${ed.code}${qtySuffix} (${totalDP} DP)`;
+  document.getElementById('openPackSCBtn').textContent = `💎 ${ed.code} PREMIUM${qtySuffix} (${totalSC} SC)`;
 }
 
 function rarityClass(rarity) {
@@ -2045,7 +2049,11 @@ function formatCraftLabel(cc) {
   return `Craft (${parts.join(' • ')})`;
 }
 
-async function openPack(currency) {
+async function openPack(currency, countOverride, editionOverride) {
+  const normCur = String(currency || 'dp').toLowerCase().trim() === 'sc' ? 'sc' : 'dp';
+  if (window.DWPackOpener && typeof window.DWPackOpener.openPack === 'function') {
+    return window.DWPackOpener.openPack(normCur, countOverride, editionOverride || selectedEdition);
+  }
   window.DuelSFX.packTear();
   const foil = document.getElementById('packFoilImg');
   const flash = document.getElementById('packFlash');
@@ -2053,7 +2061,7 @@ async function openPack(currency) {
   flash.classList.remove('hidden'); setTimeout(() => flash.classList.add('hidden'), 560);
   try {
     const archetype = document.getElementById('packArchetype').value.trim();
-    const { cards } = await api('/cards/open-pack', 'POST', { currency, edition_code: selectedEdition.code, archetype });
+    const { cards } = await api('/cards/open-pack', 'POST', { currency: normCur, edition_code: selectedEdition.code, archetype });
     const grid = document.getElementById('packResultsGrid');
     grid.innerHTML = '';
     let hitChase = false;
@@ -2811,19 +2819,20 @@ async function loadStorePacks() {
           <span class="edition-code" style="background:${ed.accent_color}">${escapeHtml(ed.code)}</span>
           <div style="font-weight:700;font-size:0.86rem;margin-top:4px;color:#fff;">${escapeHtml(ed.set_name)}</div>
           <div class="btn-row" style="margin-top:8px;gap:6px;flex-wrap:wrap;">
-            <button type="button" class="btn-cyan sm shop-open-dp">🎴 ${ed.pack_cost_dp} DP</button>
-            <button type="button" class="btn-gold sm shop-open-sc">💎 ${ed.pack_cost_sc} SC</button>
+            <button type="button" class="btn-cyan sm shop-open-dp">🎴 1x • ${ed.pack_cost_dp} DP</button>
+            <button type="button" class="btn-cyan sm shop-open-dp5">⚡ 5x • ${ed.pack_cost_dp * 5} DP</button>
+            <button type="button" class="btn-gold sm shop-open-sc">💎 1x • ${ed.pack_cost_sc} SC</button>
           </div>
         </div>
       `;
-      const buyFromShop = async (currency) => {
+      const buyFromShop = async (currency, qty = 1) => {
         selectedEdition = ed;
         updateSelectedEditionUI();
-        document.getElementById('packPedestal')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        await openPack(currency);
+        await openPack(currency, qty, ed);
       };
-      card.querySelector('.shop-open-dp').onclick = () => buyFromShop('DP');
-      card.querySelector('.shop-open-sc').onclick = () => buyFromShop('SC');
+      card.querySelector('.shop-open-dp').onclick = () => buyFromShop('dp', 1);
+      card.querySelector('.shop-open-dp5').onclick = () => buyFromShop('dp', 5);
+      card.querySelector('.shop-open-sc').onclick = () => buyFromShop('sc', 1);
       grid.appendChild(card);
     });
   } catch (e) { console.warn('Store packs:', e); }
