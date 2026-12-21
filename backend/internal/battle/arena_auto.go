@@ -16,6 +16,7 @@ type ArenaAutoStatus struct {
 	ZoneID          int    `json:"zone_id"`
 	DuelistID       string `json:"duelist_id,omitempty"`
 	Difficulty      string `json:"difficulty,omitempty"`
+	Speed           int    `json:"speed,omitempty"`
 	Wins            int    `json:"wins"`
 	Losses          int    `json:"losses"`
 	DPEarned        int64  `json:"dp_earned"`
@@ -64,6 +65,7 @@ func (s *Service) StartArenaAuto(ctx context.Context, accountID string, req Star
 		old.cancel()
 	}
 	wCtx, cancel := context.WithCancel(context.Background())
+	speed := normalizeArenaAutoSpeed(req.Speed)
 	w := &arenaAutoWorker{
 		cancel: cancel,
 		status: ArenaAutoStatus{
@@ -71,6 +73,7 @@ func (s *Service) StartArenaAuto(ctx context.Context, accountID string, req Star
 			ZoneID:          req.ZoneID,
 			DuelistID:       req.DuelistID,
 			Difficulty:      req.Difficulty,
+			Speed:           speed,
 			CurrentDuelID:   firstDuel.DuelID,
 			CurrentOpponent: firstDuel.OpponentName,
 			CurrentTurn:     firstDuel.Turn,
@@ -128,22 +131,65 @@ func (s *Service) resumeArenaAutoWorker(accountID, duelID string) {
 	go s.runArenaAutoLoop(wCtx, accountID, w, req, duelID)
 }
 
-func (s *Service) arenaAutoDelayForAccount(ctx context.Context, accountID string) time.Duration {
+func normalizeArenaAutoSpeed(speed int) int {
+	switch {
+	case speed >= 240:
+		return 280 // 1x
+	case speed > 0 && speed <= 100:
+		return 70 // 4x
+	default:
+		return 160 // 2x (default)
+	}
+}
+
+func arenaAutoStepDelay(isVIP bool, speed int) time.Duration {
+	switch normalizeArenaAutoSpeed(speed) {
+	case 280: // 1x
+		if isVIP {
+			return 800 * time.Millisecond
+		}
+		return 1200 * time.Millisecond
+	case 70: // 4x
+		if isVIP {
+			return 260 * time.Millisecond
+		}
+		return 380 * time.Millisecond
+	default: // 2x
+		if isVIP {
+			return 480 * time.Millisecond
+		}
+		return 750 * time.Millisecond
+	}
+}
+
+func (s *Service) arenaAutoIsVIP(ctx context.Context, accountID string) bool {
 	if s == nil || s.db == nil {
-		return 850 * time.Millisecond
+		return false
 	}
 	var isVIP bool
 	_ = s.db.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM player_vip WHERE account_id = $1::uuid AND vip_expires_at > NOW())`, accountID).Scan(&isVIP)
-	if isVIP {
-		return 500 * time.Millisecond // Active VIP perk: faster AUTO BG
+	return isVIP
+}
+
+func (s *Service) SetArenaAutoSpeed(accountID string, speed int) ArenaAutoStatus {
+	norm := normalizeArenaAutoSpeed(speed)
+	arenaAutoMu.Lock()
+	w, ok := arenaAutoWorkers[accountID]
+	arenaAutoMu.Unlock()
+	if !ok {
+		return ArenaAutoStatus{Running: false, Speed: norm}
 	}
-	return 850 * time.Millisecond
+	w.mu.Lock()
+	w.status.Speed = norm
+	snap := w.status
+	w.mu.Unlock()
+	return snap
 }
 
 func (s *Service) runArenaAutoLoop(ctx context.Context, accountID string, w *arenaAutoWorker, req StartDuelRequest, initialDuelID string) {
 	duelID := initialDuelID
 	const maxStepsPerDuel = 250
-	stepDelay := s.arenaAutoDelayForAccount(ctx, accountID)
+	isVIP := s.arenaAutoIsVIP(ctx, accountID)
 	for {
 		if ctx.Err() != nil {
 			return
@@ -210,10 +256,13 @@ func (s *Service) runArenaAutoLoop(ctx context.Context, accountID string, w *are
 			}
 			w.mu.Unlock()
 
+			w.mu.Lock()
+			curSpeed := w.status.Speed
+			w.mu.Unlock()
 			select {
 			case <-ctx.Done():
 				return
-			case <-time.After(stepDelay):
+			case <-time.After(arenaAutoStepDelay(isVIP, curSpeed)):
 			}
 		}
 
@@ -301,5 +350,17 @@ func (h *Handler) StartArenaAuto(c *fiber.Ctx) error {
 func (h *Handler) StopArenaAuto(c *fiber.Ctx) error {
 	accountID := c.Locals("account_id").(string)
 	st := h.svc.StopArenaAuto(c.Context(), accountID)
+	return c.JSON(fiber.Map{"arena_auto": st})
+}
+
+func (h *Handler) SetArenaAutoSpeed(c *fiber.Ctx) error {
+	accountID := c.Locals("account_id").(string)
+	var body struct {
+		Speed int `json:"speed"`
+	}
+	if err := c.BodyParser(&body); err != nil {
+		return fiber.NewError(fiber.StatusBadRequest, "invalid body")
+	}
+	st := h.svc.SetArenaAutoSpeed(accountID, body.Speed)
 	return c.JSON(fiber.Map{"arena_auto": st})
 }

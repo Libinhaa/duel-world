@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225a",
+			"version":    "20261225b",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225b",
+					"date":    "2026-12-21",
+					"title":   "Live Duel Speed Control (1x / 2x / 4x)",
+					"items": []string{
+						"Connected 1x/2x/4x speed selector directly to the running Arena AUTO worker via POST /api/v1/duels/pve/arena-auto/speed",
+						"Updated runAutoDuel and foreground auto-duel timers to apply speed changes immediately mid-match",
+						"Adjusted live Arena mirror polling rate to match selected speed (1x=650ms, 2x=420ms, 4x=260ms)",
+					},
+				},
 				{
 					"version": "20261225a",
 					"date":    "2026-12-21",
@@ -1402,6 +1412,7 @@ func main() {
 	p.Get("/duels/pve/arena-auto/status", battleH.GetArenaAutoStatus)
 	p.Post("/duels/pve/arena-auto/start", battleH.StartArenaAuto)
 	p.Post("/duels/pve/arena-auto/stop", battleH.StopArenaAuto)
+	p.Post("/duels/pve/arena-auto/speed", battleH.SetArenaAutoSpeed)
 	p.Get("/duels/pve/manual/active", battleH.GetActiveManualDuel)
 	p.Post("/duels/pve/manual/start", battleH.StartManualPvE)
 	p.Post("/duels/pve/manual/:id/auto-mode", battleH.SetManualAutoMode)

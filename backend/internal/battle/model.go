@@ -9,6 +9,7 @@ type StartDuelRequest struct {
 	StoryMode  bool   `json:"story_mode,omitempty"` // Visual Novel Story chapters bypass Arena level gate
 	DeckID     string `json:"deck_id,omitempty"`
 	Difficulty string `json:"difficulty,omitempty"` // "normal" | "hard" | "shadow"
+	Speed      int    `json:"speed,omitempty"`      // 280 (1x) | 160 (2x) | 70 (4x)
 }
 
 type BoardCardSnap struct {

@@ -712,7 +712,18 @@ document.getElementById('duelDifficultySelect')?.addEventListener('change', (e) 
   if (e.target?.value) saveArenaPrefs({ difficulty: e.target.value });
 });
 document.getElementById('duelSpeedSelect')?.addEventListener('change', (e) => {
-  if (e.target?.value) saveArenaPrefs({ speed: String(e.target.value) });
+  const val = String(e.target?.value || '');
+  if (!val) return;
+  saveArenaPrefs({ speed: val });
+  const speedNum = parseInt(val, 10) || 160;
+  if (typeof bgArenaAuto !== 'undefined' && bgArenaAuto.running) {
+    bgArenaAuto.speed = speedNum;
+    if (typeof startBgArenaAutoPoll === 'function') startBgArenaAutoPoll();
+    api('/duels/pve/arena-auto/speed', 'POST', { speed: speedNum }).catch(() => {});
+  } else if (typeof manualAutoOn !== 'undefined' && manualAutoOn && typeof manualAutoTimer !== 'undefined' && manualAutoTimer && !matchPaused) {
+    clearTimeout(manualAutoTimer);
+    manualAutoTimer = setTimeout(runManualAutoStep, Math.max(120, Math.round(getAutoStepDelay() * 0.5)));
+  }
 });
 setTimeout(applyArenaPrefs, 50);
 
@@ -1490,11 +1501,10 @@ async function executePvEDuel(fastMode = false) {
     const startLine = `⚔️ DUEL START vs ${duel.opponent_name}!${duel.archetype_bonus ? ` [SYNERGY: ${duel.archetype_bonus}]` : ''}`;
     logEl.textContent = (window.DW_I18N ? window.DW_I18N.tDuelLog(startLine) : startLine) + '\n';
 
-    const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10);
-    const stepDelay = fastMode ? Math.min(90, speedVal) : Math.max(220, speedVal);
-
     for (let i = 0; i < (duel.events || []).length; i++) {
       const ev = duel.events[i];
+      const liveSpeedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10);
+      const stepDelay = fastMode ? Math.min(90, liveSpeedVal) : Math.max(70, liveSpeedVal);
       await new Promise(r => setTimeout(r, stepDelay));
       updateLPBars(ev.player_lp, ev.opponent_lp);
       if (ev.board) {
@@ -3678,7 +3688,8 @@ window.toggleUnifiedArenaAuto = async function () {
       const zone_id = (typeof activeZoneId === 'number' && activeZoneId > 0) ? activeZoneId : 1;
       const duelist_id = activeDuelistId || '';
       const diff = document.getElementById('duelDifficultySelect')?.value || 'normal';
-      const res = await api('/duels/pve/arena-auto/start', 'POST', { zone_id, duelist_id, difficulty: diff });
+      const speed = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10) || 160;
+      const res = await api('/duels/pve/arena-auto/start', 'POST', { zone_id, duelist_id, difficulty: diff, speed });
       bgArenaAuto = res?.arena_auto || { running: true };
       manualAutoOn = true;
       toast(L(
@@ -3697,7 +3708,9 @@ window.toggleUnifiedArenaAuto = async function () {
 };
 
 function startBgArenaAutoPoll() {
-  const desiredMs = (bgArenaAuto.running && isArenaBoardMirrorSafe()) ? 450 : 3500;
+  const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10) || 160;
+  const mirrorPollMs = speedVal >= 240 ? 650 : (speedVal <= 100 ? 260 : 420);
+  const desiredMs = (bgArenaAuto.running && isArenaBoardMirrorSafe()) ? mirrorPollMs : 3500;
   if (bgArenaAutoTimer && bgArenaAutoCurrentInterval === desiredMs) return;
   if (bgArenaAutoTimer) clearInterval(bgArenaAutoTimer);
   bgArenaAutoCurrentInterval = desiredMs;
