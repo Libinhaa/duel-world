@@ -269,6 +269,7 @@ func (s *Service) ClaimAllBattlePassRewards(ctx context.Context, accountID strin
 	}
 	claimed := 0
 	var summaries []string
+	var lastErr error
 	for _, t := range ov.Tiers {
 		if !t.Unlocked {
 			continue
@@ -278,6 +279,7 @@ func (s *Service) ClaimAllBattlePassRewards(ctx context.Context, accountID strin
 				claimed++
 				summaries = append(summaries, sum)
 			} else {
+				lastErr = err
 				log.Printf("[battlepass] claim-all free failed acct=%s lvl=%d err=%v", accountID, t.Level, err)
 			}
 		}
@@ -286,9 +288,13 @@ func (s *Service) ClaimAllBattlePassRewards(ctx context.Context, accountID strin
 				claimed++
 				summaries = append(summaries, sum)
 			} else {
+				lastErr = err
 				log.Printf("[battlepass] claim-all premium failed acct=%s lvl=%d err=%v", accountID, t.Level, err)
 			}
 		}
+	}
+	if claimed == 0 && lastErr != nil {
+		return nil, 0, nil, lastErr
 	}
 	updated, err := s.GetBattlePassOverview(ctx, accountID)
 	return updated, claimed, summaries, err

@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224c",
+			"version":    "20261224d",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224d",
+					"date":    "2026-12-21",
+					"title":   "Fix Battle Pass Reward Claims (Schema Migration 037)",
+					"items": []string{
+						"Added migration 037_fix_duel_pass_claims_schema.sql to fix the mismatch between migration 012 (tier_level) and migration 030 (level, track) on duel_pass_claims",
+						"Updated ClaimAllBattlePassRewards to surface errors instead of silently returning 0 claimed rewards",
+					},
+				},
 				{
 					"version": "20261224c",
 					"date":    "2026-12-21",
