@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223q",
+			"version":    "20261223r",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223r",
+					"date":    "2026-12-21",
+					"title":   "Refined Daily Bonus Claim Button in Shop",
+					"items": []string{
+						"Redesigned the Shop Daily Bonus button with golden shimmer sweep, animated gift box icon, 'GRÁTIS' pill badge, and clear two-line reward display",
+						"Added clean claimed state ('RESGATADO HOJE • Volte em 24h') synced automatically across claims and server responses",
+					},
+				},
 				{
 					"version": "20261223q",
 					"date":    "2026-12-21",

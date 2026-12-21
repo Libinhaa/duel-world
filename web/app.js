@@ -3048,12 +3048,66 @@ async function loadStore() {
   };
   renderBundles();
 }
-document.getElementById('dailyBonusBtn').onclick = async (e) => {
-  await withBtnLoading(e.currentTarget, async () => {
-    try { const r = await api('/store/daily-bonus', 'POST', {}); toast(`Claimed +${r.claimed_sc} SC!`); refreshHUD(); }
-    catch (err) { toast(err.message); }
+function dailyBonusStorageKey() {
+  const acct = (typeof currentAccountId === 'string' && currentAccountId) ? currentAccountId : 'default';
+  return `dw_daily_bonus_claimed_${acct}`;
+}
+
+function syncDailyBonusBtn() {
+  const btn = document.getElementById('dailyBonusBtn');
+  if (!btn) return;
+  const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'pt-BR').toLowerCase();
+  const L = (en, pt, es) => (lang.startsWith('pt') ? pt : lang.startsWith('es') ? es : en);
+  const badge = document.getElementById('dailyBonusBadge');
+  const kicker = document.getElementById('dailyBonusKicker');
+  const reward = document.getElementById('dailyBonusReward');
+  const icon = btn.querySelector('.db-icon-box');
+
+  const ts = Number(localStorage.getItem(dailyBonusStorageKey()) || 0);
+  const claimedToday = ts > 0 && (Date.now() - ts) < 24 * 60 * 60 * 1000;
+
+  btn.classList.toggle('ready', !claimedToday);
+  btn.classList.toggle('claimed', claimedToday);
+  if (claimedToday) {
+    if (icon) icon.textContent = '✅';
+    if (badge) badge.textContent = L('OK', 'PAGO', 'LISTO');
+    if (kicker) kicker.textContent = L('CLAIMED TODAY', 'RESGATADO HOJE', 'RECLAMADO HOY');
+    if (reward) reward.textContent = L('Come back in 24h', 'Volte em 24h', 'Vuelve en 24h');
+  } else {
+    if (icon) icon.textContent = '🎁';
+    if (badge) badge.textContent = L('FREE', 'GRÁTIS', 'GRATIS');
+    if (kicker) kicker.textContent = L('DAILY BONUS', 'BÔNUS DIÁRIO', 'BONO DIARIO');
+    if (reward) reward.textContent = '+15 💎 Soul Crystals';
+  }
+}
+window.syncDailyBonusBtn = syncDailyBonusBtn;
+
+document.getElementById('dailyBonusBtn')?.addEventListener('click', async (e) => {
+  const btn = e.currentTarget;
+  if (btn.classList.contains('claimed')) {
+    const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'pt-BR').toLowerCase();
+    toast(lang.startsWith('pt') ? '✅ Bônus diário já resgatado! Volte em 24h.' : '✅ Daily bonus already claimed today!');
+    return;
+  }
+  await withBtnLoading(btn, async () => {
+    try {
+      const r = await api('/store/daily-bonus', 'POST', {});
+      localStorage.setItem(dailyBonusStorageKey(), String(Date.now()));
+      if (typeof playSFX === 'function') playSFX('victory');
+      const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'pt-BR').toLowerCase();
+      toast(lang.startsWith('pt') ? `🎁 Resgatado +${r.claimed_sc} SC grátis!` : `🎁 Claimed +${r.claimed_sc} SC!`);
+      refreshHUD();
+      syncDailyBonusBtn();
+    } catch (err) {
+      if (/already claimed/i.test(String(err.message || ''))) {
+        localStorage.setItem(dailyBonusStorageKey(), String(Date.now()));
+        syncDailyBonusBtn();
+      }
+      toast(err.message);
+    }
   });
-};
+});
+document.addEventListener('DOMContentLoaded', () => setTimeout(syncDailyBonusBtn, 400));
 document.getElementById('subGoldPassBtn').onclick = async (e) => {
   const ok = await dwConfirm({
     title: 'Activate Gold Duel Pass',
