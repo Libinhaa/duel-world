@@ -666,15 +666,45 @@ func (h *Handler) DeleteAccount(c *fiber.Ctx) error {
 	}
 	_ = c.BodyParser(&req)
 
+	ctx := c.Context()
+	tx, err := h.svc.db.Begin(ctx)
+	if err != nil {
+		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	defer tx.Rollback(ctx)
+
 	var currentUser string
-	err := h.svc.db.QueryRow(c.Context(), `SELECT username FROM accounts WHERE id = $1::uuid`, id).Scan(&currentUser)
+	err = tx.QueryRow(ctx, `SELECT username FROM accounts WHERE id = $1::uuid`, id).Scan(&currentUser)
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, "account not found")
 	}
 	if strings.TrimSpace(req.ConfirmUsername) != currentUser {
 		return fiber.NewError(fiber.StatusBadRequest, "confirm_username does not match account username")
 	}
-	if _, err := h.svc.db.Exec(c.Context(), `DELETE FROM accounts WHERE id = $1::uuid`, id); err != nil {
+
+	// Clean up dependent rows on tables whose FKs do not specify ON DELETE CASCADE
+	cleanupStmts := []string{
+		`UPDATE accounts SET main_account_id = NULL WHERE main_account_id = $1::uuid`,
+		`DELETE FROM market_auction_bids WHERE bidder_id = $1::uuid OR listing_id IN (SELECT id FROM market_listings WHERE seller_id = $1::uuid)`,
+		`DELETE FROM market_watchlist WHERE listing_id IN (SELECT id FROM market_listings WHERE seller_id = $1::uuid)`,
+		`UPDATE market_listings SET buyer_id = NULL WHERE buyer_id = $1::uuid`,
+		`DELETE FROM market_listings WHERE seller_id = $1::uuid`,
+		`DELETE FROM trade_items WHERE owner_id = $1::uuid OR trade_id IN (SELECT id FROM trades WHERE initiator_id = $1::uuid OR receiver_id = $1::uuid)`,
+		`DELETE FROM trade_log WHERE trade_id IN (SELECT id FROM trades WHERE initiator_id = $1::uuid OR receiver_id = $1::uuid)`,
+		`DELETE FROM trades WHERE initiator_id = $1::uuid OR receiver_id = $1::uuid`,
+		`DELETE FROM soul_crystal_transactions WHERE account_id = $1::uuid`,
+		`DELETE FROM rmt_orders WHERE seller_id = $1::uuid OR buyer_id = $1::uuid`,
+		`DELETE FROM rmt_payouts WHERE account_id = $1::uuid`,
+		`DELETE FROM guilds WHERE leader_id = $1::uuid`,
+		`DELETE FROM accounts WHERE id = $1::uuid`,
+	}
+	for _, stmt := range cleanupStmts {
+		if _, err := tx.Exec(ctx, stmt, id); err != nil {
+			return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+		}
+	}
+
+	if err := tx.Commit(ctx); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
 	middleware.InvalidateBanCache(id)
