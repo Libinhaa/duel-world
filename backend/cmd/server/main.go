@@ -186,9 +186,20 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224d",
+			"version":    "20261224e",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224e",
+					"date":    "2026-12-21",
+					"title":   "Story Mode Expansion: 3 Anime Sagas & 24 Chapters",
+					"items": []string{
+						"Expanded Visual Novel Story Mode from 7 to 24 chapters based on iconic anime battles",
+						"Organized into 3 playable sagas: Duelist Kingdom (10), Battle City (9), and Millennium Legacy (5) with per-saga progress pills",
+						"Added future-season roadmap tabs (GX, 5D's, ZEXAL) for long-term campaign scalability",
+						"Preserved existing player progress on ch1–ch7 IDs",
+					},
+				},
 				{
 					"version": "20261224d",
 					"date":    "2026-12-21",
