@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/duelworld/backend/pkg/config"
+	"github.com/duelworld/backend/pkg/middleware"
 	"github.com/golang-jwt/jwt/v4"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -110,7 +111,11 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*AuthRespo
 		return nil, err
 	}
 
-	token, err := s.signJWT(acctID, duelistID)
+	sessionID := uuid.New().String()
+	_, _ = s.db.Exec(ctx, `UPDATE accounts SET active_session_id = $1 WHERE id = $2`, sessionID, acctID)
+	middleware.SetCachedSession(acctID, sessionID, false)
+
+	token, err := s.signJWT(acctID, duelistID, sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -130,17 +135,24 @@ func (s *Service) Login(ctx context.Context, req LoginRequest) (*AuthResponse, e
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)); err != nil {
 		return nil, fmt.Errorf("invalid credentials")
 	}
-	token, err := s.signJWT(acctID, duelistID)
+	sessionID := uuid.New().String()
+	if _, err := s.db.Exec(ctx, `UPDATE accounts SET active_session_id = $1 WHERE id = $2`, sessionID, acctID); err != nil {
+		return nil, err
+	}
+	middleware.SetCachedSession(acctID, sessionID, false)
+
+	token, err := s.signJWT(acctID, duelistID, sessionID)
 	if err != nil {
 		return nil, err
 	}
 	return &AuthResponse{Token: token, AccountID: acctID, DuelistID: duelistID, Username: username}, nil
 }
 
-func (s *Service) signJWT(accountID string, duelistID int64) (string, error) {
+func (s *Service) signJWT(accountID string, duelistID int64, sessionID string) (string, error) {
 	return jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
 		"account_id": accountID,
 		"duelist_id": duelistID,
+		"sid":        sessionID,
 		"exp":        time.Now().Add(time.Duration(s.cfg.JWTExpiryHours) * time.Hour).Unix(),
 		"iat":        time.Now().Unix(),
 	}).SignedString([]byte(s.cfg.JWTSecret))

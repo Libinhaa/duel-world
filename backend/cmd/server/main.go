@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223j",
+			"version":    "20261223k",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223k",
+					"date":    "2026-12-21",
+					"title":   "Single Active Session Enforcement (Multi-Tab & Multi-Browser)",
+					"items": []string{
+						"Added migration 036_single_active_session adding active_session_id to accounts",
+						"JWT tokens now embed a unique session ID ('sid'); signing in on another browser/device immediately invalidates the old session (401 session_replaced)",
+						"Added web/single_tab.js BroadcastChannel + localStorage heartbeat lock blocking multiple simultaneous tabs in the same browser with a one-click takeover option",
+					},
+				},
 				{
 					"version": "20261223j",
 					"date":    "2026-12-21",

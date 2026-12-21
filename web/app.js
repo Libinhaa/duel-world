@@ -163,7 +163,15 @@ async function api(path, method = 'GET', body = null) {
   const data = await res.json().catch(() => ({}));
   if (res.status === 401 && !path.startsWith('/auth/')) {
     resetClientState();
-    throw new Error('Session expired — please sign in again');
+    const sl = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+    if (data && data.error === 'session_replaced') {
+      throw new Error(sl.startsWith('pt')
+        ? 'Sua conta foi conectada em outro navegador ou dispositivo.'
+        : sl.startsWith('es')
+          ? 'Tu cuenta se inició en otro navegador o dispositivo.'
+          : 'Your account was signed in on another browser or device.');
+    }
+    throw new Error(sl.startsWith('pt') ? 'Sessão expirada — faça login novamente.' : 'Session expired — please sign in again');
   }
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;

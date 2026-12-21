@@ -17,6 +17,7 @@ const (
 
 type banCacheEntry struct {
 	isBanned  bool
+	sessionID string
 	expiresAt time.Time
 }
 
@@ -25,25 +26,25 @@ var (
 	banCache   = make(map[string]banCacheEntry)
 )
 
-// InvalidateBanCache immediately evicts a cached account ban status entry.
+// InvalidateBanCache immediately evicts a cached account ban/session entry.
 func InvalidateBanCache(accountID string) {
 	banCacheMu.Lock()
 	delete(banCache, accountID)
 	banCacheMu.Unlock()
 }
 
-func getCachedBanStatus(accountID string) (isBanned bool, ok bool) {
+func getCachedAccountAuth(accountID string) (isBanned bool, sessionID string, ok bool) {
 	now := time.Now()
 	banCacheMu.RLock()
 	entry, exists := banCache[accountID]
 	banCacheMu.RUnlock()
 	if !exists || now.After(entry.expiresAt) {
-		return false, false
+		return false, "", false
 	}
-	return entry.isBanned, true
+	return entry.isBanned, entry.sessionID, true
 }
 
-func setCachedBanStatus(accountID string, isBanned bool) {
+func SetCachedSession(accountID, sessionID string, isBanned bool) {
 	now := time.Now()
 	banCacheMu.Lock()
 	if len(banCache) >= banCacheMaxSize {
@@ -58,6 +59,7 @@ func setCachedBanStatus(accountID string, isBanned bool) {
 	}
 	banCache[accountID] = banCacheEntry{
 		isBanned:  isBanned,
+		sessionID: sessionID,
 		expiresAt: now.Add(banCacheTTL),
 	}
 	banCacheMu.Unlock()
@@ -66,6 +68,7 @@ func setCachedBanStatus(accountID string, isBanned bool) {
 type Claims struct {
 	AccountID string `json:"account_id"`
 	DuelistID int64  `json:"duelist_id"`
+	SessionID string `json:"sid,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -95,15 +98,21 @@ func JWTAuth(secret string, db ...*pgxpool.Pool) fiber.Handler {
 			return fiber.ErrUnauthorized
 		}
 		if pool != nil {
-			isBanned, cached := getCachedBanStatus(claims.AccountID)
+			isBanned, activeSID, cached := getCachedAccountAuth(claims.AccountID)
 			if !cached {
-				if err := pool.QueryRow(c.Context(), `SELECT is_banned FROM accounts WHERE id = $1`, claims.AccountID).Scan(&isBanned); err != nil {
+				if err := pool.QueryRow(c.Context(), `SELECT is_banned, COALESCE(active_session_id, '') FROM accounts WHERE id = $1`, claims.AccountID).Scan(&isBanned, &activeSID); err != nil {
 					return fiber.ErrUnauthorized
 				}
-				setCachedBanStatus(claims.AccountID, isBanned)
+				SetCachedSession(claims.AccountID, activeSID, isBanned)
 			}
 			if isBanned {
 				return fiber.ErrUnauthorized
+			}
+			if activeSID != "" && claims.SessionID != activeSID {
+				return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
+					"error":   "session_replaced",
+					"message": "Your account was signed in on another browser or device.",
+				})
 			}
 		}
 		c.Locals("account_id", claims.AccountID)
