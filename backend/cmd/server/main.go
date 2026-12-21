@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224e",
+			"version":    "20261224f",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224f",
+					"date":    "2026-12-21",
+					"title":   "Persist Arena Settings (Duelist, Difficulty & Speed)",
+					"items": []string{
+						"Saved selected Duelist, Difficulty (Normal/Hard/Shadow), and Speed (1x/2x/4x) per account in localStorage",
+						"Automatically restores saved selections on page reload and syncs stylized Arena control pills",
+					},
+				},
 				{
 					"version": "20261224e",
 					"date":    "2026-12-21",

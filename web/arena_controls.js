@@ -189,6 +189,7 @@
     diffSel.addEventListener('change', syncDiff);
     speedSel.addEventListener('change', syncSpeed);
 
+    if (typeof window.applyArenaPrefs === 'function') window.applyArenaPrefs();
     syncLabels();
     syncDiff();
     syncSpeed();

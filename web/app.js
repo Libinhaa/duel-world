@@ -548,6 +548,45 @@ let zonesCache = [];
 let activeSubZoneId = 1;
 let activeDuelistId = '';
 
+// Persist Arena preferences (duelist, difficulty, speed) per account
+function arenaPrefsKey() {
+  const acct = (typeof currentAccountId === 'string' && currentAccountId)
+    ? currentAccountId
+    : (localStorage.getItem('dw_last_user') || 'default');
+  return `dw_arena_prefs_v1_${String(acct).toLowerCase().replace(/[^a-z0-9_-]/g, '_')}`;
+}
+function loadArenaPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(arenaPrefsKey()) || '{}');
+    return (raw && typeof raw === 'object') ? raw : {};
+  } catch (_) { return {}; }
+}
+function saveArenaPrefs(patch) {
+  try {
+    const next = { ...loadArenaPrefs(), ...patch };
+    localStorage.setItem(arenaPrefsKey(), JSON.stringify(next));
+  } catch (_) {}
+}
+function applyArenaPrefs() {
+  const p = loadArenaPrefs();
+  const diffSel = document.getElementById('duelDifficultySelect');
+  const speedSel = document.getElementById('duelSpeedSelect');
+  if (diffSel && p.difficulty && Array.from(diffSel.options).some(o => o.value === p.difficulty)) {
+    diffSel.value = p.difficulty;
+    diffSel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  if (speedSel && p.speed && Array.from(speedSel.options).some(o => o.value === String(p.speed))) {
+    speedSel.value = String(p.speed);
+    speedSel.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  if (!activeDuelistId && p.duelist_id) {
+    activeDuelistId = p.duelist_id;
+  }
+}
+window.applyArenaPrefs = applyArenaPrefs;
+window.saveArenaPrefs = saveArenaPrefs;
+window.loadArenaPrefs = loadArenaPrefs;
+
 // Curated 8-duelist Arena Casual lineup (progressive learning curve; all 26 remain in Campaign & Duelists tabs)
 const ARENA_CASUAL_DUELIST_IDS = [
   'mokuba-kaiba',
@@ -587,6 +626,10 @@ function populateRivalsForZone(zoneId) {
   }
   sel.innerHTML = html;
 
+  if (!activeDuelistId) {
+    const saved = loadArenaPrefs();
+    if (saved.duelist_id) activeDuelistId = saved.duelist_id;
+  }
   const activeChoice = allAnimeDuelists.find(d => d.id === activeDuelistId && (d.can_duel !== undefined ? d.can_duel : d.unlocked));
   const firstUnlockedArena = arenaDuelists.find(d => d.can_duel !== undefined ? d.can_duel : d.unlocked);
   if (activeDuelistId && activeChoice) {
@@ -608,6 +651,7 @@ function selectAnimeDuelistForArena(d) {
   const canDuel = d && (d.can_duel !== undefined ? d.can_duel : d.unlocked);
   if (!canDuel) return;
   activeDuelistId = d.id;
+  saveArenaPrefs({ duelist_id: d.id });
   populateRivalsForZone(activeZoneId);
   const sel = document.getElementById('rivalSelect');
   if (sel) sel.value = `duelist:${d.id}`;
@@ -620,6 +664,7 @@ document.getElementById('rivalSelect').onchange = (e) => {
   const val = String(e.target.value || '');
   if (val.startsWith('duelist:')) {
     activeDuelistId = val.slice('duelist:'.length);
+    saveArenaPrefs({ duelist_id: activeDuelistId });
     const d = (window.PvEHub?.getUnlockedDuelists?.() || []).find(x => x.id === activeDuelistId);
     document.getElementById('oppNameVal').textContent = (d ? d.name : activeDuelistId).toUpperCase();
   } else {
@@ -630,6 +675,13 @@ document.getElementById('rivalSelect').onchange = (e) => {
     document.getElementById('oppNameVal').textContent = txt.split(' (')[0].toUpperCase();
   }
 };
+document.getElementById('duelDifficultySelect')?.addEventListener('change', (e) => {
+  if (e.target?.value) saveArenaPrefs({ difficulty: e.target.value });
+});
+document.getElementById('duelSpeedSelect')?.addEventListener('change', (e) => {
+  if (e.target?.value) saveArenaPrefs({ speed: String(e.target.value) });
+});
+setTimeout(applyArenaPrefs, 50);
 
 async function loadZones() {
   const res = await api('/zones');
