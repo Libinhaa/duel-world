@@ -186,9 +186,20 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224i",
+			"version":    "20261224j",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224j",
+					"date":    "2026-12-21",
+					"title":   "Duel Arena Audit & Stability Fixes",
+					"items": []string{
+						"Fixed shuffle/draw animations and phase flashes overlapping the Victory/Defeat result overlay during AUTO countdown",
+						"Fixed initial page load firing a false match-complete event & HUD storm when background AUTO already had recorded wins",
+						"Prevented pollBgArenaAuto() from overwriting manualAutoOn during interactive foreground duels and reduced idle polling overhead",
+						"Raised #duelOutcomeOverlay z-index to 40 so board FX never cover match results",
+					},
+				},
 				{
 					"version": "20261224i",
 					"date":    "2026-12-21",

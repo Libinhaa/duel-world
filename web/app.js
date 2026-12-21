@@ -1531,25 +1531,28 @@ function renderManualBoard(st, playFX = true) {
   lastRenderedHandCount = curHandCount;
 
   const targetRibbonPhase = st.finished ? 'EP' : (st.phase === 'BATTLE' ? 'BP' : 'MP1');
-  if (playFX) {
+  if (playFX && !st.finished) {
     const isNewDuelFX = (st.duel_id || '') !== prevDuelIdForFX;
     const isNewTurnFX = !isNewDuelFX && Number(st.turn || 1) > prevTurnForFX;
     const handGain = !isNewDuelFX ? Math.max(0, curHandCount - prevHandForFX) : 0;
     const hasShuffleEv = (st.last_events || []).some(ev => /shuffl|embaralh/i.test(String(ev.action || '') + ' ' + String(ev.details || '')));
-    if (isNewDuelFX && !st.finished) {
-      window.CardFX?.shuffle?.({ fast: !!manualAutoOn });
-      setTimeout(() => {
-        if (!st.finished) window.CardFX?.draw?.(Math.min(5, Math.max(1, curHandCount)), { fast: !!manualAutoOn });
-      }, manualAutoOn ? 240 : 420);
-    } else if (!st.finished) {
-      if (hasShuffleEv) window.CardFX?.shuffle?.({ fast: !!manualAutoOn });
-      if (handGain > 0) {
-        window.CardFX?.draw?.(handGain, { fast: !!manualAutoOn });
-      } else if (isNewTurnFX) {
-        window.CardFX?.draw?.(1, { fast: !!manualAutoOn });
+    const outcomeVisible = !document.getElementById('duelOutcomeOverlay')?.classList.contains('hidden');
+    if (!outcomeVisible) {
+      if (isNewDuelFX) {
+        window.CardFX?.shuffle?.({ fast: !!manualAutoOn });
+        setTimeout(() => {
+          if (manualState && !manualState.finished) window.CardFX?.draw?.(Math.min(5, Math.max(1, curHandCount)), { fast: !!manualAutoOn });
+        }, manualAutoOn ? 240 : 420);
+      } else {
+        if (hasShuffleEv) window.CardFX?.shuffle?.({ fast: !!manualAutoOn });
+        if (handGain > 0) {
+          window.CardFX?.draw?.(handGain, { fast: !!manualAutoOn });
+        } else if (isNewTurnFX) {
+          window.CardFX?.draw?.(1, { fast: !!manualAutoOn });
+        }
       }
+      animateDuelPhaseTransition(st.duel_id || '', Number(st.turn || 1), targetRibbonPhase, !!manualAutoOn);
     }
-    animateDuelPhaseTransition(st.duel_id || '', Number(st.turn || 1), targetRibbonPhase, !!manualAutoOn);
   } else {
     lastRenderedDuelId = st.duel_id || '';
     lastRenderedTurn = Number(st.turn || 1);
@@ -3549,6 +3552,7 @@ let bgArenaAutoLastMirrorKey = '';
 let bgArenaAutoCurrentInterval = 0;
 let bgArenaAutoInFlight = false;
 let bgArenaAutoOutcomeUntil = 0;
+let bgArenaAutoInitialized = false;
 let outcomeCountdownInterval = null;
 
 window.stopOutcomeCountdown = function () {
@@ -3643,7 +3647,7 @@ window.toggleUnifiedArenaAuto = async function () {
 };
 
 function startBgArenaAutoPoll() {
-  const desiredMs = isArenaBoardMirrorSafe() ? 450 : 3500;
+  const desiredMs = (bgArenaAuto.running && isArenaBoardMirrorSafe()) ? 450 : 3500;
   if (bgArenaAutoTimer && bgArenaAutoCurrentInterval === desiredMs) return;
   if (bgArenaAutoTimer) clearInterval(bgArenaAutoTimer);
   bgArenaAutoCurrentInterval = desiredMs;
@@ -3658,20 +3662,27 @@ async function pollBgArenaAuto() {
   try {
     const mirror = isArenaBoardMirrorSafe();
     if (bgArenaAuto.running) startBgArenaAutoPoll();
-    const res = await api(mirror ? '/duels/pve/arena-auto/status?include_duel=1' : '/duels/pve/arena-auto/status');
+    const res = await api(mirror && bgArenaAuto.running ? '/duels/pve/arena-auto/status?include_duel=1' : '/duels/pve/arena-auto/status');
     if (res && res.arena_auto) {
       const prevCount = bgArenaAutoLastCount;
       bgArenaAuto = res.arena_auto;
-      manualAutoOn = !!bgArenaAuto.running;
+      const hasInteractiveForeground = manualState && !manualState.finished && manualState.slot !== 'arena_auto';
+      if (!hasInteractiveForeground) {
+        manualAutoOn = !!bgArenaAuto.running;
+      }
       const newCount = Number(bgArenaAuto.wins || 0) + Number(bgArenaAuto.losses || 0);
       bgArenaAutoLastCount = newCount;
       updateAutoSwitchUI();
       window.syncArenaFarmBar();
 
-      if (newCount > prevCount) {
+      if (!bgArenaAutoInitialized) {
+        bgArenaAutoInitialized = true;
+      } else if (newCount > prevCount) {
         if (typeof refreshHUD === 'function') refreshHUD();
         if (typeof loadDailyQuests === 'function') loadDailyQuests();
         if (mirror) {
+          try { window.CardFX?.clear?.(); } catch (_) {}
+          clearPhaseSequenceTimers();
           const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
           const isPT = lang.startsWith('pt');
           const isES = lang.startsWith('es');
@@ -3722,6 +3733,15 @@ async function pollBgArenaAuto() {
       }
 
       if (mirror && res.current_duel && bgArenaAuto.running) {
+        // Hold the board on the match result + countdown until the timer finishes
+        if (bgArenaAutoOutcomeUntil > 0 && Date.now() < bgArenaAutoOutcomeUntil) {
+          return;
+        }
+        if (bgArenaAutoOutcomeUntil > 0) {
+          bgArenaAutoOutcomeUntil = 0;
+          document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
+          window.stopOutcomeCountdown();
+        }
         const d = res.current_duel;
         const evSig = (d.last_events || []).map(e => `${e.turn}:${e.action}:${e.details?.length || 0}`).join('|');
         const key = `${d.duel_id}|${d.turn}|${d.phase}|${d.player_lp}|${d.opponent_lp}|${(d.player_field || []).length}|${(d.opponent_field || []).length}|${(d.hand || []).length}|${evSig}`;
@@ -3731,10 +3751,6 @@ async function pollBgArenaAuto() {
           if (isNewDuel) {
             const logEl = document.getElementById('duelLog');
             if (logEl) logEl.textContent = '';
-          }
-          if (Date.now() >= bgArenaAutoOutcomeUntil) {
-            document.getElementById('duelOutcomeOverlay')?.classList.add('hidden');
-            window.stopOutcomeCountdown();
           }
           renderManualBoard(d, true);
         }
