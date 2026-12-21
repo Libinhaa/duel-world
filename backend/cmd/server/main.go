@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223h",
+			"version":    "20261223i",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223i",
+					"date":    "2026-12-21",
+					"title":   "Fix Mercado Pago Test Pix Payer Email (401 code 7)",
+					"items": []string{
+						"Automatically uses MP_TEST_PAYER_EMAIL or a @testuser.com payer email when using Mercado Pago test credentials / sandbox mode",
+					},
+				},
 				{
 					"version": "20261223h",
 					"date":    "2026-12-21",
