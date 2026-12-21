@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224x",
+			"version":    "20261224y",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224y",
+					"date":    "2026-12-21",
+					"title":   "Vote & Ganhe (TopIdle/IdleHub), Promo Coupons & Referrals",
+					"items": []string{
+						"Added migration 038_vote_and_referrals.sql (vote_logs, redeem_codes, redeem_code_claims, accounts.referred_by)",
+						"Added TopIdle & IdleHub webhook endpoints with cooldown, idempotency, +150 DP, XP boost extension, and daily combo bonus (+250 DP & +25 SC)",
+						"Added creator ?ref= attribution, promo coupon redemption (LAUNCH2026, DUELWORLD), and invite link stats in the new Vote & Cupom modal",
+					},
+				},
 				{
 					"version": "20261224x",
 					"date":    "2026-12-21",
@@ -1496,6 +1506,12 @@ func main() {
 	api.Post("/stripe/webhook",         monH.StripeWebhook)
 	api.Post("/webhooks/mercadopago",   monH.MercadoPagoWebhook)
 	api.Post("/webhooks/paypal",        monH.PayPalWebhook)
+	api.Post("/webhooks/topidle",       monH.TopIdleWebhook)
+	api.Post("/webhooks/idlehub",       monH.IdleHubWebhook)
+	p.Get("/growth/vote-status",        monH.GetVoteStatus)
+	p.Post("/growth/redeem",            monH.RedeemCoupon)
+	p.Post("/growth/referral/attach",   monH.AttachReferral)
+	p.Get("/growth/referral/stats",     monH.GetReferralStats)
 
 	bgCtx, stopBg := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stopBg()
