@@ -908,8 +908,20 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
 
 /* Make sideways DEF cards fit cleanly inside Monster Zones with readable upright stats */
 .mat-zone .summoned-card { width: calc(46px * var(--board-zoom, 1)); height: calc(64px * var(--board-zoom, 1)); transition: width 0.2s, height 0.2s; }
-.mat-zone .summoned-card.def-mode { width: calc(58px * var(--board-zoom, 1)); height: calc(44px * var(--board-zoom, 1)); transform: none; }
-.mat-zone .summoned-card.def-mode img { transform: rotate(90deg) scale(1.25); }
+.mat-zone .summoned-card.def-mode {
+  width: calc(64px * var(--board-zoom, 1));
+  height: calc(46px * var(--board-zoom, 1));
+  transform: none;
+}
+.mat-zone .summoned-card.def-mode img {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: calc(46px * var(--board-zoom, 1));
+  height: calc(64px * var(--board-zoom, 1));
+  object-fit: cover;
+  transform: translate(-50%, -50%) rotate(90deg);
+}
 .mat-zone.st .set-trap-card {
   width: 100%; height: 100%; border-radius: 3px; border: 1px solid var(--purple);
   box-shadow: 0 0 12px rgba(168,85,247,0.55); object-fit: cover;
@@ -929,7 +941,8 @@ hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
   .mat-zone { height: calc(58px * var(--board-zoom, 1)); }
   .mat-zone.st, .mat-zone.deck-zone, .mat-zone.extra-zone { height: calc(44px * var(--board-zoom, 1)); }
   .mat-zone .summoned-card { width: calc(36px * var(--board-zoom, 1)); height: calc(50px * var(--board-zoom, 1)); }
-  .mat-zone .summoned-card.def-mode { width: calc(46px * var(--board-zoom, 1)); height: calc(36px * var(--board-zoom, 1)); }
+  .mat-zone .summoned-card.def-mode { width: calc(50px * var(--board-zoom, 1)); height: calc(36px * var(--board-zoom, 1)); }
+  .mat-zone .summoned-card.def-mode img { width: calc(36px * var(--board-zoom, 1)); height: calc(50px * var(--board-zoom, 1)); }
 }
 
 /* ==================== COLLECTION & DECK MANAGER WINDOW ==================== */

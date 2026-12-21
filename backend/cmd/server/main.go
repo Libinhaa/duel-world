@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223t",
+			"version":    "20261223u",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223u",
+					"date":    "2026-12-21",
+					"title":   "Fix Distorted Defense-Mode Cards on Duel Playmat",
+					"items": []string{
+						"Swapped .def-mode container to exact 64x46 (desktop) / 50x36 (mobile) and centered rotated 46x64 / 36x50 card art instead of stretching 100%x100% with scale(1.25)",
+					},
+				},
 				{
 					"version": "20261223t",
 					"date":    "2026-12-21",
