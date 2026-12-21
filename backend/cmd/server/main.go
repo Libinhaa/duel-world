@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222i",
-			"build_date": "2026-12-20",
+			"version":    "20261222j",
+			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222j",
+					"date":    "2026-12-21",
+					"title":   "Grand Emporium Shop Redesign & Idle-Game Catalog",
+					"items": []string{
+						"Expanded the Shop catalog from 4 to 13 functional items across Boosts & Time (Time Warp 2h, 6h Hyper Speed, 48h Millennium Clock), Forging & Resources (Duelist Supply Chest, Coin Pouch, Arcane Dust, Shadow Essence), and Packs (Triple Combo, guaranteed Foil Lv.1 Pack)",
+						"Redesigned the Shop UI with a Grand Emporium hero banner, live SC chip, category filter tabs, rarity-tinted item cards, badges, and upgraded SC Bundle cards",
+					},
+				},
 				{
 					"version": "20261222i",
 					"date":    "2026-12-20",

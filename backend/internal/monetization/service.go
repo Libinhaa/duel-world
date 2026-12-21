@@ -13,10 +13,24 @@ import (
 const currentSeason = 1
 
 var CatalogItems = []StoreItem{
-	{Code: "offline_extender_24h", Name: "Offline Gain Extender", CostSC: 50, Description: "Increases offline farm cap to 24h"},
-	{Code: "farm_speed_2x_1h", Name: "Farm Speed Boost (1h)", CostSC: 40, Description: "2x farm speed for 1 hour"},
-	{Code: "xp_booster_24h", Name: "XP Booster (24h)", CostSC: 80, Description: "+50% Duelist XP for 24 hours"},
-	{Code: "card_pack_standard", Name: "Card Pack (Standard)", CostSC: 150, Description: "5-card pack from the same farmable season pool"},
+	// Boosts & Time (Idle Essentials)
+	{Code: "instant_collect_2h", Name: "Time Warp (2h)", CostSC: 60, Category: "boosts", Icon: "⏩", Badge: "HOT", Description: "Instantly collects 2 hours of Duel Points, Dust, Shadow Essence & XP"},
+	{Code: "farm_speed_2x_1h", Name: "Farm Speed Boost (1h)", CostSC: 40, Category: "boosts", Icon: "⚡", Description: "2x offline farm speed for 1 hour"},
+	{Code: "farm_speed_2x_6h", Name: "Hyper Speed Boost (6h)", CostSC: 180, Category: "boosts", Icon: "🚀", Badge: "BEST VALUE", Description: "2x offline farm speed for 6 hours (save 60 SC)"},
+	{Code: "xp_booster_24h", Name: "XP Booster (24h)", CostSC: 80, Category: "boosts", Icon: "📈", Description: "+50% Duelist XP for 24 hours"},
+	{Code: "offline_extender_24h", Name: "Offline Extender (24h)", CostSC: 50, Category: "boosts", Icon: "⏳", Description: "Increases offline farm cap to 24 hours"},
+	{Code: "offline_extender_48h", Name: "Millennium Clock (48h)", CostSC: 120, Category: "boosts", Icon: "🕰️", Badge: "NEW", Description: "Increases offline farm cap to 48 hours"},
+
+	// Forging & Resources
+	{Code: "bundle_duelist_chest", Name: "Duelist Supply Chest", CostSC: 160, Category: "resources", Icon: "🧰", Badge: "POPULAR", Description: "+3,000 DP, +350 Card Dust & +10 Shadow Essence"},
+	{Code: "bundle_dp_2500", Name: "Duelist Coin Pouch", CostSC: 75, Category: "resources", Icon: "🪙", Description: "+2,500 Duel Points for boosters & tournaments"},
+	{Code: "bundle_dust_500", Name: "Arcane Dust Chest", CostSC: 45, Category: "resources", Icon: "✨", Description: "+500 Card Dust to craft tradeable cards"},
+	{Code: "bundle_essence_15", Name: "Shadow Essence Vial", CostSC: 55, Category: "resources", Icon: "🔮", Description: "+15 Shadow Essence for Foil Evolution"},
+
+	// Packs & Relics
+	{Code: "card_pack_standard", Name: "Standard Pack (5 Cards)", CostSC: 150, Category: "packs", Icon: "🎴", Description: "5 cards from the Season 1 farmable pool"},
+	{Code: "card_pack_triple", Name: "Triple Pack Combo (15)", CostSC: 400, Category: "packs", Icon: "🎁", Badge: "BEST VALUE", Description: "15 Season 1 cards — save 50 SC"},
+	{Code: "card_pack_foil", Name: "Premium Foil Pack (3)", CostSC: 220, Category: "packs", Icon: "🌟", Badge: "NEW", Description: "3 guaranteed Foil Lv.1 cards (+5% ATK)"},
 }
 
 var CatalogBundles = []SCBundle{
@@ -129,27 +143,103 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 	effectMsg := item.Description
 	switch item.Code {
 	case "offline_extender_24h":
-		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET offline_cap_hours = 24 WHERE account_id = $1 AND is_active = TRUE`, accountID)
+		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET offline_cap_hours = GREATEST(offline_cap_hours, 24) WHERE account_id = $1 AND is_active = TRUE`, accountID)
 		if err != nil {
 			return 0, "", err
 		}
 		if tag.RowsAffected() == 0 {
 			return 0, "", fmt.Errorf("deploy to an active farm zone before extending offline cap")
 		}
+		effectMsg = "Offline farm cap extended to 24h!"
+	case "offline_extender_48h":
+		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET offline_cap_hours = GREATEST(offline_cap_hours, 48) WHERE account_id = $1 AND is_active = TRUE`, accountID)
+		if err != nil {
+			return 0, "", err
+		}
+		if tag.RowsAffected() == 0 {
+			return 0, "", fmt.Errorf("deploy to an active farm zone before extending offline cap")
+		}
+		effectMsg = "Millennium Clock activated: offline farm cap extended to 48h!"
 	case "farm_speed_2x_1h":
-		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET speed_multiplier = 2.0, boost_expires_at = NOW() + INTERVAL '1 hour' WHERE account_id = $1 AND is_active = TRUE`, accountID)
+		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET speed_multiplier = 2.0, boost_expires_at = GREATEST(NOW(), COALESCE(boost_expires_at, NOW())) + INTERVAL '1 hour' WHERE account_id = $1 AND is_active = TRUE`, accountID)
 		if err != nil {
 			return 0, "", err
 		}
 		if tag.RowsAffected() == 0 {
 			return 0, "", fmt.Errorf("deploy to an active farm zone before activating 2x Farm Speed")
 		}
-	case "xp_booster_24h":
-		if _, err := tx.Exec(ctx, `UPDATE account_progression SET xp_boost_expires_at = NOW() + INTERVAL '24 hours', updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
+		effectMsg = "2x Farm Speed active (+1 hour)!"
+	case "farm_speed_2x_6h":
+		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET speed_multiplier = 2.0, boost_expires_at = GREATEST(NOW(), COALESCE(boost_expires_at, NOW())) + INTERVAL '6 hours' WHERE account_id = $1 AND is_active = TRUE`, accountID)
+		if err != nil {
 			return 0, "", err
 		}
-	case "card_pack_standard":
-		rows, err := tx.Query(ctx, `SELECT id FROM cards WHERE is_in_pool = TRUE ORDER BY RANDOM() LIMIT 5`)
+		if tag.RowsAffected() == 0 {
+			return 0, "", fmt.Errorf("deploy to an active farm zone before activating 2x Farm Speed")
+		}
+		effectMsg = "Hyper 2x Farm Speed active (+6 hours)!"
+	case "instant_collect_2h":
+		// Classic Idle "Time Warp" — instant 2h worth of resources scaled by VIP level!
+		var vipLvl int
+		_ = tx.QueryRow(ctx, `
+			SELECT CASE WHEN vip_expires_at IS NOT NULL AND vip_expires_at <= NOW() THEN 0 ELSE vip_level END
+			FROM player_vip WHERE account_id = $1`, accountID).Scan(&vipLvl)
+		mult := 1.0 + float64(vipLvl)*0.25
+		dpGain := int64(360.0 * mult)
+		dustGain := int64(30.0 * mult)
+		essGain := int64(2.0 * mult)
+		xpGain := int64(60.0 * mult)
+		if _, err := tx.Exec(ctx, `
+			UPDATE account_wallets SET duel_points = duel_points + $1, card_dust = card_dust + $2, shadow_essence = shadow_essence + $3, updated_at = NOW()
+			WHERE account_id = $4`, dpGain, dustGain, essGain, accountID); err != nil {
+			return 0, "", err
+		}
+		if _, err := tx.Exec(ctx, `
+			UPDATE account_progression SET duelist_xp = duelist_xp + $1, updated_at = NOW()
+			WHERE account_id = $2`, xpGain, accountID); err != nil {
+			return 0, "", err
+		}
+		effectMsg = fmt.Sprintf("⏩ Time Warp (2h): +%d DP, +%d Dust, +%d Ess., +%d XP!", dpGain, dustGain, essGain, xpGain)
+	case "xp_booster_24h":
+		if _, err := tx.Exec(ctx, `UPDATE account_progression SET xp_boost_expires_at = GREATEST(NOW(), COALESCE(xp_boost_expires_at, NOW())) + INTERVAL '24 hours', updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
+			return 0, "", err
+		}
+		effectMsg = "+50% Duelist XP Booster active (+24 hours)!"
+	case "bundle_duelist_chest":
+		if _, err := tx.Exec(ctx, `
+			UPDATE account_wallets SET duel_points = duel_points + 3000, card_dust = card_dust + 350, shadow_essence = shadow_essence + 10, updated_at = NOW()
+			WHERE account_id = $1`, accountID); err != nil {
+			return 0, "", err
+		}
+		effectMsg = "Opened Duelist Supply Chest: +3,000 DP, +350 Dust & +10 Shadow Essence!"
+	case "bundle_dp_2500":
+		if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + 2500, updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
+			return 0, "", err
+		}
+		effectMsg = "Claimed Duelist Coin Pouch: +2,500 DP!"
+	case "bundle_dust_500":
+		if _, err := tx.Exec(ctx, `UPDATE account_wallets SET card_dust = card_dust + 500, updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
+			return 0, "", err
+		}
+		effectMsg = "Opened Arcane Dust Chest: +500 Card Dust!"
+	case "bundle_essence_15":
+		if _, err := tx.Exec(ctx, `UPDATE account_wallets SET shadow_essence = shadow_essence + 15, updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
+			return 0, "", err
+		}
+		effectMsg = "Claimed Shadow Essence Vial: +15 Shadow Essence!"
+	case "card_pack_standard", "card_pack_triple", "card_pack_foil":
+		pullCount := 5
+		foilLvl := 0
+		label := "Standard Pack"
+		if item.Code == "card_pack_triple" {
+			pullCount = 15
+			label = "Triple Pack Combo"
+		} else if item.Code == "card_pack_foil" {
+			pullCount = 3
+			foilLvl = 1
+			label = "Premium Foil Pack"
+		}
+		rows, err := tx.Query(ctx, `SELECT id FROM cards WHERE is_in_pool = TRUE ORDER BY RANDOM() LIMIT $1`, pullCount)
 		if err != nil {
 			return 0, "", err
 		}
@@ -162,17 +252,21 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 		}
 		rows.Close()
 		for _, cid := range pulledIDs {
-			tag, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, cid)
+			tag, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND foil_level = $3 AND is_tradeable = TRUE`, accountID, cid, foilLvl)
 			if err != nil {
 				return 0, "", err
 			}
 			if tag.RowsAffected() == 0 {
-				if _, err := tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, 1, TRUE)`, accountID, cid); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable) VALUES ($1, $2, 1, $3, TRUE)`, accountID, cid, foilLvl); err != nil {
 					return 0, "", err
 				}
 			}
 		}
-		effectMsg = fmt.Sprintf("Opened Standard Pack: +%d Season 1 cards added to your Vault!", len(pulledIDs))
+		if foilLvl > 0 {
+			effectMsg = fmt.Sprintf("Opened %s: +%d guaranteed Foil Lv.1 cards added to your Vault!", label, len(pulledIDs))
+		} else {
+			effectMsg = fmt.Sprintf("Opened %s: +%d Season 1 cards added to your Vault!", label, len(pulledIDs))
+		}
 	}
 
 	if _, err := tx.Exec(ctx, `

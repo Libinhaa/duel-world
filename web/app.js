@@ -2799,32 +2799,88 @@ async function loadStorePacks() {
 }
 
 let scMarketCurrency = ((window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase().startsWith('pt')) ? 'BRL' : 'USD';
+let activeShopTab = 'all';
 
 async function loadStore() {
   window.VIPHub?.loadVIP();
   loadStorePacks();
   const [cat, pass] = await Promise.all([api('/store/catalog'), api('/pass/status')]);
+  const scChip = document.getElementById('shopSCChip');
+  const hudSC = document.getElementById('hudSC');
+  if (scChip && hudSC) scChip.textContent = `💎 ${hudSC.textContent} SC`;
   document.getElementById('duelPassBox').innerHTML = `Season ${pass.season} • Active Tier: <strong style="color:var(--gold-bright)">${escapeHtml(pass.tier.toUpperCase())}</strong> • Level ${pass.tier_reached}`;
-  const box = document.getElementById('storeItemsList');
-  box.innerHTML = '';
-  cat.pay_to_fast_items.forEach(item => {
-    const div = document.createElement('div');
-    div.className = 'list-item';
-    div.innerHTML = `<div><strong>${escapeHtml(item.name)}</strong><div class="muted">${escapeHtml(item.description)}</div></div><button class="btn-cyan sm">${item.cost_sc} SC</button>`;
-    div.querySelector('button').onclick = async (e) => {
-      const ok = await dwConfirm({
-        title: item.name,
-        message: `Spend ${item.cost_sc} Soul Crystals on ${item.name}?`,
-        okLabel: `Spend ${item.cost_sc} SC`,
-      });
-      if (!ok) return;
-      await withBtnLoading(e.currentTarget, async () => {
-        try { const r = await api('/store/spend', 'POST', { item_code: item.code }); toast(r.effect || `Used ${item.name}! (${r.soul_crystals} SC left)`); refreshHUD(); }
-        catch (err) { toast(err.message); }
-      });
+
+  const allItems = cat.pay_to_fast_items || [];
+  const catColors = { boosts: '#38bdf8', resources: '#f4d27a', packs: '#c084fc' };
+
+  const renderShopItems = () => {
+    const filtered = (activeShopTab === 'boosts' || activeShopTab === 'resources' || activeShopTab === 'packs')
+      ? allItems.filter(it => it.category === activeShopTab)
+      : allItems;
+    const countPill = document.getElementById('shopItemsCountPill');
+    if (countPill) countPill.textContent = `${filtered.length} itens`;
+    const box = document.getElementById('storeItemsList');
+    if (!box) return;
+    box.innerHTML = '';
+    filtered.forEach(item => {
+      const accent = catColors[item.category] || '#f4d27a';
+      const div = document.createElement('div');
+      div.style.cssText = `position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:14px;border-radius:12px;background:radial-gradient(circle at top right,${accent}1f,rgba(15,12,8,0.96) 65%);border:1px solid ${accent}55;box-shadow:0 8px 22px rgba(0,0,0,0.45);`;
+      const badgeHtml = item.badge
+        ? `<span style="position:absolute;top:10px;right:10px;font-size:0.65rem;font-weight:800;padding:2px 7px;border-radius:999px;background:${accent};color:#0e0a05;letter-spacing:.05em;">${escapeHtml(item.badge)}</span>`
+        : '';
+      div.innerHTML = `
+        ${badgeHtml}
+        <div>
+          <div style="width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.45rem;background:${accent}22;border:1px solid ${accent}66;margin-bottom:8px;">${escapeHtml(item.icon || '🎁')}</div>
+          <strong style="color:#fff;font-size:0.94rem;display:block;padding-right:52px;">${escapeHtml(item.name)}</strong>
+          <div class="muted" style="font-size:0.78rem;line-height:1.4;margin-top:4px;">${escapeHtml(item.description)}</div>
+        </div>
+        <button class="btn-gold full sm" style="margin-top:4px;">💎 ${item.cost_sc} SC</button>
+      `;
+      div.querySelector('button').onclick = async (e) => {
+        const ok = await dwConfirm({
+          title: item.name,
+          message: `Spend ${item.cost_sc} Soul Crystals on ${item.name}?`,
+          okLabel: `Spend ${item.cost_sc} SC`,
+        });
+        if (!ok) return;
+        await withBtnLoading(e.currentTarget, async () => {
+          try {
+            const r = await api('/store/spend', 'POST', { item_code: item.code });
+            toast(r.effect || `Used ${item.name}! (${r.soul_crystals} SC left)`);
+            await refreshHUD();
+            if (scChip && document.getElementById('hudSC')) scChip.textContent = `💎 ${document.getElementById('hudSC').textContent} SC`;
+            window.OfflineFarmUI?.refresh?.();
+          } catch (err) { toast(err.message); }
+        });
+      };
+      box.appendChild(div);
+    });
+  };
+
+  const applyShopSectionVisibility = () => {
+    const showItems = activeShopTab === 'all' || activeShopTab === 'boosts' || activeShopTab === 'resources' || activeShopTab === 'packs';
+    const showPacks = activeShopTab === 'all' || activeShopTab === 'packs';
+    const showVip = activeShopTab === 'all' || activeShopTab === 'vip';
+    const showBundles = activeShopTab === 'all' || activeShopTab === 'bundles';
+    document.getElementById('shopSecItems')?.classList.toggle('hidden', !showItems);
+    document.getElementById('shopSecPacks')?.classList.toggle('hidden', !showPacks);
+    document.getElementById('shopSecVip')?.classList.toggle('hidden', !showVip);
+    document.getElementById('shopSecBundles')?.classList.toggle('hidden', !showBundles);
+    document.querySelectorAll('#shopFilterTabs [data-shop-tab]').forEach(btn => {
+      btn.className = btn.dataset.shopTab === activeShopTab ? 'btn-gold sm' : 'btn-ghost sm';
+    });
+    renderShopItems();
+  };
+
+  document.querySelectorAll('#shopFilterTabs [data-shop-tab]').forEach(btn => {
+    btn.onclick = () => {
+      activeShopTab = btn.dataset.shopTab;
+      applyShopSectionVisibility();
     };
-    box.appendChild(div);
   });
+  applyShopSectionVisibility();
 
   const renderBundles = () => {
     const bBRL = document.getElementById('scMktBRL');
@@ -2840,15 +2896,26 @@ async function loadStore() {
     const bBox = document.getElementById('scBundlesList');
     if (!bBox) return;
     bBox.innerHTML = '';
-    (cat.sc_bundles || []).forEach(b => {
+    (cat.sc_bundles || []).forEach((b, idx) => {
       const isBR = scMarketCurrency === 'BRL';
       const priceLabel = isBR
         ? `R$ ${((b.price_brl_cents || Math.round(b.price_usd_cents * 5)) / 100).toFixed(2).replace('.', ',')}`
         : `$${(b.price_usd_cents / 100).toFixed(2)}`;
       const methodsTxt = isBR ? 'Pix • Cartão' : 'Card • PayPal';
+      const isBest = idx === (cat.sc_bundles.length - 1);
       const div = document.createElement('div');
-      div.className = 'list-item';
-      div.innerHTML = `<div><strong>${escapeHtml(b.name)}</strong> <span class="pve-pill">${methodsTxt}</span><div class="muted">${b.soul_crystals} SC${b.bonus_sc ? ` + ${b.bonus_sc} Bonus SC` : ''}</div></div><button class="btn-gold sm">${priceLabel}</button>`;
+      div.style.cssText = `position:relative;display:flex;flex-direction:column;justify-content:space-between;gap:10px;padding:16px;text-align:center;border-radius:12px;background:radial-gradient(circle at top,rgba(56,189,248,0.18),rgba(13,11,8,0.96) 68%);border:1px solid ${isBest ? '#f4d27a' : 'rgba(56,189,248,0.45)'};box-shadow:0 8px 24px rgba(0,0,0,0.45);`;
+      div.innerHTML = `
+        ${isBest ? '<span style="position:absolute;top:9px;right:9px;font-size:0.64rem;font-weight:800;padding:2px 7px;border-radius:999px;background:#f4d27a;color:#120d05;">BEST VALUE</span>' : ''}
+        <div>
+          <div style="font-size:1.7rem;margin-bottom:4px;">💎</div>
+          <strong style="color:#fff;font-size:0.95rem;">${escapeHtml(b.name)}</strong>
+          <div style="font-size:1.18rem;font-weight:800;color:var(--gold-bright);margin:6px 0 2px;">${b.soul_crystals.toLocaleString()} SC</div>
+          ${b.bonus_sc ? `<div style="font-size:0.78rem;color:#4ade80;font-weight:700;">+${b.bonus_sc} Bônus SC</div>` : `<div class="muted" style="font-size:0.76rem;">&nbsp;</div>`}
+          <div class="muted" style="font-size:0.72rem;margin-top:4px;">${methodsTxt}</div>
+        </div>
+        <button class="btn-gold full sm">${priceLabel}</button>
+      `;
       div.querySelector('button').onclick = async (e) => {
         const ok = await dwConfirm({
           title: b.name,

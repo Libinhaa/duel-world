@@ -4,12 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>⚔️ DUEL WORLD — Yu-Gi-Oh! Idle Auto-Duel TCG</title>
-  <link rel="icon" type="image/jpeg" href="assets/app-icon.jpg?v=20261222i" />
-  <link rel="apple-touch-icon" href="assets/app-icon.jpg?v=20261222i" />
+  <link rel="icon" type="image/jpeg" href="assets/app-icon.jpg?v=20261222j" />
+  <link rel="apple-touch-icon" href="assets/app-icon.jpg?v=20261222j" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;800;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spectral+SC:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261222i" />
+  <link rel="stylesheet" href="styles.css?v=20261222j" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -1235,51 +1235,73 @@
 
         <!-- TAB 8: STORE, VIP AUTO-FARM & DUEL PASS -->
         <section id="tab-store" class="tab-panel">
-          <div class="chamfer-panel" style="margin-bottom:18px;">
-            <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+          <div class="chamfer-panel shop-hero" style="margin-bottom:16px;background:linear-gradient(135deg,rgba(244,210,122,0.16),rgba(16,13,9,0.96) 55%,rgba(56,189,248,0.12));border:1px solid rgba(244,210,122,0.45);">
+            <div class="row-between" style="flex-wrap:wrap;gap:12px;">
               <div>
-                <h2 class="panel-title" style="margin:0;">👑 VIP MEMBERSHIP</h2>
-                <div class="muted" style="font-size:0.78rem;margin-top:3px;">Activate or extend timed VIP access (7 / 30 / 90 Days) for Farm Speed, Offline Cap, DP &amp; Drop bonuses.</div>
+                <div class="mode-kicker" style="color:var(--gold);">GRAND EMPORIUM</div>
+                <h2 class="panel-title" style="margin:2px 0 4px;font-size:1.35rem;">🛒 LOJA DO DUELISTA</h2>
+                <div class="muted" style="font-size:0.82rem;">Boosts de Farm, Saltos Temporais, Pacotes Foil, Recursos de Forja, VIP &amp; Passe da Temporada.</div>
               </div>
-              <div class="btn-row">
-                <button class="btn-cyan sm" id="vipDailyClaimBtn">🎁 Daily Claim</button>
+              <div class="btn-row" style="gap:10px;flex-wrap:wrap;align-items:center;">
+                <span class="pve-pill hot" id="shopSCChip" style="font-size:0.88rem;padding:6px 12px;">💎 0 SC</span>
+                <button class="btn-gold" id="dailyBonusBtn">🎁 RESGATAR +15 SC GRÁTIS</button>
               </div>
             </div>
-            <div id="vipStatusBox" class="status-box" style="margin-bottom:12px;">Loading VIP status...</div>
-            <div id="vipTiersGrid" class="vip-tiers-grid"></div>
+            <div class="btn-row" id="shopFilterTabs" style="margin-top:14px;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-gold sm" data-shop-tab="all">✨ Tudo</button>
+              <button type="button" class="btn-ghost sm" data-shop-tab="boosts">⚡ Boosts &amp; Tempo</button>
+              <button type="button" class="btn-ghost sm" data-shop-tab="resources">🔨 Forja &amp; Recursos</button>
+              <button type="button" class="btn-ghost sm" data-shop-tab="packs">🎴 Boosters</button>
+              <button type="button" class="btn-ghost sm" data-shop-tab="vip">👑 VIP &amp; Passe</button>
+              <button type="button" class="btn-ghost sm" data-shop-tab="bundles">💎 Cristais</button>
+            </div>
           </div>
 
-          <div class="chamfer-panel" style="margin-bottom:18px;">
+          <div id="shopSecItems" class="chamfer-panel" style="margin-bottom:16px;">
+            <div class="row-between" style="margin-bottom:12px;flex-wrap:wrap;gap:8px;">
+              <h2 class="panel-title" style="margin:0;">💎 ITENS &amp; BÔNUS ESPECIAIS</h2>
+              <span class="pve-pill" id="shopItemsCountPill">13 itens</span>
+            </div>
+            <div id="storeItemsList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:12px;"></div>
+          </div>
+
+          <div id="shopSecPacks" class="chamfer-panel" style="margin-bottom:16px;">
             <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:10px;">
-              <h2 class="panel-title" style="margin:0;">🎴 BOOSTER PACKS</h2>
+              <h2 class="panel-title" style="margin:0;">🎴 BOOSTER PACKS OFICIAIS</h2>
               <span class="pve-pill hot">Season 1 • LOB–IOC</span>
             </div>
             <div id="storePacksGrid" class="editions-grid"></div>
           </div>
 
-          <div class="grid-2">
-            <div class="chamfer-panel">
-              <h2 class="panel-title">💎 SOUL CRYSTAL SHOP</h2>
-              <button class="btn-gold full" id="dailyBonusBtn" style="margin-bottom:14px;">🎁 CLAIM DAILY +15 SOUL CRYSTALS</button>
-              <div id="storeItemsList" class="stack"></div>
-            </div>
-            <div class="chamfer-panel">
-              <h2 class="panel-title">🎫 SEASONAL DUEL PASS</h2>
-              <div id="duelPassBox" class="status-box">Loading Duel Pass...</div>
-              <div class="btn-row" style="margin-top:12px;">
-                <button class="btn-gold" id="subGoldPassBtn">Activate Gold Pass (+500 SC)</button>
-                <button class="btn-cyan" id="subShadowPassBtn">Activate Shadow Pass (+1000 SC)</button>
+          <div id="shopSecVip" class="chamfer-panel" style="margin-bottom:16px;">
+            <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-bottom:10px;">
+              <div>
+                <h2 class="panel-title" style="margin:0;">👑 VIP POR TEMPO &amp; PASSE</h2>
+                <div class="muted" style="font-size:0.78rem;margin-top:3px;">Ative ou estenda VIP (7 / 30 / 90 dias) para velocidade de farm, limite offline, bônus de DP e drop.</div>
               </div>
-              <hr />
-              <div class="row-between" style="flex-wrap:wrap;gap:8px;margin-bottom:8px;">
-                <h3 class="cinzel" style="font-size:0.95rem;color:var(--gold);margin:0;">💎 SOUL CRYSTAL BUNDLES</h3>
-                <div class="btn-row" id="scMarketToggle">
-                  <button type="button" class="btn-ghost sm" data-mkt="BRL" id="scMktBRL">🇧🇷 BRL • Pix</button>
-                  <button type="button" class="btn-ghost sm" data-mkt="USD" id="scMktUSD">🌐 USD • Card</button>
-                </div>
-              </div>
-              <div id="scBundlesList" class="stack"></div>
+              <button class="btn-cyan sm" id="vipDailyClaimBtn">🎁 Daily Claim</button>
             </div>
+            <div id="vipStatusBox" class="status-box" style="margin-bottom:12px;">Loading VIP status...</div>
+            <div id="vipTiersGrid" class="vip-tiers-grid" style="margin-bottom:16px;"></div>
+            <hr />
+            <div class="row-between" style="flex-wrap:wrap;gap:10px;margin-top:12px;">
+              <div id="duelPassBox" class="status-box" style="flex:1;min-width:220px;">Loading Duel Pass...</div>
+              <div class="btn-row">
+                <button class="btn-gold" id="subGoldPassBtn">Passe Ouro (+500 SC)</button>
+                <button class="btn-cyan" id="subShadowPassBtn">Passe Sombrio (+1000 SC)</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="shopSecBundles" class="chamfer-panel">
+            <div class="row-between" style="flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+              <h2 class="panel-title" style="margin:0;">💎 PACOTES DE SOUL CRYSTALS</h2>
+              <div class="btn-row" id="scMarketToggle">
+                <button type="button" class="btn-ghost sm" data-mkt="BRL" id="scMktBRL">🇧🇷 BRL • Pix</button>
+                <button type="button" class="btn-ghost sm" data-mkt="USD" id="scMktUSD">🌐 USD • Card</button>
+              </div>
+            </div>
+            <div id="scBundlesList" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;"></div>
           </div>
         </section>
       </main>
@@ -1559,7 +1581,7 @@
       <div class="row-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:8px;">
           <h3 id="changelogTitle" class="panel-title" style="margin:0;">📜 PATCH NOTES &amp; CHANGELOG</h3>
-          <span class="pve-pill hot" id="changelogVerBadge">v20261222i</span>
+          <span class="pve-pill hot" id="changelogVerBadge">v20261222j</span>
         </div>
         <div class="btn-row" style="gap:6px;">
           <button type="button" class="btn-gold sm" id="changelogHardRefreshBtn">🔄 Hard Refresh</button>
@@ -1570,20 +1592,20 @@
     </div>
   </div>
 
-  <script src="i18n.js?v=20261222i"></script>
-  <script src="fx.js?v=20261222i"></script>
-  <script src="app.js?v=20261222i"></script>
-  <script src="deckmgr.js?v=20261222i"></script>
-  <script src="pve.js?v=20261222i"></script>
-  <script src="vip.js?v=20261222i"></script>
-  <script src="livepvp.js?v=20261222i"></script>
-  <script src="social.js?v=20261222i"></script>
-  <script src="tournaments.js?v=20261222i"></script>
-  <script src="updates.js?v=20261222i"></script>
-  <script src="tutorial.js?v=20261222i"></script>
-  <script src="arena_controls.js?v=20261222i"></script>
-  <script src="timers.js?v=20261222i"></script>
-  <script src="floating_duel.js?v=20261222i"></script>
-  <script src="offline_farm_ui.js?v=20261222i"></script>
+  <script src="i18n.js?v=20261222j"></script>
+  <script src="fx.js?v=20261222j"></script>
+  <script src="app.js?v=20261222j"></script>
+  <script src="deckmgr.js?v=20261222j"></script>
+  <script src="pve.js?v=20261222j"></script>
+  <script src="vip.js?v=20261222j"></script>
+  <script src="livepvp.js?v=20261222j"></script>
+  <script src="social.js?v=20261222j"></script>
+  <script src="tournaments.js?v=20261222j"></script>
+  <script src="updates.js?v=20261222j"></script>
+  <script src="tutorial.js?v=20261222j"></script>
+  <script src="arena_controls.js?v=20261222j"></script>
+  <script src="timers.js?v=20261222j"></script>
+  <script src="floating_duel.js?v=20261222j"></script>
+  <script src="offline_farm_ui.js?v=20261222j"></script>
 </body>
 </html>

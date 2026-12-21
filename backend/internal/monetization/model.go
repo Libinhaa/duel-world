@@ -7,6 +7,9 @@ type StoreItem struct {
 	Name        string `json:"name"`
 	CostSC      int    `json:"cost_sc"`
 	Description string `json:"description"`
+	Category    string `json:"category"` // "boosts" | "resources" | "packs"
+	Icon        string `json:"icon"`
+	Badge       string `json:"badge,omitempty"`
 }
 
 type SCBundle struct {
