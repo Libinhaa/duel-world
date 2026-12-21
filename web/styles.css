@@ -3255,8 +3255,8 @@ html, body {
 /* ---------- ORNATE DUEL ARENA PLAYMAT & LP PLATES ---------- */
 .duel-stage {
   background:
-    linear-gradient(180deg, rgba(10, 8, 6, 0.34) 0%, rgba(12, 9, 6, 0.24) 50%, rgba(10, 8, 6, 0.44) 100%),
-    url('assets/arena-playmat.jpg') center/cover no-repeat !important;
+    linear-gradient(180deg, rgba(10, 8, 6, 0.22) 0%, rgba(12, 9, 6, 0.14) 50%, rgba(10, 8, 6, 0.30) 100%),
+    url('assets/arena-playmat.jpg?v=20261224n') center/cover no-repeat !important;
   border: 2px solid #9d7329 !important;
   outline: 1px solid rgba(15, 11, 6, 0.95);
   outline-offset: -4px;
