@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222r",
+			"version":    "20261222s",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222s",
+					"date":    "2026-12-21",
+					"title":   "Stop Looping Finished Duel IDs",
+					"items": []string{
+						"When a duel has already ended on the server (e.g. after a restart or auto-resume), the client now cleanly clears manualState, stops AUTO, refreshes HUD, and shows a friendly message instead of retrying the dead duel_id",
+					},
+				},
 				{
 					"version": "20261222r",
 					"date":    "2026-12-21",

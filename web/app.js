@@ -1676,6 +1676,19 @@ async function runManualAutoStep() {
           }
           return;
         }
+        // Duel already finished/expired on server — stop looping dead duel_id cleanly!
+        manualState = null;
+        setManualAutoMode(false, true, false);
+        setMatchPaused(false);
+        document.getElementById('manualHandTray')?.classList.add('hidden');
+        if (typeof refreshHUD === 'function') refreshHUD();
+        const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+        toast(lang.startsWith('pt')
+          ? 'ℹ️ Duelo encerrado no servidor! Clique em Iniciar Duelo para começar outro.'
+          : (lang.startsWith('es')
+            ? 'ℹ️ ¡Duelo finalizado en el servidor! Inicia otro duelo.'
+            : 'ℹ️ Duel ended on server! Start a new duel to continue.'));
+        return;
       } catch (_) {}
     }
     playSFX('error');
