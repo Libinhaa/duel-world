@@ -186,9 +186,20 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223e",
+			"version":    "20261223f",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223f",
+					"date":    "2026-12-21",
+					"title":   "Mercado Pago Pix & PayPal Orders v2 Payment Gateways",
+					"items": []string{
+						"Added migration 035_order_payment_gateways storing provider, pix_qr_base64, approve_url & external_payment_id",
+						"Added Mercado Pago Pix adapter (/v1/payments) with X-Idempotency-Key & verified webhook POST /api/v1/webhooks/mercadopago",
+						"Added PayPal Orders v2 adapter (/v2/checkout/orders) with NO_SHIPPING & webhook POST /api/v1/webhooks/paypal",
+						"Added real Pix QR Code image display, PayPal approval button & 4s auto-polling in Store Order modal",
+					},
+				},
 				{
 					"version": "20261223e",
 					"date":    "2026-12-21",
@@ -1069,8 +1080,10 @@ func main() {
 	p.Post("/pass/subscribe",      monH.SubscribeDuelPass)
 	p.Get("/quests/daily",         monH.GetDailyQuests)
 	p.Post("/quests/:id/claim",    monH.ClaimDailyQuest)
-	p.Post("/stripe/checkout",     monH.CreateStripeCheckout)
-	api.Post("/stripe/webhook",    monH.StripeWebhook)
+	p.Post("/stripe/checkout",          monH.CreateStripeCheckout)
+	api.Post("/stripe/webhook",         monH.StripeWebhook)
+	api.Post("/webhooks/mercadopago",   monH.MercadoPagoWebhook)
+	api.Post("/webhooks/paypal",        monH.PayPalWebhook)
 
 	bgCtx, stopBg := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stopBg()

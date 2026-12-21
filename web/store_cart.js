@@ -5,6 +5,43 @@
   let activeTab = 'cart'; // 'cart' | 'order' | 'orders'
   let activeOrder = null;
   let ordersCache = [];
+  let pollTimer = null;
+
+  function stopPolling() {
+    if (pollTimer) {
+      clearInterval(pollTimer);
+      pollTimer = null;
+    }
+  }
+
+  function startPollingOrder(orderId) {
+    stopPolling();
+    if (!orderId) return;
+    pollTimer = setInterval(async () => {
+      const m = document.getElementById('dwCartModal');
+      if (!m || m.classList.contains('hidden') || activeTab !== 'order' || !activeOrder || activeOrder.id !== orderId) {
+        stopPolling();
+        return;
+      }
+      if (activeOrder.status !== 'awaiting_payment') {
+        stopPolling();
+        return;
+      }
+      try {
+        const res = await api(`/store/orders/${orderId}`);
+        if (res.order && res.order.status !== activeOrder.status) {
+          activeOrder = res.order;
+          if (activeOrder.status === 'delivered') {
+            stopPolling();
+            if (typeof refreshHUD === 'function') await refreshHUD();
+            if (typeof playSFX === 'function') playSFX('victory');
+            toast(L('Payment confirmed & Soul Crystals delivered!', 'Pagamento confirmado e Soul Crystals entregues!', '¡Pago confirmado y cristales entregados!'));
+          }
+          render();
+        }
+      } catch (_) {}
+    }, 4000);
+  }
 
   function lang() {
     const l = (window.DW_I18N && window.DW_I18N.getLang ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'pt-BR').toLowerCase();
@@ -320,6 +357,7 @@
   }
 
   function close() {
+    stopPolling();
     document.getElementById('dwCartModal')?.classList.add('hidden');
   }
 
@@ -463,14 +501,23 @@
         </div>
       `;
     } else if (st === 'awaiting_payment') {
+      startPollingOrder(o.id);
       actionArea = `
         ${o.pix_code ? `
           <div class="dw-pix-box">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
-              <strong style="color:#7dd3fc;">💠 Pix Copia e Cola</strong>
+              <strong style="color:#7dd3fc;">💠 Pix ${o.provider === 'mercadopago' ? '(Mercado Pago)' : '(Copia e Cola)'}</strong>
               <button type="button" class="btn-cyan sm" id="dwCopyPixBtn">📋 ${L('Copy Pix Code', 'Copiar Código Pix', 'Copiar Pix')}</button>
             </div>
+            ${o.pix_qr_base64 ? `<div style="text-align:center;margin:10px 0;"><img src="data:image/png;base64,${escapeHtml(o.pix_qr_base64)}" alt="Pix QR Code" style="width:180px;height:180px;border-radius:10px;background:#fff;padding:6px;box-shadow:0 6px 20px rgba(0,0,0,0.4);" /></div>` : ''}
             <div class="dw-pix-code">${escapeHtml(o.pix_code)}</div>
+            <div class="muted" style="font-size:0.71rem;margin-top:6px;">🔄 ${L('Checking automatically every 4s for payment confirmation...', 'Verificando confirmação automaticamente a cada 4s...', 'Verificando confirmación automáticamente...')}</div>
+          </div>
+        ` : o.approve_url ? `
+          <div class="dw-pix-box" style="text-align:center;">
+            <strong style="color:#7dd3fc;display:block;margin-bottom:8px;">🌍 PayPal Checkout (${escapeHtml(o.currency)})</strong>
+            <a href="${escapeHtml(o.approve_url)}" target="_blank" rel="noopener noreferrer" class="btn-gold sm" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:9px 18px;">💳 ${L('Pay Now with PayPal →', 'Pagar com PayPal →', 'Pagar con PayPal →')}</a>
+            <div class="muted" style="font-size:0.71rem;margin-top:8px;">🔄 ${L('Checking automatically every 4s for confirmation...', 'Aguardando confirmação do PayPal (verificação a cada 4s)...', 'Esperando confirmación de PayPal...')}</div>
           </div>
         ` : `<div class="muted" style="font-size:0.8rem;">💳 ${L('Payment reference:', 'Referência de pagamento:', 'Referencia:')} <code>${escapeHtml(o.payment_ref)}</code></div>`}
         <div class="btn-row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:8px;">

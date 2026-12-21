@@ -57,13 +57,17 @@ type StoreOrder struct {
 	OrderNumber   string            `json:"order_number"`
 	AccountID     string            `json:"account_id"`
 	Status        string            `json:"status"`
-	Currency      string            `json:"currency"`
-	PaymentMethod string            `json:"payment_method"`
-	TotalCents    int64             `json:"total_cents"`
-	TotalSC       int               `json:"total_sc"`
-	PaymentRef    string            `json:"payment_ref"`
-	PixCode       string            `json:"pix_code,omitempty"`
-	Notes         string            `json:"notes,omitempty"`
+	Currency          string            `json:"currency"`
+	PaymentMethod     string            `json:"payment_method"`
+	Provider          string            `json:"provider,omitempty"`
+	TotalCents        int64             `json:"total_cents"`
+	TotalSC           int               `json:"total_sc"`
+	PaymentRef        string            `json:"payment_ref"`
+	ExternalPaymentID string            `json:"external_payment_id,omitempty"`
+	PixCode           string            `json:"pix_code,omitempty"`
+	PixQRBase64       string            `json:"pix_qr_base64,omitempty"`
+	ApproveURL        string            `json:"approve_url,omitempty"`
+	Notes             string            `json:"notes,omitempty"`
 	CreatedAt     time.Time         `json:"created_at"`
 	PaidAt        *time.Time        `json:"paid_at,omitempty"`
 	DeliveredAt   *time.Time        `json:"delivered_at,omitempty"`
@@ -246,13 +250,13 @@ func (s *Service) logOrderEvent(ctx context.Context, tx pgx.Tx, orderID, eventTy
 func (s *Service) loadOrderFull(ctx context.Context, accountID, orderID string) (*StoreOrder, error) {
 	var o StoreOrder
 	err := s.db.QueryRow(ctx, `
-		SELECT id::text, order_number, account_id::text, status, currency, payment_method,
-		       total_cents, total_sc, payment_ref, pix_code, notes,
+		SELECT id::text, order_number, account_id::text, status, currency, payment_method, provider,
+		       total_cents, total_sc, payment_ref, external_payment_id, pix_code, pix_qr_base64, approve_url, notes,
 		       created_at, paid_at, delivered_at, updated_at
 		FROM store_orders
 		WHERE id = $1::uuid AND account_id = $2::uuid`, orderID, accountID,
-	).Scan(&o.ID, &o.OrderNumber, &o.AccountID, &o.Status, &o.Currency, &o.PaymentMethod,
-		&o.TotalCents, &o.TotalSC, &o.PaymentRef, &o.PixCode, &o.Notes,
+	).Scan(&o.ID, &o.OrderNumber, &o.AccountID, &o.Status, &o.Currency, &o.PaymentMethod, &o.Provider,
+		&o.TotalCents, &o.TotalSC, &o.PaymentRef, &o.ExternalPaymentID, &o.PixCode, &o.PixQRBase64, &o.ApproveURL, &o.Notes,
 		&o.CreatedAt, &o.PaidAt, &o.DeliveredAt, &o.UpdatedAt)
 	if err != nil {
 		return nil, fmt.Errorf("order not found")
@@ -564,23 +568,57 @@ func (s *Service) PayOrder(ctx context.Context, accountID, orderID, methodOverri
 		return o, bal, err
 	}
 
-	// Real-money BRL / USD order -> awaiting_payment
+	// Real-money BRL / USD order -> Mercado Pago Pix / PayPal Orders v2 (or sandbox fallback)
 	m := strings.ToLower(strings.TrimSpace(methodOverride))
 	if m == "pix" || m == "card" || m == "paypal" {
 		method = m
 	}
+	provider := "sandbox"
 	payRef := fmt.Sprintf("pay_%s_%s", method, uuid.New().String()[:10])
+	extPayID := ""
 	pixCode := ""
+	pixQR := ""
+	approveURL := ""
+
 	if currency == "BRL" && method == "pix" {
-		pixCode = buildPixCode(orderNum, totalCents)
+		if mpAccessToken() != "" {
+			var payerEmail string
+			_ = tx.QueryRow(ctx, `SELECT email FROM accounts WHERE id = $1::uuid`, accountID).Scan(&payerEmail)
+			mpRes, mpErr := createMercadoPagoPix(ctx, orderID, orderNum, payerEmail, totalCents)
+			if mpErr != nil {
+				return nil, 0, fmt.Errorf("failed to create Mercado Pago Pix: %w", mpErr)
+			}
+			provider = "mercadopago"
+			extPayID = mpRes.PaymentID
+			payRef = "mp_" + mpRes.PaymentID
+			pixCode = mpRes.QRCode
+			pixQR = mpRes.QRCodeBase64
+		} else {
+			pixCode = buildPixCode(orderNum, totalCents)
+		}
+	} else if method == "paypal" || (currency == "USD" && paypalClientID() != "" && paypalClientSecret() != "") {
+		if paypalClientID() != "" && paypalClientSecret() != "" {
+			ppRes, ppErr := createPayPalOrder(ctx, orderID, orderNum, currency, totalCents)
+			if ppErr != nil {
+				return nil, 0, fmt.Errorf("failed to create PayPal order: %w", ppErr)
+			}
+			provider = "paypal"
+			extPayID = ppRes.OrderID
+			payRef = "pp_" + ppRes.OrderID
+			approveURL = ppRes.ApproveURL
+		}
 	}
+
 	if _, err := tx.Exec(ctx, `
 		UPDATE store_orders
-		SET status = 'awaiting_payment', payment_method = $1, payment_ref = $2, pix_code = $3, updated_at = NOW()
-		WHERE id = $4::uuid`, method, payRef, pixCode, orderID); err != nil {
+		SET status = 'awaiting_payment', payment_method = $1, provider = $2,
+		    payment_ref = $3, external_payment_id = $4, pix_code = $5, pix_qr_base64 = $6,
+		    approve_url = $7, updated_at = NOW()
+		WHERE id = $8::uuid`, method, provider, payRef, extPayID, pixCode, pixQR, approveURL, orderID); err != nil {
 		return nil, 0, err
 	}
-	if err := s.logOrderEvent(ctx, tx, orderID, "payment_initiated", fmt.Sprintf("Payment initiated via %s (%s). Awaiting confirmation.", strings.ToUpper(method), payRef)); err != nil {
+	if err := s.logOrderEvent(ctx, tx, orderID, "payment_initiated",
+		fmt.Sprintf("Payment initiated via %s / %s (%s). Awaiting confirmation.", strings.ToUpper(provider), strings.ToUpper(method), payRef)); err != nil {
 		return nil, 0, err
 	}
 	if err := tx.Commit(ctx); err != nil {
@@ -595,101 +633,11 @@ func (s *Service) ConfirmOrderPayment(ctx context.Context, accountID, orderID st
 	if !isSandboxEnv() {
 		return nil, 0, fmt.Errorf("payment confirmation in production requires gateway webhook verification")
 	}
-
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer tx.Rollback(ctx)
-
-	var orderNum, status, currency, payRef string
-	err = tx.QueryRow(ctx, `
-		SELECT order_number, status, currency, payment_ref
-		FROM store_orders
-		WHERE id = $1::uuid AND account_id = $2::uuid FOR UPDATE`, orderID, accountID,
-	).Scan(&orderNum, &status, &currency, &payRef)
-	if err != nil {
+	var owner string
+	if err := s.db.QueryRow(ctx, `SELECT account_id::text FROM store_orders WHERE id = $1::uuid`, orderID).Scan(&owner); err != nil || owner != accountID {
 		return nil, 0, fmt.Errorf("order not found")
 	}
-	if status == "delivered" {
-		return nil, 0, fmt.Errorf("order %s is already delivered", orderNum)
-	}
-	if status == "cancelled" {
-		return nil, 0, fmt.Errorf("order %s was cancelled", orderNum)
-	}
-	if currency == "SC" {
-		return nil, 0, fmt.Errorf("SC orders are settled via /pay")
-	}
-	if payRef == "" {
-		payRef = "sbx_" + uuid.New().String()[:10]
-	}
-
-	if err := s.logOrderEvent(ctx, tx, orderID, "payment_confirmed", fmt.Sprintf("Payment confirmed (%s).", payRef)); err != nil {
-		return nil, 0, err
-	}
-
-	itemRows, err := tx.Query(ctx, `
-		SELECT id::text, item_code, quantity FROM store_order_items WHERE order_id = $1::uuid`, orderID)
-	if err != nil {
-		return nil, 0, err
-	}
-	type oi struct {
-		id   string
-		code string
-		qty  int
-	}
-	var items []oi
-	for itemRows.Next() {
-		var x oi
-		if itemRows.Scan(&x.id, &x.code, &x.qty) == nil {
-			items = append(items, x)
-		}
-	}
-	itemRows.Close()
-
-	totalSCGranted := 0
-	for _, x := range items {
-		b := findBundleByCode(x.code)
-		if b == nil {
-			return nil, 0, fmt.Errorf("bundle %s no longer in catalog", x.code)
-		}
-		grant := (b.SoulCrystals + b.BonusSC) * x.qty
-		totalSCGranted += grant
-		summary := fmt.Sprintf("+%d SC delivered (%dx %s)", grant, x.qty, b.Name)
-		if _, err := tx.Exec(ctx, `
-			UPDATE store_order_items SET delivered = TRUE, delivery_summary = $1 WHERE id = $2::uuid`,
-			summary, x.id); err != nil {
-			return nil, 0, err
-		}
-	}
-
-	var bal int
-	if err := tx.QueryRow(ctx, `
-		UPDATE account_wallets SET soul_crystals = soul_crystals + $1, updated_at = NOW()
-		WHERE account_id = $2::uuid RETURNING soul_crystals`, totalSCGranted, accountID,
-	).Scan(&bal); err != nil {
-		return nil, 0, err
-	}
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason, stripe_payment_id)
-		VALUES ($1::uuid, $2, $3, $4, $5)`, accountID, totalSCGranted, bal, "order_"+orderNum, payRef); err != nil {
-		return nil, 0, err
-	}
-
-	if _, err := tx.Exec(ctx, `
-		UPDATE store_orders
-		SET status = 'delivered', payment_ref = $1, paid_at = NOW(), delivered_at = NOW(), updated_at = NOW()
-		WHERE id = $2::uuid`, payRef, orderID); err != nil {
-		return nil, 0, err
-	}
-	if err := s.logOrderEvent(ctx, tx, orderID, "delivered", fmt.Sprintf("Delivered +%d Soul Crystals to your wallet.", totalSCGranted)); err != nil {
-		return nil, 0, err
-	}
-	if err := tx.Commit(ctx); err != nil {
-		return nil, 0, err
-	}
-	o, err := s.loadOrderFull(ctx, accountID, orderID)
-	return o, bal, err
+	return s.fulfillRealMoneyOrder(ctx, orderID, "sandbox", "sbx_"+uuid.New().String()[:10])
 }
 
 func (s *Service) CancelOrder(ctx context.Context, accountID, orderID string) (*StoreOrder, error) {
