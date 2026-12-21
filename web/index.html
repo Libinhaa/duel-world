@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;800;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spectral+SC:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261224r" />
+  <link rel="stylesheet" href="styles.css?v=20261224s" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -211,26 +211,13 @@
         </button>
 
         <button class="side-btn" data-tab="pvp" data-label="PvP" title="Ranked &amp; Casual PvP">
-          <span class="si icon-pvp">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M3.5 17l2-9.5 4.4 4.2L12 5.2l2.1 6.5 4.4-4.2 2 9.5z" fill="rgba(242,207,120,0.32)" stroke="#f5d987" stroke-width="1.6" stroke-linejoin="round"/>
-              <rect x="4.2" y="18.2" width="15.6" height="2.4" rx="1" fill="#cfa146"/>
-              <circle cx="12" cy="13.6" r="1.6" fill="#f87171"/>
-            </svg>
-          </span>
+          <span class="si icon-pvp"><img src="assets/ui/icon-pvp.png?v=20261224s" class="side-icon-img" alt="" /></span>
           <span class="sl">PvP</span>
           <span class="nav-indicator"></span>
         </button>
 
         <button class="side-btn" data-tab="missions" data-label="Quests" title="Daily Missions">
-          <span class="si icon-missions">
-            <svg viewBox="0 0 24 24" fill="none">
-              <rect x="5" y="4.2" width="14" height="16.2" rx="2" fill="rgba(207,161,70,0.18)" stroke="#e6c16c" stroke-width="1.6"/>
-              <rect x="8.8" y="2.6" width="6.4" height="3" rx="1" fill="#cfa146"/>
-              <polyline points="8.5 11.4 10.7 13.6 15.5 8.8" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-              <line x1="8.5" y1="16.6" x2="15.5" y2="16.6" stroke="#d9b25f" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-          </span>
+          <span class="si icon-missions"><img src="assets/ui/icon-quests.png?v=20261224s" class="side-icon-img" alt="" /></span>
           <span class="sl">Quests</span>
           <span class="nav-timer" id="navTimer-missions"></span>
           <span class="nav-indicator"></span>
@@ -256,64 +243,32 @@
         </button>
 
         <button class="side-btn" data-tab="cards" data-label="Cards" title="Card Codex">
-          <span class="si icon-codex">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M12 6.2C9.6 4.7 6.3 4.6 3.5 5.4v12.8c2.8-.8 6.1-.7 8.5.8z" fill="rgba(207,161,70,0.2)" stroke="#e6c16c" stroke-width="1.5" stroke-linejoin="round"/>
-              <path d="M12 6.2c2.4-1.5 5.7-1.6 8.5-.8v12.8c-2.8-.8-6.1-.7-8.5.8z" fill="rgba(207,161,70,0.28)" stroke="#f5d987" stroke-width="1.5" stroke-linejoin="round"/>
-              <circle cx="12" cy="12" r="1.9" fill="#ffe27a"/>
-            </svg>
-          </span>
+          <span class="si icon-codex"><img src="assets/ui/icon-cards.png?v=20261224s" class="side-icon-img" alt="" /></span>
           <span class="sl">Cards</span>
           <span class="nav-indicator"></span>
         </button>
 
         <div class="nav-group-label">SOCIAL</div>
         <button class="side-btn" data-tab="guilds" data-label="Guild" title="Guild Hall">
-          <span class="si icon-guilds">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M12 3l7.2 3.1v5.3c0 4.8-3.1 8.4-7.2 9.8-4.1-1.4-7.2-5-7.2-9.8V6.1L12 3z" fill="rgba(207,161,70,0.24)" stroke="#f5d987" stroke-width="1.6" stroke-linejoin="round"/>
-              <polygon points="12 7.2 15 11.8 12 16.4 9 11.8" fill="#f2cf78"/>
-            </svg>
-          </span>
+          <span class="si icon-guilds"><img src="assets/ui/icon-guild.png?v=20261224s" class="side-icon-img" alt="" /></span>
           <span class="sl">Guild</span>
           <span class="nav-indicator"></span>
         </button>
 
         <button class="side-btn" data-tab="friends" data-label="Friends" title="Friends, Profiles &amp; Challenges">
-          <span class="si icon-friends">
-            <svg viewBox="0 0 24 24" fill="none">
-              <circle cx="9.2" cy="8.2" r="3.2" fill="rgba(242,207,120,0.26)" stroke="#f5d987" stroke-width="1.5"/>
-              <path d="M3.2 19.2c0-3.2 2.7-5.5 6-5.5s6 2.3 6 5.5" fill="rgba(207,161,70,0.22)" stroke="#e6c16c" stroke-width="1.5" stroke-linecap="round"/>
-              <circle cx="16.8" cy="9.2" r="2.4" fill="rgba(125,179,214,0.28)" stroke="#93c5fd" stroke-width="1.4"/>
-              <path d="M15.8 13.8c2.4.4 4.2 2.2 4.2 4.8" stroke="#93c5fd" stroke-width="1.5" stroke-linecap="round"/>
-            </svg>
-          </span>
+          <span class="si icon-friends"><img src="assets/ui/icon-friends.png?v=20261224s" class="side-icon-img" alt="" /></span>
           <span class="sl">Friends</span>
           <span class="nav-indicator"></span>
         </button>
 
         <button class="side-btn" data-tab="tournaments" data-label="Cups" title="Community Tournaments">
-          <span class="si icon-tower">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M7 4h10v4.8a5 5 0 0 1-10 0V4z" fill="rgba(242,207,120,0.34)" stroke="#f5d987" stroke-width="1.6"/>
-              <path d="M7 6H4.2v2a2.8 2.8 0 0 0 2.8 2.8M17 6h2.8v2A2.8 2.8 0 0 1 17 10.8" stroke="#cfa146" stroke-width="1.5" stroke-linecap="round"/>
-              <path d="M12 13.8v4.2" stroke="#f2cf78" stroke-width="1.8"/>
-              <rect x="7.8" y="18" width="8.4" height="2.4" rx="1" fill="#cfa146"/>
-            </svg>
-          </span>
+          <span class="si icon-tower"><img src="assets/ui/icon-cups.png?v=20261224s" class="side-icon-img" alt="" /></span>
           <span class="sl">Cups</span>
           <span class="nav-indicator"></span>
         </button>
 
         <button class="side-btn" data-tab="market" data-label="Market" title="Market &amp; Trade">
-          <span class="si icon-market">
-            <svg viewBox="0 0 24 24" fill="none">
-              <path d="M12 4.2v15.4M7.2 19.6h9.6" stroke="#cfa146" stroke-width="1.7" stroke-linecap="round"/>
-              <path d="M5.5 8h13" stroke="#f5d987" stroke-width="1.6" stroke-linecap="round"/>
-              <path d="M6.8 8L4.5 13.2h4.6L6.8 8zM17.2 8l-2.3 5.2h4.6L17.2 8z" fill="rgba(242,207,120,0.28)" stroke="#f2cf78" stroke-width="1.3" stroke-linejoin="round"/>
-              <circle cx="12" cy="4.2" r="1.4" fill="#ffe27a"/>
-            </svg>
-          </span>
+          <span class="si icon-market"><img src="assets/ui/icon-market.png?v=20261224s" class="side-icon-img" alt="" /></span>
           <span class="sl">Market</span>
           <span class="nav-indicator"></span>
         </button>
@@ -1715,7 +1670,7 @@
       <div class="row-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:8px;">
           <h3 id="changelogTitle" class="panel-title" style="margin:0;">📜 PATCH NOTES &amp; CHANGELOG</h3>
-          <span class="pve-pill hot" id="changelogVerBadge">v20261224r</span>
+          <span class="pve-pill hot" id="changelogVerBadge">v20261224s</span>
         </div>
         <div class="btn-row" style="gap:6px;">
           <button type="button" class="btn-gold sm" id="changelogHardRefreshBtn">🔄 Hard Refresh</button>
@@ -1726,30 +1681,30 @@
     </div>
   </div>
 
-  <script src="single_tab.js?v=20261224r"></script>
-  <script src="i18n.js?v=20261224r"></script>
-  <script src="fx.js?v=20261224r"></script>
-  <script src="card_fx.js?v=20261224r"></script>
-  <script src="app.js?v=20261224r"></script>
-  <script src="deckmgr.js?v=20261224r"></script>
-  <script src="pve.js?v=20261224r"></script>
-  <script src="vip.js?v=20261224r"></script>
-  <script src="livepvp.js?v=20261224r"></script>
-  <script src="social.js?v=20261224r"></script>
-  <script src="tournaments.js?v=20261224r"></script>
-  <script src="updates.js?v=20261224r"></script>
-  <script src="tutorial.js?v=20261224r"></script>
-  <script src="arena_controls.js?v=20261224r"></script>
-  <script src="timers.js?v=20261224r"></script>
-  <script src="floating_duel.js?v=20261224r"></script>
-  <script src="offline_farm_ui.js?v=20261224r"></script>
-  <script src="shop_carousel.js?v=20261224r"></script>
-  <script src="battlepass.js?v=20261224r"></script>
-  <script src="profile.js?v=20261224r"></script>
-  <script src="story_vn.js?v=20261224r"></script>
-  <script src="pack_opener.js?v=20261224r"></script>
-  <script src="store_cart.js?v=20261224r"></script>
-  <script src="backpack.js?v=20261224r"></script>
-  <script src="binder.js?v=20261224r"></script>
+  <script src="single_tab.js?v=20261224s"></script>
+  <script src="i18n.js?v=20261224s"></script>
+  <script src="fx.js?v=20261224s"></script>
+  <script src="card_fx.js?v=20261224s"></script>
+  <script src="app.js?v=20261224s"></script>
+  <script src="deckmgr.js?v=20261224s"></script>
+  <script src="pve.js?v=20261224s"></script>
+  <script src="vip.js?v=20261224s"></script>
+  <script src="livepvp.js?v=20261224s"></script>
+  <script src="social.js?v=20261224s"></script>
+  <script src="tournaments.js?v=20261224s"></script>
+  <script src="updates.js?v=20261224s"></script>
+  <script src="tutorial.js?v=20261224s"></script>
+  <script src="arena_controls.js?v=20261224s"></script>
+  <script src="timers.js?v=20261224s"></script>
+  <script src="floating_duel.js?v=20261224s"></script>
+  <script src="offline_farm_ui.js?v=20261224s"></script>
+  <script src="shop_carousel.js?v=20261224s"></script>
+  <script src="battlepass.js?v=20261224s"></script>
+  <script src="profile.js?v=20261224s"></script>
+  <script src="story_vn.js?v=20261224s"></script>
+  <script src="pack_opener.js?v=20261224s"></script>
+  <script src="store_cart.js?v=20261224s"></script>
+  <script src="backpack.js?v=20261224s"></script>
+  <script src="binder.js?v=20261224s"></script>
 </body>
 </html>

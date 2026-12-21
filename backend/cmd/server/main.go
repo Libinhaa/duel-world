@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224r",
+			"version":    "20261224s",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224s",
+					"date":    "2026-12-21",
+					"title":   "Complete 16/16 Engraved Antique Brass Sidebar Icon Set",
+					"items": []string{
+						"Integrated the final 7 matching antique-brass sidebar icons (PvP, Quests, Cards, Guild, Friends, Tournaments, Market) — completing the cohesive 16/16 navigation set",
+					},
+				},
 				{
 					"version": "20261224r",
 					"date":    "2026-12-21",
