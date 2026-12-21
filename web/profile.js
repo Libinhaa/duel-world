@@ -290,9 +290,9 @@
       <div class="prof-kpis">
         <div class="prof-kpi"><small>${L('Level', 'Nível', 'Nivel')}</small><strong>Lv.${p.level || 1}</strong></div>
         <div class="prof-kpi"><small>Rank</small><strong>${esc(p.rank_tier || 'Rookie')} ${p.rank_division || 5}</strong></div>
-        <div class="prof-kpi"><small>${L('Record', 'Placar', 'Historial')}</small><strong>${p.total_wins || 0}V / ${p.total_losses || 0}D</strong></div>
-        <div class="prof-kpi"><small>Win Rate</small><strong>${p.win_rate || 0}%</strong></div>
-        <div class="prof-kpi"><small>${L('Duels', 'Duelos', 'Duelos')}</small><strong>${e.total_duels || 0}</strong></div>
+        <div class="prof-kpi"><small>${L('PvP Record', 'Placar PvP', 'Historial PvP')}</small><strong>${p.total_wins || 0}V / ${p.total_losses || 0}D</strong></div>
+        <div class="prof-kpi"><small>${L('PvP Win Rate', 'Win Rate PvP', 'Win Rate PvP')}</small><strong>${p.win_rate || 0}%</strong></div>
+        <div class="prof-kpi"><small>${L('PvE Record', 'Placar PvE', 'Historial PvE')}</small><strong>${e.pve_wins || 0}V / ${e.pve_losses || 0}D</strong></div>
         <div class="prof-kpi"><small>${L('Tower', 'Torre', 'Torre')}</small><strong>F${e.tower_best_floor || 0}</strong></div>
         <div class="prof-kpi"><small>Battle Pass</small><strong>Lv.${e.battle_pass_level || 0}</strong></div>
         ${storyCleared !== null ? `<div class="prof-kpi"><small>${L('Story', 'História', 'Historia')}</small><strong>${storyCleared}/7</strong></div>` : `<div class="prof-kpi"><small>${L('Cards', 'Cartas', 'Cartas')}</small><strong>${p.unique_cards || 0}</strong></div>`}

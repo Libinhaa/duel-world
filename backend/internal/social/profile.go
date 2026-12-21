@@ -54,6 +54,8 @@ type ProfileExtended struct {
 	ShowcaseCards     []ProfileCardOption `json:"showcase_cards"`
 	TowerBestFloor    int                 `json:"tower_best_floor"`
 	TotalDuels        int                 `json:"total_duels"`
+	PvEWins           int                 `json:"pve_wins"`
+	PvELosses         int                 `json:"pve_losses"`
 	BattlePassLevel   int                 `json:"battle_pass_level"`
 	IsVIP             bool                `json:"is_vip"`
 	MemberSince       time.Time           `json:"member_since"`
@@ -129,13 +131,15 @@ func (s *Service) GetFullProfile(ctx context.Context, callerID, targetID string)
 		       a.created_at,
 		       COALESCE((SELECT best_floor FROM pve_tower_runs WHERE account_id = a.id AND season = 1), 0),
 		       COALESCE((SELECT COUNT(*) FROM duel_logs WHERE account_id = a.id), 0),
+		       COALESCE((SELECT pve_wins FROM account_progression WHERE account_id = a.id), 0),
+		       COALESCE((SELECT pve_losses FROM account_progression WHERE account_id = a.id), 0),
 		       EXISTS(SELECT 1 FROM player_vip pv WHERE pv.account_id = a.id AND pv.vip_expires_at > NOW())
 		FROM accounts a
 		LEFT JOIN cards c ON c.id = a.favorite_card_id
 		WHERE a.id = $1::uuid`, targetID).Scan(
 		&ext.AvatarID, &ext.FrameID, &ext.BannerID, &ext.Title, &ext.Bio,
 		&ext.FavoriteCardID, &favName, &favImg, &showcaseRaw,
-		&ext.MemberSince, &ext.TowerBestFloor, &ext.TotalDuels, &ext.IsVIP,
+		&ext.MemberSince, &ext.TowerBestFloor, &ext.TotalDuels, &ext.PvEWins, &ext.PvELosses, &ext.IsVIP,
 	)
 	ext.FavoriteCardName = favName
 	ext.FavoriteCardImage = favImg
@@ -166,7 +170,7 @@ func (s *Service) GetFullProfile(ctx context.Context, callerID, targetID string)
 		{ID: "vip", Label: "VIP", Icon: "👑", Color: "#f4d27a", Unlocked: ext.IsVIP},
 		{ID: "kog", Label: "King of Games", Icon: "🏆", Color: "#fde047", Unlocked: strings.EqualFold(pub.PeakRankTier, "King of Games")},
 		{ID: "tower", Label: "Tower Climber", Icon: "🗼", Color: "#38bdf8", Current: ext.TowerBestFloor, Target: 10, Unlocked: ext.TowerBestFloor >= 10},
-		{ID: "veteran", Label: "Veteran", Icon: "⚔️", Color: "#fb923c", Current: pub.TotalWins, Target: 25, Unlocked: pub.TotalWins >= 25},
+		{ID: "veteran", Label: "Veteran", Icon: "⚔️", Color: "#fb923c", Current: pub.TotalWins + ext.PvEWins, Target: 25, Unlocked: (pub.TotalWins + ext.PvEWins) >= 25},
 		{ID: "collector", Label: "Collector", Icon: "🎴", Color: "#c084fc", Current: pub.UniqueCards, Target: 50, Unlocked: pub.UniqueCards >= 50},
 		{ID: "trader", Label: "Trader", Icon: "🤝", Color: "#4ade80", Current: pub.CompletedTrades, Target: 5, Unlocked: pub.CompletedTrades >= 5},
 	}

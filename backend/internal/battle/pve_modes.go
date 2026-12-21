@@ -220,7 +220,7 @@ func (s *Service) QuickSweepSubZone(ctx context.Context, accountID string, subZo
 			curXP -= xpForNextLevel(curLvl)
 			curLvl++
 		}
-		if _, err := tx.Exec(ctx, `UPDATE account_progression SET duelist_level = $1, duelist_xp = $2, total_wins = total_wins + $3, updated_at = NOW() WHERE account_id = $4`,
+		if _, err := tx.Exec(ctx, `UPDATE account_progression SET duelist_level = $1, duelist_xp = $2, pve_wins = pve_wins + $3, updated_at = NOW() WHERE account_id = $4`,
 			curLvl, curXP, runs, accountID); err != nil {
 			return nil, err
 		}

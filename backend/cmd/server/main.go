@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223a",
+			"version":    "20261223b",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223b",
+					"date":    "2026-12-21",
+					"title":   "Separate PvE vs Ranked PvP Duel Records",
+					"items": []string{
+						"Added migration 033_separate_pve_pvp_stats adding pve_wins and pve_losses and backfilling historical duel_logs accurately",
+						"Stopped PvE duels (Arena, Story, Tower, Quick Sweep, Auto-Duel) from incrementing total_wins/total_losses used by Ranked & Overall PvP Leaderboard",
+						"Duelist Profile now displays PvP Record, PvP Win Rate, and PvE Record separately",
+					},
+				},
 				{
 					"version": "20261223a",
 					"date":    "2026-12-21",
