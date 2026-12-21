@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223w",
+			"version":    "20261223x",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223x",
+					"date":    "2026-12-21",
+					"title":   "Transform Puzzles into Duel Academy (Rules + Tutorial + Puzzles)",
+					"items": []string{
+						"Renamed sidebar tab 'Puzzles' to 'Academy' ('Academia' in PT-BR/ES) with graduation cap icon",
+						"Added quick-launch buttons for Interactive Tutorial (How to Play) and App Guide inside Duel Academy",
+						"Added 4-card visual Quick Mechanics Guide (Summoning/Tributes, Battle Phases, Spells/Traps, Fusions/Extra Deck) above the 1-Turn Lethal Puzzles",
+					},
+				},
 				{
 					"version": "20261223w",
 					"date":    "2026-12-21",

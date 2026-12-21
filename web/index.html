@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@600;800;900&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Spectral+SC:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=20261223w" />
+  <link rel="stylesheet" href="styles.css?v=20261223x" />
 </head>
 <body>
   <!-- Layered Arena Background + Ambient Particle Canvas -->
@@ -239,15 +239,15 @@
           <span class="nav-indicator"></span>
         </button>
 
-        <button class="side-btn" data-tab="puzzles" data-label="Puzzles" title="Duel Puzzles">
+        <button class="side-btn" data-tab="puzzles" data-label="Academy" title="Academia de Duelos">
           <span class="si icon-puzzles">
             <svg viewBox="0 0 24 24" fill="none">
-              <polygon points="12 3 20.5 18.5 3.5 18.5" fill="rgba(242,207,120,0.22)" stroke="#f5d987" stroke-width="1.6" stroke-linejoin="round"/>
-              <path d="M7.5 13.5c2.2-2.4 6.8-2.4 9 0-2.2 2.4-6.8 2.4-9 0z" fill="rgba(15,11,6,0.7)" stroke="#f2cf78" stroke-width="1.2"/>
-              <circle cx="12" cy="13.5" r="1.4" fill="#ffe8a3"/>
+              <polygon points="12 3 22 8.5 12 14 2 8.5" fill="rgba(242,207,120,0.28)" stroke="#f5d987" stroke-width="1.6" stroke-linejoin="round"/>
+              <path d="M6 11v5.2c0 1.8 2.7 3.3 6 3.3s6-1.5 6-3.3V11" stroke="#f2cf78" stroke-width="1.6" stroke-linecap="round"/>
+              <line x1="21" y1="9" x2="21" y2="15" stroke="#fde047" stroke-width="1.6" stroke-linecap="round"/>
             </svg>
           </span>
-          <span class="sl">Puzzles</span>
+          <span class="sl">Academy</span>
           <span class="nav-indicator"></span>
         </button>
 
@@ -862,26 +862,59 @@
           </div>
         </section>
 
-        <!-- TAB 1E: EXCLUSIVE DUEL PUZZLES WINDOW -->
+        <!-- TAB 1E: ACADEMIA DE DUELOS (REGRAS + TUTORIAL + ENIGMAS DE 1 TURNO) -->
         <section id="tab-puzzles" class="tab-panel">
           <div class="chamfer-panel mode-hero-panel puzzles-hero">
             <div class="mode-hero-top">
               <div>
-                <div class="mode-kicker">1-TURN PUZZLES</div>
-                <h2 class="panel-title" style="margin:4px 0 6px;font-size:1.35rem;">🧩 DUEL PUZZLES (MANUAL)</h2>
-                <p class="muted" style="margin:0;font-size:0.84rem;">Solve curated Season 1 lethal board states in a single turn using exact spell, trap, and monster effect sequencing. Earn one-time Soul Crystals &amp; Card Dust!</p>
+                <div class="mode-kicker">TREINAMENTO • REGRAS • ENIGMAS</div>
+                <h2 class="panel-title" style="margin:4px 0 6px;font-size:1.35rem;">🎓 ACADEMIA DE DUELOS</h2>
+                <p class="muted" style="margin:0;font-size:0.84rem;">Domine as regras oficiais, reveja o tutorial interativo quando quiser e vença Enigmas de Vitória em 1 Turno para ganhar Soul Crystals &amp; Card Dust!</p>
               </div>
               <div class="mode-hero-stats">
-                <div class="mode-stat-chip green"><span class="ms-lbl">PUZZLES SOLVED</span><strong id="puzzlesSolvedBadge">0 / 6</strong></div>
-                <div class="mode-stat-chip gold"><span class="ms-lbl">COMPLETION</span><strong id="puzzlesPctBadge">0%</strong></div>
+                <div class="mode-stat-chip green"><span class="ms-lbl">ENIGMAS VENCIDOS</span><strong id="puzzlesSolvedBadge">0 / 6</strong></div>
+                <div class="mode-stat-chip gold"><span class="ms-lbl">PROGRESSO</span><strong id="puzzlesPctBadge">0%</strong></div>
               </div>
             </div>
-            <div class="mode-progress-wrap">
+            <div class="btn-row" style="margin-top:12px;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-gold sm" onclick="window.DuelTutorial?.open('ygo')">📘 Tutorial: Como Jogar</button>
+              <button type="button" class="btn-cyan sm" onclick="window.DuelTutorial?.open('app')">🗺️ Guia do Jogo</button>
+            </div>
+            <div class="mode-progress-wrap" style="margin-top:12px;">
               <div class="mode-progress-track"><div id="puzzlesProgressFill" class="mode-progress-fill" style="width:0%;"></div></div>
             </div>
           </div>
 
-          <div id="pvePuzzlesGrid" class="pve-grid" style="margin-top:16px;"></div>
+          <div class="chamfer-panel" style="margin-top:16px;">
+            <div class="row-between" style="margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+              <h3 class="panel-title" style="margin:0;font-size:1rem;">📖 GUIA RÁPIDO DE MECÂNICAS</h3>
+              <span class="pve-pill">Regras Oficiais TCG</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">
+              <div style="padding:12px;border-radius:10px;background:rgba(244,210,122,0.06);border:1px solid rgba(244,210,122,0.28);">
+                <strong style="color:#fde047;font-size:0.86rem;">⭐ Invocação &amp; Tributos</strong>
+                <div class="muted" style="font-size:0.77rem;margin-top:4px;line-height:1.45;">1 Invocação Normal/Set por turno.<br>Lv.1–4: 0 tributos • Lv.5–6: 1 tributo • Lv.7+: 2 tributos.</div>
+              </div>
+              <div style="padding:12px;border-radius:10px;background:rgba(248,113,113,0.06);border:1px solid rgba(248,113,113,0.28);">
+                <strong style="color:#fca5a5;font-size:0.86rem;">⚔️ Fases &amp; Batalha</strong>
+                <div class="muted" style="font-size:0.77rem;margin-top:4px;line-height:1.45;">Quem começa primeiro não ataca no Turno 1.<br>ATK vs DEF: destruir monstro em defesa não causa dano ao LP.</div>
+              </div>
+              <div style="padding:12px;border-radius:10px;background:rgba(192,132,252,0.06);border:1px solid rgba(192,132,252,0.28);">
+                <strong style="color:#d8b4fe;font-size:0.86rem;">🟣 Magias &amp; Armadilhas</strong>
+                <div class="muted" style="font-size:0.77rem;margin-top:4px;line-height:1.45;">Armadilhas precisam ser setadas 1 turno antes de ativar.<br>Quick-Play Spells podem ser usadas na Fase de Batalha.</div>
+              </div>
+              <div style="padding:12px;border-radius:10px;background:rgba(56,189,248,0.06);border:1px solid rgba(56,189,248,0.28);">
+                <strong style="color:#7dd3fc;font-size:0.86rem;">🌀 Fusões &amp; Extra Deck</strong>
+                <div class="muted" style="font-size:0.77rem;margin-top:4px;line-height:1.45;">Use <em>Polymerization</em> ou <em>Fusion Gate</em> com os materiais corretos para invocar monstros roxos do Extra Deck.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="row-between" style="margin-top:18px;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
+            <h3 class="panel-title" style="margin:0;font-size:1.02rem;">🧩 ENIGMAS DE VITÓRIA EM 1 TURNO</h3>
+            <span class="pve-pill hot">+50 SC • +100 Dust cada (1ª vez)</span>
+          </div>
+          <div id="pvePuzzlesGrid" class="pve-grid"></div>
         </section>
 
         <!-- TAB 2: DUELIST CARD BINDER (ALL OWNED CARDS) -->
@@ -1611,7 +1644,7 @@
       <div class="row-between" style="margin-bottom:8px;gap:8px;flex-wrap:wrap;">
         <div style="display:flex;align-items:center;gap:8px;">
           <h3 id="changelogTitle" class="panel-title" style="margin:0;">📜 PATCH NOTES &amp; CHANGELOG</h3>
-          <span class="pve-pill hot" id="changelogVerBadge">v20261223w</span>
+          <span class="pve-pill hot" id="changelogVerBadge">v20261223x</span>
         </div>
         <div class="btn-row" style="gap:6px;">
           <button type="button" class="btn-gold sm" id="changelogHardRefreshBtn">🔄 Hard Refresh</button>
@@ -1622,27 +1655,27 @@
     </div>
   </div>
 
-  <script src="single_tab.js?v=20261223w"></script>
-  <script src="i18n.js?v=20261223w"></script>
-  <script src="fx.js?v=20261223w"></script>
-  <script src="app.js?v=20261223w"></script>
-  <script src="deckmgr.js?v=20261223w"></script>
-  <script src="pve.js?v=20261223w"></script>
-  <script src="vip.js?v=20261223w"></script>
-  <script src="livepvp.js?v=20261223w"></script>
-  <script src="social.js?v=20261223w"></script>
-  <script src="tournaments.js?v=20261223w"></script>
-  <script src="updates.js?v=20261223w"></script>
-  <script src="tutorial.js?v=20261223w"></script>
-  <script src="arena_controls.js?v=20261223w"></script>
-  <script src="timers.js?v=20261223w"></script>
-  <script src="floating_duel.js?v=20261223w"></script>
-  <script src="offline_farm_ui.js?v=20261223w"></script>
-  <script src="shop_carousel.js?v=20261223w"></script>
-  <script src="battlepass.js?v=20261223w"></script>
-  <script src="profile.js?v=20261223w"></script>
-  <script src="story_vn.js?v=20261223w"></script>
-  <script src="pack_opener.js?v=20261223w"></script>
-  <script src="store_cart.js?v=20261223w"></script>
+  <script src="single_tab.js?v=20261223x"></script>
+  <script src="i18n.js?v=20261223x"></script>
+  <script src="fx.js?v=20261223x"></script>
+  <script src="app.js?v=20261223x"></script>
+  <script src="deckmgr.js?v=20261223x"></script>
+  <script src="pve.js?v=20261223x"></script>
+  <script src="vip.js?v=20261223x"></script>
+  <script src="livepvp.js?v=20261223x"></script>
+  <script src="social.js?v=20261223x"></script>
+  <script src="tournaments.js?v=20261223x"></script>
+  <script src="updates.js?v=20261223x"></script>
+  <script src="tutorial.js?v=20261223x"></script>
+  <script src="arena_controls.js?v=20261223x"></script>
+  <script src="timers.js?v=20261223x"></script>
+  <script src="floating_duel.js?v=20261223x"></script>
+  <script src="offline_farm_ui.js?v=20261223x"></script>
+  <script src="shop_carousel.js?v=20261223x"></script>
+  <script src="battlepass.js?v=20261223x"></script>
+  <script src="profile.js?v=20261223x"></script>
+  <script src="story_vn.js?v=20261223x"></script>
+  <script src="pack_opener.js?v=20261223x"></script>
+  <script src="store_cart.js?v=20261223x"></script>
 </body>
 </html>
