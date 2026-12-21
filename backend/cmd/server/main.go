@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222q",
+			"version":    "20261222r",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222r",
+					"date":    "2026-12-21",
+					"title":   "Unified VIP Badge in Top HUD",
+					"items": []string{
+						"Fixed refreshHUD() in app.js to display '👑 VIP' (active) or 'VIP' (free) instead of the legacy 'VIP 3' tier number",
+					},
+				},
 				{
 					"version": "20261222q",
 					"date":    "2026-12-21",

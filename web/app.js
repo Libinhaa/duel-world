@@ -460,8 +460,9 @@ async function refreshHUD() {
     if (passBadge) passBadge.textContent = `${(h.duel_pass_tier || 'free').toUpperCase()} PASS`;
     const vipBtn = document.getElementById('hudVipBtn');
     if (vipBtn) {
-      vipBtn.textContent = `👑 VIP ${h.vip_level || 0}`;
-      vipBtn.classList.toggle('active-vip', (h.vip_level || 0) >= 1);
+      const vipActive = (h.vip_level || 0) >= 1;
+      vipBtn.textContent = vipActive ? '👑 VIP' : 'VIP';
+      vipBtn.classList.toggle('active-vip', vipActive);
     }
 
     if (typeof window.syncArenaFarmBar === 'function') window.syncArenaFarmBar();
