@@ -606,6 +606,26 @@ func (s *Service) PayOrder(ctx context.Context, accountID, orderID, methodOverri
 		} else {
 			pixCode = buildPixCode(orderNum, totalCents)
 		}
+	} else if currency == "BRL" && method == "card" {
+		if mpAccessToken() != "" {
+			var payerEmail string
+			_ = tx.QueryRow(ctx, `SELECT email FROM accounts WHERE id = $1::uuid`, accountID).Scan(&payerEmail)
+			mpRes, mpErr := createMercadoPagoCheckoutPro(ctx, orderID, orderNum, payerEmail, totalCents)
+			if mpErr != nil {
+				if isSandboxEnv() {
+					log.Printf("[payments] Mercado Pago Checkout Pro failed (%v); falling back to sandbox outside production", mpErr)
+					provider = "sandbox"
+					_ = s.logOrderEvent(ctx, tx, orderID, "payment_warning", fmt.Sprintf("Mercado Pago card checkout returned error; using Sandbox fallback (%v).", mpErr))
+				} else {
+					return nil, 0, fmt.Errorf("failed to create Mercado Pago card checkout: %w", mpErr)
+				}
+			} else {
+				provider = "mercadopago"
+				extPayID = mpRes.PreferenceID
+				payRef = "mp_pref_" + mpRes.PreferenceID
+				approveURL = mpRes.ApproveURL
+			}
+		}
 	} else if method == "paypal" || (currency == "USD" && paypalClientID() != "" && paypalClientSecret() != "") {
 		if paypalClientID() != "" && paypalClientSecret() != "" {
 			ppRes, ppErr := createPayPalOrder(ctx, orderID, orderNum, currency, totalCents)

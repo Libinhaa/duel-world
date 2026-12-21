@@ -249,6 +249,97 @@ func createMercadoPagoPix(ctx context.Context, orderID, orderNum, payerEmail str
 	}, nil
 }
 
+type mpCheckoutResult struct {
+	PreferenceID string
+	ApproveURL   string
+}
+
+// createMercadoPagoCheckoutPro creates a hosted Mercado Pago Checkout Pro preference for BRL card payments
+// (zero card data touches our server; confirmation arrives via the existing /api/v1/webhooks/mercadopago webhook).
+func createMercadoPagoCheckoutPro(ctx context.Context, orderID, orderNum, payerEmail string, totalCents int64) (*mpCheckoutResult, error) {
+	token := mpAccessToken()
+	if token == "" {
+		return nil, fmt.Errorf("MP_ACCESS_TOKEN not configured")
+	}
+	base := strings.TrimRight(strings.TrimSpace(os.Getenv("PUBLIC_BASE_URL")), "/")
+	if base == "" {
+		base = "https://duelworld-api.onrender.com"
+	}
+	if payerEmail == "" {
+		payerEmail = "player@duelworld.local"
+	}
+	payload := map[string]interface{}{
+		"items": []map[string]interface{}{
+			{
+				"id":          orderID,
+				"title":       fmt.Sprintf("Duel World Order %s", orderNum),
+				"quantity":    1,
+				"currency_id": "BRL",
+				"unit_price":  float64(totalCents) / 100.0,
+			},
+		},
+		"payer": map[string]string{
+			"email": payerEmail,
+		},
+		"external_reference": orderID,
+		"back_urls": map[string]string{
+			"success": base + "/?payment=success",
+			"failure": base + "/?payment=failure",
+			"pending": base + "/?payment=pending",
+		},
+		"auto_return": "approved",
+		"payment_methods": map[string]interface{}{
+			"excluded_payment_types": []map[string]string{
+				{"id": "ticket"},
+			},
+		},
+	}
+	if wh := mpWebhookURL(); wh != "" {
+		payload["notification_url"] = wh
+	}
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.mercadopago.com/checkout/preferences", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := gatewayHTTPClient.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("mercado pago checkout error (%d): %s", resp.StatusCode, string(raw))
+	}
+
+	var parsed struct {
+		ID               string `json:"id"`
+		InitPoint        string `json:"init_point"`
+		SandboxInitPoint string `json:"sandbox_init_point"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return nil, err
+	}
+	approve := parsed.InitPoint
+	if approve == "" {
+		approve = parsed.SandboxInitPoint
+	}
+	if approve == "" {
+		return nil, fmt.Errorf("mercado pago checkout returned empty init_point")
+	}
+	return &mpCheckoutResult{
+		PreferenceID: parsed.ID,
+		ApproveURL:   approve,
+	}, nil
+}
+
 func fetchMercadoPagoPayment(ctx context.Context, paymentID string) (status string, externalRef string, currency string, cents int64, err error) {
 	token := mpAccessToken()
 	if token == "" {

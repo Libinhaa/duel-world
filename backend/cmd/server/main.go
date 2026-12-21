@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224v",
+			"version":    "20261224w",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224w",
+					"date":    "2026-12-21",
+					"title":   "Real BRL Card Payments via Mercado Pago Checkout Pro",
+					"items": []string{
+						"Added Mercado Pago Checkout Pro (/checkout/preferences) for real Credit/Debit Card payments in BRL using the existing MP_ACCESS_TOKEN and webhook",
+						"Updated order modal in store_cart.js to display the Mercado Pago card checkout button and auto-polling status",
+					},
+				},
 				{
 					"version": "20261224v",
 					"date":    "2026-12-21",
