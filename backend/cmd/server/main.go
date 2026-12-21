@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224f",
+			"version":    "20261224g",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224g",
+					"date":    "2026-12-21",
+					"title":   "Full Duel Phase Animations (DP → SP → MP1 → BP → EP)",
+					"items": []string{
+						"Added distinct color themes and pop animations for every duel phase pill (Draw, Standby, Main 1, Battle, End)",
+						"Added sweeping #duelPhaseFlash banner animation across the Duel Board on phase transitions",
+						"Animated full turn sequences (EP → DP → SP → MP1/BP) cleanly when starting duels, advancing turns, switching phases, or finishing matches",
+					},
+				},
 				{
 					"version": "20261224f",
 					"date":    "2026-12-21",

@@ -936,11 +936,88 @@ document.getElementById('stopFarmBtn')?.addEventListener('click', async (e) => {
   });
 });
 
-function setDuelPhaseRibbon(phaseCode) {
+let phaseSequenceTimers = [];
+let phaseFlashHideTimer = null;
+let lastRenderedDuelId = '';
+let lastRenderedTurn = 0;
+let lastRenderedPhase = '';
+
+const PHASE_LABELS = {
+  DP:  { icon: '🃏', en: 'DRAW PHASE',    pt: 'FASE DE COMPRA',    es: 'FASE DE ROBO' },
+  SP:  { icon: '⏳', en: 'STANDBY PHASE', pt: 'FASE DE ESPERA',    es: 'FASE DE ESPERA' },
+  MP1: { icon: '✨', en: 'MAIN PHASE 1',  pt: 'FASE PRINCIPAL 1',  es: 'FASE PRINCIPAL 1' },
+  BP:  { icon: '⚔️', en: 'BATTLE PHASE',  pt: 'FASE DE BATALHA',   es: 'FASE DE BATALLA' },
+  EP:  { icon: '🌙', en: 'END PHASE',     pt: 'FASE FINAL',        es: 'FASE FINAL' },
+};
+
+function clearPhaseSequenceTimers() {
+  phaseSequenceTimers.forEach(id => clearTimeout(id));
+  phaseSequenceTimers = [];
+  if (phaseFlashHideTimer) { clearTimeout(phaseFlashHideTimer); phaseFlashHideTimer = null; }
+  document.getElementById('duelPhaseFlash')?.classList.add('hidden');
+}
+
+function showPhaseFlash(phaseCode, turnNum) {
+  const el = document.getElementById('duelPhaseFlash');
+  if (!el) return;
+  const meta = PHASE_LABELS[phaseCode];
+  if (!meta) return;
+  const lang = (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'pt-BR').toLowerCase();
+  const txt = lang.startsWith('pt') ? meta.pt : lang.startsWith('es') ? meta.es : meta.en;
+  el.className = `duel-phase-flash ph-${phaseCode}`;
+  el.textContent = `${meta.icon} ${txt}${turnNum ? ` • T${turnNum}` : ''}`;
+  // Re-trigger CSS animation cleanly
+  void el.offsetWidth;
+  if (phaseFlashHideTimer) clearTimeout(phaseFlashHideTimer);
+  phaseFlashHideTimer = setTimeout(() => el.classList.add('hidden'), 680);
+}
+
+function setDuelPhaseRibbon(phaseCode, animateBanner = false, turnNum = 0) {
   const ribbon = document.getElementById('duelPhaseRibbon');
   if (!ribbon) return;
   ribbon.querySelectorAll('.ph-step').forEach(el => {
-    el.classList.toggle('active', el.dataset.ph === phaseCode);
+    const isMatch = el.dataset.ph === phaseCode;
+    if (isMatch && el.classList.contains('active')) {
+      el.classList.remove('active');
+      void el.offsetWidth;
+    }
+    el.classList.toggle('active', isMatch);
+  });
+  if (animateBanner) showPhaseFlash(phaseCode, turnNum);
+}
+
+function animateDuelPhaseTransition(duelId, turn, targetPhase, fast = false) {
+  const isNewDuel = duelId !== lastRenderedDuelId;
+  const isNewTurn = !isNewDuel && turn > lastRenderedTurn;
+  const isPhaseSwitch = !isNewDuel && !isNewTurn && targetPhase !== lastRenderedPhase;
+
+  lastRenderedDuelId = duelId;
+  lastRenderedTurn = turn;
+  lastRenderedPhase = targetPhase;
+
+  if (!isNewDuel && !isNewTurn && !isPhaseSwitch) {
+    setDuelPhaseRibbon(targetPhase, false, turn);
+    return;
+  }
+
+  clearPhaseSequenceTimers();
+  const stepMs = fast ? 120 : 190;
+  let seq = [];
+  if (isNewDuel) {
+    seq = ['DP', 'SP', targetPhase];
+  } else if (isNewTurn) {
+    seq = ['EP', 'DP', 'SP', targetPhase];
+  } else {
+    seq = [targetPhase];
+  }
+
+  seq.forEach((ph, idx) => {
+    const delay = idx * stepMs;
+    const isFinal = idx === seq.length - 1;
+    const tid = setTimeout(() => {
+      setDuelPhaseRibbon(ph, isFinal, turn);
+    }, delay);
+    phaseSequenceTimers.push(tid);
   });
 }
 
@@ -962,6 +1039,7 @@ let manualFxTimers = [];
 function clearPendingDuelFX() {
   manualFxTimers.forEach(id => clearTimeout(id));
   manualFxTimers = [];
+  clearPhaseSequenceTimers();
   clearTimeout(clashHideTimer);
   clearTimeout(waveHideTimer);
   document.getElementById('battleClashBanner')?.classList.add('hidden');
@@ -1444,7 +1522,15 @@ function renderManualBoard(st, playFX = true) {
   const phaseLbl = st.phase === 'BATTLE'
     ? (isPT ? 'Fase de Batalha' : isES ? 'Fase de Batalla' : 'Battle Phase')
     : (isPT ? 'Fase Principal 1' : isES ? 'Fase Principal 1' : 'Main Phase 1');
-  setDuelPhaseRibbon(st.phase === 'BATTLE' ? 'BP' : 'MP1');
+  const targetRibbonPhase = st.finished ? 'EP' : (st.phase === 'BATTLE' ? 'BP' : 'MP1');
+  if (playFX) {
+    animateDuelPhaseTransition(st.duel_id || '', Number(st.turn || 1), targetRibbonPhase, !!manualAutoOn);
+  } else {
+    lastRenderedDuelId = st.duel_id || '';
+    lastRenderedTurn = Number(st.turn || 1);
+    lastRenderedPhase = targetRibbonPhase;
+    setDuelPhaseRibbon(targetRibbonPhase, false, st.turn);
+  }
   const fxBadges = [];
   if (st.swords_turns_left > 0) fxBadges.push(`✨ Swords: ${st.swords_turns_left}T`);
   if (st.jinzo_active) fxBadges.push(isPT ? '⚡ JINZO (Armadilhas Bloqueadas)' : '⚡ JINZO (Traps Locked)');
