@@ -228,7 +228,7 @@ func (s *Service) startManualPvEWithSlot(ctx context.Context, accountID string, 
 			return nil, fmt.Errorf("anime duelist %q not found", req.DuelistID)
 		}
 		playerLvl := s.playerDuelistLevel(ctx, accountID)
-		if d.UnlockLevel > 1 && playerLvl < d.UnlockLevel {
+		if !req.StoryMode && d.UnlockLevel > 1 && playerLvl < d.UnlockLevel {
 			return nil, fmt.Errorf("duelist level %d required to challenge %s (current: %d)", d.UnlockLevel, d.Name, playerLvl)
 		}
 		deck, err := s.LoadAnimeDuelistDeck(ctx, d)

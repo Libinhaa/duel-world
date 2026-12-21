@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222w",
+			"version":    "20261222x",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222x",
+					"date":    "2026-12-21",
+					"title":   "Visual Novel Story Mode (Duelist Kingdom Saga)",
+					"items": []string{
+						"Added 7 interactive Visual Novel chapters (Mokuba, Rex Raptor, Mai Valentine, Mako Tsunami, Joey Wheeler, Seto Kaiba, Maximillion Pegasus) inside the Story tab",
+						"Features typewriter dialogue, branching choices, themed backdrops, post-duel win/loss epilogues, floating duel launch, and StoryMode flag bypassing Arena level gates",
+					},
+				},
 				{
 					"version": "20261222w",
 					"date":    "2026-12-21",

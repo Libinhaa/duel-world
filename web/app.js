@@ -1497,6 +1497,9 @@ function renderManualBoard(st, playFX = true) {
     if (playFX && isFarmableDuel && typeof window.recordArenaFarmDuel === 'function') {
       window.recordArenaFarmDuel(st, keepAutoFarm);
     }
+    if (playFX && typeof window.StoryVN?.onDuelFinished === 'function') {
+      window.StoryVN.onDuelFinished(st);
+    }
     if (keepAutoFarm && playFX) {
       clearTimeout(window._autoNextDuelTimer);
       window._autoNextDuelTimer = setTimeout(() => {
