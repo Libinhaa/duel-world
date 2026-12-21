@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223s",
+			"version":    "20261223t",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223t",
+					"date":    "2026-12-21",
+					"title":   "Center All Confirmation Modals Above Every Overlay",
+					"items": []string{
+						"Enforced fixed full-viewport flexbox centering and z-index 10070 on .modal-backdrop",
+						"Added margin: auto and overflow scroll guard on .dw-confirm-box so every confirmation dialog always appears dead-center",
+					},
+				},
 				{
 					"version": "20261223s",
 					"date":    "2026-12-21",

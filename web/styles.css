@@ -488,7 +488,23 @@ input:focus, select:focus { outline: none; border-color: var(--gold); }
 .dock-pill.gold { border-color: var(--border-gold); color: var(--gold-bright); }
 
 /* ==================== MODAL & TOAST ==================== */
-.modal-backdrop { position: fixed; inset: 0; background: rgba(3,5,12,0.85); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+.modal-backdrop {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  inset: 0 !important;
+  width: 100vw !important;
+  height: 100vh !important;
+  background: rgba(3,5,12,0.82);
+  backdrop-filter: blur(8px);
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  z-index: 10070 !important;
+  padding: 16px;
+}
 .modal-card {
   max-width: 680px; width: 100%; background: #0d1428; border: 1px solid var(--gold);
   padding: 20px; display: grid; grid-template-columns: 220px 1fr; gap: 18px;
@@ -1847,7 +1863,11 @@ body.dm-lock { overflow: hidden; }
 
 /* ==================== CONFIRM MODAL & INTERACTIVE MARKET UI ==================== */
 .dw-confirm-box {
+  position: relative !important;
+  margin: auto !important;
   width: min(440px, 92vw);
+  max-height: 90vh;
+  overflow-y: auto;
   padding: 20px 22px;
   border-color: rgba(245, 185, 53, 0.55);
   box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78);
