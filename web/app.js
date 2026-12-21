@@ -2793,7 +2793,7 @@ async function loadStorePacks() {
       const buyFromShop = async (currency) => {
         selectedEdition = ed;
         updateSelectedEditionUI();
-        if (typeof switchTab === 'function') switchTab('collection');
+        document.getElementById('packPedestal')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
         await openPack(currency);
       };
       card.querySelector('.shop-open-dp').onclick = () => buyFromShop('DP');
@@ -2809,6 +2809,7 @@ let activeShopTab = 'all';
 async function loadStore() {
   window.VIPHub?.loadVIP();
   loadStorePacks();
+  if (typeof loadEditions === 'function') loadEditions();
   const [cat, pass] = await Promise.all([api('/store/catalog'), api('/pass/status')]);
   const scChip = document.getElementById('shopSCChip');
   const hudSC = document.getElementById('hudSC');

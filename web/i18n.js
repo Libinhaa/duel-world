@@ -1240,6 +1240,9 @@
     [/^daily VIP check-in already claimed in the last 24 hours$/i, 'Presente diário VIP já resgatado nas últimas 24 horas.', 'El regalo diario VIP ya fue reclamado en las últimas 24 horas.'],
     [/^insufficient Soul Crystals \(need (\d+) SC\)$/i, 'Soul Crystals insuficientes (necessário: $1 SC).', 'Soul Crystals insuficientes (necesitas $1 SC).'],
     [/^reward already claimed$/i, 'Recompensa já resgatada.', 'Recompensa ya reclamada.'],
+    [/^Binder$/i, 'Fichário', 'Archivador'],
+    [/^CARD BINDER$/i, 'FICHÁRIO DE CARTAS', 'ARCHIVADOR DE CARTAS'],
+    [/^Browse all cards in your collection, foil levels, and tradeable copies\.$/i, 'Consulte todas as cartas da sua coleção, níveis foil e cópias negociáveis.', 'Consulta todas las cartas de tu colección, niveles foil y copias intercambiables.'],
   ];
 
   // Case-insensitive + emoji-stripped lookup index built once so buttons/headings

@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222p",
+			"version":    "20261222q",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222q",
+					"date":    "2026-12-21",
+					"title":   "Sidebar Binder & Packs Relocated to Shop",
+					"items": []string{
+						"Replaced the Packs button in the left sidebar with Binder (Fichário) dedicated solely to browsing all owned cards",
+						"Relocated the full Booster Pack Chamber (pedestal, archetype focus, editions shelf & pack results) directly into the Shop Boosters section",
+					},
+				},
 				{
 					"version": "20261222p",
 					"date":    "2026-12-21",
