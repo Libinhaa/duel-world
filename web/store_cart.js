@@ -663,6 +663,13 @@
     addItem,
     getCart: () => cart,
     openOrders: () => open('orders'),
+    openOrder: (order) => {
+      ensureUI();
+      activeOrder = order;
+      activeTab = 'order';
+      document.getElementById('dwCartModal').classList.remove('hidden');
+      render();
+    },
   };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ensureUI);

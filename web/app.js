@@ -2986,25 +2986,18 @@ async function loadStore() {
         });
       };
       div.querySelector('.bundle-buy-now-btn').onclick = async (e) => {
-        const ok = await dwConfirm({
-          title: b.name,
-          message: `${b.name} (${b.soul_crystals}${b.bonus_sc ? ' + ' + b.bonus_sc + ' Bonus' : ''} SC) — ${priceLabel} (${methodsTxt})?`,
-          okLabel: priceLabel,
-        });
-        if (!ok) return;
         await withBtnLoading(e.currentTarget, async () => {
           try {
-            const r = await api('/stripe/checkout', 'POST', {
-              bundle_code: b.code,
+            const payMethod = isBR ? 'pix' : 'paypal';
+            const res = await api('/store/orders', 'POST', {
               currency: scMarketCurrency,
-              payment_method: isBR ? 'pix' : 'card',
+              payment_method: payMethod,
+              items: [{ item_type: 'sc_bundle', item_code: b.code, quantity: 1 }],
             });
-            if (r.mode === 'sandbox') {
-              playSFX('packTear');
-              toast(`Credited +${r.credited_sc} SC (sandbox)!`);
-              refreshHUD();
+            if (window.DWStoreCart && typeof window.DWStoreCart.openOrder === 'function') {
+              window.DWStoreCart.openOrder(res.order);
             } else {
-              toast(r.message || 'Bundle checkout session ready.');
+              toast(`Pedido ${res.order?.order_number || ''} criado!`);
             }
           } catch (err) { toast(err.message); }
         });

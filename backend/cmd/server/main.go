@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223f",
+			"version":    "20261223g",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223g",
+					"date":    "2026-12-21",
+					"title":   "Route Direct Bundle Purchases to Mercado Pago / PayPal Order Flow",
+					"items": []string{
+						"Direct price buttons on Soul Crystal bundles now create a real store order and open the Checkout modal (Pix BRL / PayPal USD) instead of hitting legacy /stripe/checkout",
+						"Added DWStoreCart.openOrder(order) helper for seamless one-click checkout",
+					},
+				},
 				{
 					"version": "20261223f",
 					"date":    "2026-12-21",
