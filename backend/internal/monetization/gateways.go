@@ -180,11 +180,11 @@ func createMercadoPagoPix(ctx context.Context, orderID, orderNum, payerEmail str
 	if token == "" {
 		return nil, fmt.Errorf("MP_ACCESS_TOKEN not configured")
 	}
-	// Mercado Pago requires a @testuser.com payer email when using test credentials,
-	// otherwise it rejects the request with HTTP 401 code 7 ("Unauthorized use of live credentials").
+	// Only force a @testuser.com email when MP_TEST_PAYER_EMAIL is explicitly configured
+	// or the token uses the legacy TEST- prefix. Never override real emails on APP_USR- live tokens.
 	if testEmail := strings.TrimSpace(os.Getenv("MP_TEST_PAYER_EMAIL")); testEmail != "" {
 		payerEmail = testEmail
-	} else if (strings.HasPrefix(token, "TEST-") || isSandboxEnv()) && !strings.HasSuffix(strings.ToLower(payerEmail), "@testuser.com") {
+	} else if strings.HasPrefix(token, "TEST-") && !strings.HasSuffix(strings.ToLower(payerEmail), "@testuser.com") {
 		payerEmail = "test_user_123456@testuser.com"
 	} else if payerEmail == "" {
 		payerEmail = "player@duelworld.local"

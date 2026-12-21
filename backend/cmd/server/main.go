@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223i",
+			"version":    "20261223j",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223j",
+					"date":    "2026-12-21",
+					"title":   "Fix Mercado Pago Live Token Payer Email",
+					"items": []string{
+						"Stopped overriding real player emails with @testuser.com on APP_USR- live Mercado Pago tokens when ALLOW_SANDBOX_PAYMENTS is still set",
+					},
+				},
 				{
 					"version": "20261223i",
 					"date":    "2026-12-21",
