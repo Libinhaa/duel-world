@@ -189,7 +189,7 @@ func (s *Service) ActivateVIPPass(ctx context.Context, accountID, passCode strin
 		WHERE account_id = $3`, offer.Level, offer.DurationDay, accountID); err != nil {
 		return nil, 0, err
 	}
-	tier := VIPTiers[offer.Level]
+	tier := ActiveVIPTierInfo
 	if _, err := tx.Exec(ctx, `
 		UPDATE player_farm_sessions
 		SET offline_cap_hours = GREATEST(offline_cap_hours, $1),

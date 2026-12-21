@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261223o",
+			"version":    "20261223p",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261223p",
+					"date":    "2026-12-21",
+					"title":   "Fix VIP Purchase 500 Panic (index out of range)",
+					"items": []string{
+						"Fixed POST /api/v1/vip/activate-pass indexing VIPTiers[offer.Level] (3) on 2-element unified VIPTiers slice; now uses ActiveVIPTierInfo directly",
+					},
+				},
 				{
 					"version": "20261223o",
 					"date":    "2026-12-21",
