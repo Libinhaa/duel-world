@@ -4460,3 +4460,96 @@ html, body {
   88%  { opacity: 0.95; transform: translate(var(--dx), var(--dy)) scale(1.02) rotateY(360deg); }
   100% { opacity: 0; transform: translate(var(--dx), calc(var(--dy) + 8px)) scale(0.92) rotateY(360deg); }
 }
+
+/* ==================== REORGANIZED STORE (STICKY WALLET, TABS & ODDS) ==================== */
+.shop-sticky-bar {
+  position: sticky;
+  top: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: 12px;
+  background: rgba(11, 9, 7, 0.94);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(244, 210, 122, 0.36);
+  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.52);
+}
+.shop-wallet-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.shop-cur-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.shop-cur-chip.dp { color: #fde047; border-color: rgba(250, 204, 21, 0.35); }
+.shop-cur-chip.sc { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.42); }
+.shop-cur-chip.dust { color: #f4d27a; border-color: rgba(244, 210, 122, 0.35); }
+.shop-cur-chip.ess { color: #d8b4fe; border-color: rgba(192, 132, 252, 0.38); }
+.shop-commerce-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.shop-nav-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(244, 210, 122, 0.2);
+}
+.shop-nav-tabs button {
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+.shop-nav-tabs button:hover {
+  transform: translateY(-1px);
+}
+.shop-odds-box {
+  margin-top: 12px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: rgba(12, 10, 8, 0.78);
+  border: 1px solid rgba(244, 210, 122, 0.2);
+  max-width: 440px;
+}
+.shop-odds-title {
+  font-size: 0.72rem;
+  color: rgba(244, 210, 122, 0.85);
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.shop-odds-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.odds-pill {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+.odds-pill.c { color: #cbd5e1; }
+.odds-pill.r { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.35); }
+.odds-pill.sr { color: #c084fc; border-color: rgba(192, 132, 252, 0.4); }
+.odds-pill.ur { color: #fbbf24; border-color: rgba(251, 191, 36, 0.45); }
+.odds-pill.sec { color: #fb7185; border-color: rgba(251, 113, 133, 0.48); }

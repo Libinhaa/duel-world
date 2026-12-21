@@ -474,6 +474,14 @@ async function refreshHUD() {
     document.getElementById('hudRP').textContent = `${h.rank_points} RP • ${h.total_wins}W/${h.total_losses}L`;
 
     document.getElementById('hudDP').textContent = h.duel_points.toLocaleString();
+  const sDP = document.getElementById('shopDPChip');
+  if (sDP) sDP.textContent = `🪙 ${Number(h.duel_points || 0).toLocaleString()} DP`;
+  const sSC = document.getElementById('shopSCChip');
+  if (sSC) sSC.textContent = `💎 ${Number(h.soul_crystals || 0).toLocaleString()} SC`;
+  const sDust = document.getElementById('shopDustChip');
+  if (sDust) sDust.textContent = `✨ ${Number(h.card_dust || 0).toLocaleString()} Dust`;
+  const sEss = document.getElementById('shopEssChip');
+  if (sEss) sEss.textContent = `🔮 ${Number(h.shadow_essence || 0).toLocaleString()} ESS`;
     document.getElementById('hudSC').textContent = h.soul_crystals.toLocaleString();
     document.getElementById('hudDust').textContent = h.card_dust.toLocaleString();
     document.getElementById('hudEssence').textContent = h.shadow_essence.toLocaleString();

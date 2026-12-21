@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261224j",
+			"version":    "20261224k",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261224k",
+					"date":    "2026-12-21",
+					"title":   "Store Reorganization (Sticky Wallet, Clean Tabs & Pack Odds)",
+					"items": []string{
+						"Added sticky wallet bar at top of Shop displaying live DP, SC, Dust, and Essence alongside Daily Bonus, Cart, and Order History",
+						"Reorganized Store primary tabs into a clean, separated segmented navigation bar (Highlights, Boosters, Boosts, Forge, VIP & Pass, Crystals)",
+						"Added transparent rarity probability breakdown inside the Booster Pack Opening Chamber",
+					},
+				},
 				{
 					"version": "20261224j",
 					"date":    "2026-12-21",
