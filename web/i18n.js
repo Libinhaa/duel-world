@@ -1228,6 +1228,18 @@
     [/^HUD synchronized!$/i, 'HUD sincronizado!', '¡HUD sincronizado!'],
     [/^Sound FX enabled$/i, 'Efeitos sonoros ativados', 'Efectos de sonido activados'],
     [/^Sound FX muted$/i, 'Efeitos sonoros silenciados', 'Efectos de sonido silenciados'],
+    [/^Unlock Gold Pass$/i, 'Ativar Gold Pass', 'Activar Gold Pass'],
+    [/^Unlock Shadow Pass \(2x Premium!\)$/i, 'Ativar Shadow Pass (2x Premium!)', 'Activar Shadow Pass (¡2x Premium!)'],
+    [/^Spend (\d+) Soul Crystals to unlock (.+) for Season (\d+)\?$/i, 'Gastar $1 Cristais da Alma para ativar $2 na Temporada $3?', '¿Gastar $1 Cristales del Alma para activar $2 en la Temporada $3?'],
+    [/^Offline farm cap extended to (\d+)h!$/i, 'Limite do farm offline aumentado para $1h!', '¡Límite de farm offline ampliado a $1h!'],
+    [/^Millennium Clock activated: offline farm cap extended to (\d+)h!$/i, 'Relógio do Milênio ativado: limite offline aumentado para $1h!', 'Reloj del Milenio activado: ¡límite offline ampliado a $1h!'],
+    [/^2x Farm Speed active \(\+1 hour\)!$/i, 'Velocidade de Farm 2x ativa (+1 hora)!', '¡Velocidad de Farm 2x activa (+1 hora)!'],
+    [/^Hyper 2x Farm Speed active \(\+6 hours\)!$/i, 'Hiper Velocidade 2x ativa (+6 horas)!', '¡Hiper Velocidad 2x activa (+6 horas)!'],
+    [/^\+50% Duelist XP Booster active \(\+24 hours\)!$/i, 'Booster +50% XP ativo (+24 horas)!', '¡Booster +50% XP activo (+24 horas)!'],
+    [/^activate a VIP pass to claim daily VIP rewards$/i, 'Ative um passe VIP para resgatar os presentes diários VIP.', 'Activa un pase VIP para reclamar los regalos diarios VIP.'],
+    [/^daily VIP check-in already claimed in the last 24 hours$/i, 'Presente diário VIP já resgatado nas últimas 24 horas.', 'El regalo diario VIP ya fue reclamado en las últimas 24 horas.'],
+    [/^insufficient Soul Crystals \(need (\d+) SC\)$/i, 'Soul Crystals insuficientes (necessário: $1 SC).', 'Soul Crystals insuficientes (necesitas $1 SC).'],
+    [/^reward already claimed$/i, 'Recompensa já resgatada.', 'Recompensa ya reclamada.'],
   ];
 
   // Case-insensitive + emoji-stripped lookup index built once so buttons/headings

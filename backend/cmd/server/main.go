@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261222o",
+			"version":    "20261222p",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261222p",
+					"date":    "2026-12-21",
+					"title":   "Full-Project Audit & Polish Pass",
+					"items": []string{
+						"Auto-loads Battle Pass claimable reward badge immediately on login",
+						"Translated Battle Pass, Shop Boost, and VIP error/confirmation pop-ups to PT-BR and ES",
+						"Verified all 17 frontend JS modules (node --check), zero duplicate HTML IDs, and full Go test/build health",
+					},
+				},
 				{
 					"version": "20261222o",
 					"date":    "2026-12-21",

@@ -490,6 +490,7 @@ async function enterApp() {
     window.ContentTimers?.start();
     if (typeof pollBgArenaAuto === 'function') pollBgArenaAuto();
     window.OfflineFarmUI?.onEnterApp?.();
+    window.BattlePassUI?.load?.();
     if (!h.active_deck_name && typeof window.openStarterDeckPicker === 'function') {
       window.openStarterDeckPicker(true);
     } else if (typeof checkResumeActiveDuel === 'function') {
