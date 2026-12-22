@@ -186,9 +186,17 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225l",
+			"version":    "20261225m",
 			"build_date": "2026-12-22",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225m",
+					"date":    "2026-12-22",
+					"title":   "Restore Clean Basalt Arena Playmat",
+					"items": []string{
+						"Reverted arena playmat and .holo-field to the clean matte basalt & brass look without doubled-up baked-in card slots or LP labels",
+					},
+				},
 				{
 					"version": "20261225l",
 					"date":    "2026-12-22",
