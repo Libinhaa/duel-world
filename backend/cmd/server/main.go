@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225i",
+			"version":    "20261225j",
 			"build_date": "2026-12-22",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225j",
+					"date":    "2026-12-22",
+					"title":   "Fix Duel Freeze After Update Hard Refresh",
+					"items": []string{
+						"Reset stale duel/action locks on enterApp() and prevented checkResumeActiveDuel() from racing the server-side arena_auto worker",
+						"Always fetch live duel snapshot on first Arena AUTO poll after refresh, with 3s/7s safety retries if the newly restarted server is still resuming workers",
+						"Added automatic backoff retries (up to 3x) in runManualAutoStep() on transient 502/503/429/network blips instead of freezing the duel paused",
+					},
+				},
 				{
 					"version": "20261225i",
 					"date":    "2026-12-22",

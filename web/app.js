@@ -523,6 +523,12 @@ async function refreshHUD() {
 
 async function enterApp() {
   try {
+    manualActionPending = false;
+    startingManualDuel = false;
+    bgArenaAutoInFlight = false;
+    bgArenaAutoOutcomeUntil = 0;
+    bgArenaAutoLastMirrorKey = '';
+    matchPaused = false;
     const h = await api('/me/hud');
     currentAccountId = h.account_id || '';
     window.GrowthUI?.tryAttachPendingRef?.();
@@ -1900,6 +1906,8 @@ async function checkResumeActiveDuel() {
     const res = await api('/duels/pve/manual/active');
     if (!res || !res.duel || res.duel.finished) return;
     const d = res.duel;
+    if (d.slot === 'arena_auto') return; // Handled exclusively by pollBgArenaAuto()
+    bgArenaAutoOutcomeUntil = 0;
     manualState = d;
     matchPaused = false;
     if (d.tower_floor > 0 && typeof window.openFloatingDuel === 'function') {
@@ -2007,6 +2015,7 @@ function getAutoStepDelay() {
   return Math.max(260, speedVal * 2.4);
 }
 
+let manualAutoRetryCount = 0;
 async function runManualAutoStep() {
   if (!manualAutoOn || matchPaused || !manualState || manualState.finished) {
     if (!manualState || manualState.finished) setMatchPaused(false);
@@ -2021,6 +2030,7 @@ async function runManualAutoStep() {
   const delay = getAutoStepDelay();
   try {
     const { duel, ai_decision } = await api(`/duels/pve/manual/${manualState.duel_id}/ai-step`, 'POST', {});
+    manualAutoRetryCount = 0;
     renderManualBoard(duel);
     if (ai_decision && ai_decision.reason) {
       const infoEl = document.getElementById('manualTurnInfo');
@@ -2053,6 +2063,14 @@ async function runManualAutoStep() {
         return;
       } catch (_) {}
     }
+    const isTransient = em.includes('failed to fetch') || em.includes('network') || em.includes('timeout') || em.includes('502') || em.includes('503') || em.includes('504') || em.includes('429');
+    if (isTransient && manualAutoRetryCount < 3 && manualAutoOn && !matchPaused) {
+      manualAutoRetryCount++;
+      const backoffMs = manualAutoRetryCount * 900;
+      manualAutoTimer = setTimeout(runManualAutoStep, backoffMs);
+      return;
+    }
+    manualAutoRetryCount = 0;
     playSFX('error');
     toast(e.message);
     setMatchPaused(true);
@@ -3760,11 +3778,14 @@ async function pollBgArenaAuto() {
   bgArenaAutoInFlight = true;
   try {
     const mirror = isArenaBoardMirrorSafe();
+    const shouldIncludeDuel = mirror && (bgArenaAuto.running || !bgArenaAutoInitialized);
     if (bgArenaAuto.running) startBgArenaAutoPoll();
-    const res = await api(mirror && bgArenaAuto.running ? '/duels/pve/arena-auto/status?include_duel=1' : '/duels/pve/arena-auto/status');
+    const res = await api(shouldIncludeDuel ? '/duels/pve/arena-auto/status?include_duel=1' : '/duels/pve/arena-auto/status');
     if (res && res.arena_auto) {
+      const wasRunning = !!bgArenaAuto.running;
       const prevCount = bgArenaAutoLastCount;
       bgArenaAuto = res.arena_auto;
+      if (bgArenaAuto.running && !wasRunning) startBgArenaAutoPoll();
       const hasInteractiveForeground = manualState && !manualState.finished && manualState.slot !== 'arena_auto';
       if (!hasInteractiveForeground) {
         manualAutoOn = !!bgArenaAuto.running;
@@ -3776,6 +3797,11 @@ async function pollBgArenaAuto() {
 
       if (!bgArenaAutoInitialized) {
         bgArenaAutoInitialized = true;
+        // Safety retry right after update refresh in case server resumeArenaAutoWorker is still finishing
+        if (!bgArenaAuto.running) {
+          setTimeout(() => { if (token && !bgArenaAuto.running) pollBgArenaAuto(); }, 3000);
+          setTimeout(() => { if (token && !bgArenaAuto.running) pollBgArenaAuto(); }, 7000);
+        }
       } else if (newCount > prevCount) {
         if (typeof refreshHUD === 'function') refreshHUD();
         if (typeof loadDailyQuests === 'function') loadDailyQuests();
