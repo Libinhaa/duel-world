@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225k",
+			"version":    "20261225l",
 			"build_date": "2026-12-22",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225l",
+					"date":    "2026-12-22",
+					"title":   "Display Carved Basalt Playmat Directly on 3D Field",
+					"items": []string{
+						"Moved arena-playmat.jpg onto .holo-field to replace the 92%-opaque dark blue overlay that was hiding the artwork",
+						"Playmat now tilts cleanly with the 3D board perspective while .mat-zone slots stay lightly translucent",
+					},
+				},
 				{
 					"version": "20261225k",
 					"date":    "2026-12-22",
