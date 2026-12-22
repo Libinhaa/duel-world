@@ -1,6 +1,6 @@
 # Duel World — Guia Técnico de Layout & HUD (Referência para IAs)
 
-> **Versão atual do projeto:** `v20261225h` (Commit `4362d47`)
+> **Versão atual do projeto:** `v20261225i` (Commit `88dae0f`)
 > **Repositório:** `https://github.com/Libinhaa/duel-world` (`main`)
 > **Produção (Render):** `https://duelworld-api.onrender.com` (Service ID: `srv-dcc5lvvavr4c738653p0`)
 > **Idioma de comunicação com o dono:** Português (BR). Interface multi-idioma (`en`, `pt-BR`, `es`) via `web/i18n.js`.
@@ -56,7 +56,7 @@ O jogo adota uma estética **TCG clássico sombrio / basalto fosco + latão anti
    - Largura colapsada de `68px`, ícones PNG de latão centralizados em botões `44×44`.
    - Estado ativo usa borda dourada translúcida (sem fundo amarelo chapado atrás dos PNGs).
 5. **Versionamento / Cache-busting obrigatório em TODA alteração de frontend:**
-   - Sempre incrementar a versão (próxima após `20261225h` → `20261225i`) simultaneamente em:
+   - Sempre incrementar a versão (próxima após `20261225i` → `20261225j`) simultaneamente em:
      1. `backend/cmd/server/main.go` (`version` e topo do `changelog`)
      2. `web/updates.js` (`CLIENT_VERSION`)
      3. `web/index.html` (`styles.css?v=`, `#changelogVerBadge` e todos os `<script src="...?v=">`)
@@ -116,7 +116,7 @@ Ordem da esquerda para a direita:
 *(Existem ainda `#tab-idlefarm` e `#tab-duelists` no HTML como seções internas/legadas.)*
 
 ### D. Destaques de Layout por Tela
-- **Arena (`#tab-farm`):** playmat `assets/arena-playmat.jpg`, barras de LP em gauges metálicos, medalhão `VS`, indicador das 5 fases (`DP`, `SP`, `MP1`, `BP`, `EP`) com flash, controles estilizados (`web/arena_controls.js`): Duelista, Dificuldade (`Normal / Difícil / Sombrio`), Velocidade ao vivo (`1x / 2x / 4x` conectada ao worker do servidor via `POST /api/v1/duels/pve/arena-auto/speed`), botão `INICIAR DUELO` + toggle `AUTO`.
+- **Arena (`#tab-farm`):** playmat `assets/arena-playmat.jpg`, barras de LP em gauges metálicos, medalhão `VS`, indicador das 5 fases (`DP`, `SP`, `MP1`, `BP`, `EP`) com flash, **setas SVG animadas de alvo e efeito** (`web/card_fx.js`, `v20261225i` — ataques, direto na barra de LP, magias, traps e prévia tracejada dourada no turno manual), controles estilizados (`web/arena_controls.js`): Duelista, Dificuldade (`Normal / Difícil / Sombrio`), Velocidade ao vivo (`1x / 2x / 4x` conectada ao worker do servidor via `POST /api/v1/duels/pve/arena-auto/speed`), botão `INICIAR DUELO` + toggle `AUTO`.
 - **História (`#tab-campaign`):** Visual Novel (`web/story_vn.js`) com 3 sagas jogáveis (24 capítulos) + roadmap bloqueado (`GX`, `5D's`, `ZEXAL`).
 - **Fichário (`#tab-collection`):** manuseio físico (`web/binder.js`) com busca em tempo real, 8 filtros, drag-and-drop, setas `◀ ▶`, fixar/resetar ordem salva por conta no `localStorage`.
 - **Mochila (`#tab-backpack`):** exibe boosts ativos e itens (`web/backpack.js`).
@@ -186,7 +186,7 @@ Ordem da esquerda para a direita:
 | `tournaments.js` | ~8 KB | Torneios e bracket |
 | `backpack.js` | ~6 KB | Menu Mochila |
 | `fx.js` | ~6 KB | SFX e efeitos de duelo |
-| `card_fx.js` | ~5 KB | Animações de embaralhar (`shuffle`) e comprar cartas (`draw`) |
+| `card_fx.js` | ~9 KB | Animações de embaralhar (`shuffle`), comprar cartas (`draw`) e **setas SVG de alvo/efeito** (`arrow` / `previewArrow`) |
 | `updates.js` | ~5 KB | Detecção de versão, Hard Refresh e modal de changelog |
 | `single_tab.js` | ~5 KB | Proteção de aba única por conta (com `sessionStorage`) |
 
