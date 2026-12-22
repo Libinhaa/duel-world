@@ -733,6 +733,17 @@ func (h *Handler) GetOrder(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, err.Error())
 	}
+	// Safety net: if a real-money Mercado Pago Pix order is still awaiting_payment,
+	// verify directly against Mercado Pago API so paid orders deliver even if a webhook was missed.
+	if o != nil && o.Status == "awaiting_payment" && o.Provider == "mercadopago" && o.ExternalPaymentID != "" && !strings.HasPrefix(o.ExternalPaymentID, "pref_") {
+		if status, _, paidCurrency, paidCents, verr := fetchMercadoPagoPayment(c.Context(), o.ExternalPaymentID); verr == nil && status == "approved" {
+			if paidInFull(paidCurrency, paidCents, o.Currency, o.TotalCents) {
+				if updated, _, ferr := h.svc.fulfillRealMoneyOrder(c.Context(), o.ID, "mercadopago", "mp_"+o.ExternalPaymentID); ferr == nil && updated != nil {
+					o = updated
+				}
+			}
+		}
+	}
 	return c.JSON(fiber.Map{"order": o})
 }
 

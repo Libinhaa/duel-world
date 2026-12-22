@@ -342,7 +342,7 @@ func (s *Service) RedeemCode(ctx context.Context, accountID, rawCode string) (st
 // ==================== HTTP HANDLERS ====================
 
 func (h *Handler) GetVoteStatus(c *fiber.Ctx) error {
-	acctID := c.Locals("accountID").(string)
+	acctID := c.Locals("account_id").(string)
 	st, err := h.svc.GetVoteStatus(c.Context(), acctID)
 	if err != nil {
 		return c.Status(500).JSON(fiber.Map{"error": err.Error()})
@@ -390,7 +390,7 @@ func (h *Handler) TopIdleWebhook(c *fiber.Ctx) error { return h.handleVoteWebhoo
 func (h *Handler) IdleHubWebhook(c *fiber.Ctx) error { return h.handleVoteWebhook(c, "idlehub") }
 
 func (h *Handler) RedeemCoupon(c *fiber.Ctx) error {
-	acctID := c.Locals("accountID").(string)
+	acctID := c.Locals("account_id").(string)
 	var body struct {
 		Code string `json:"code"`
 	}
@@ -405,7 +405,7 @@ func (h *Handler) RedeemCoupon(c *fiber.Ctx) error {
 }
 
 func (h *Handler) AttachReferral(c *fiber.Ctx) error {
-	acctID := c.Locals("accountID").(string)
+	acctID := c.Locals("account_id").(string)
 	var body struct {
 		Ref string `json:"ref"`
 	}
@@ -418,7 +418,7 @@ func (h *Handler) AttachReferral(c *fiber.Ctx) error {
 }
 
 func (h *Handler) GetReferralStats(c *fiber.Ctx) error {
-	acctID := c.Locals("accountID").(string)
+	acctID := c.Locals("account_id").(string)
 	var username string
 	_ = h.svc.db.QueryRow(c.Context(), `SELECT username FROM accounts WHERE id = $1::uuid`, acctID).Scan(&username)
 	var invited int

@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225e",
+			"version":    "20261225f",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225f",
+					"date":    "2026-12-21",
+					"title":   "Fix Payment & Vote Webhooks Returning 401",
+					"items": []string{
+						"Moved Mercado Pago, PayPal, Stripe, TopIdle, and IdleHub webhooks above the JWTAuth middleware group so external callbacks are no longer rejected with 401 Unauthorized",
+						"Added automatic Mercado Pago payment verification when polling awaiting_payment orders so paid orders deliver even if a webhook is delayed",
+						"Fixed nil account_id panic in Vote & Ganhe / Coupon / Referral endpoints",
+					},
+				},
 				{
 					"version": "20261225e",
 					"date":    "2026-12-21",
@@ -1386,6 +1396,13 @@ func main() {
 	a.Get("/oauth/:provider", authH.OAuthRedirect)
 	a.Get("/oauth/:provider/callback", authH.OAuthCallback)
 
+	// Public webhooks (MUST be registered BEFORE JWTAuth group so Fiber does not return 401)
+	api.Post("/stripe/webhook",       monH.StripeWebhook)
+	api.Post("/webhooks/mercadopago", monH.MercadoPagoWebhook)
+	api.Post("/webhooks/paypal",      monH.PayPalWebhook)
+	api.Post("/webhooks/topidle",     monH.TopIdleWebhook)
+	api.Post("/webhooks/idlehub",     monH.IdleHubWebhook)
+
 	// Protected (verifies JWT signature + live account ban status)
 	p := api.Group("", middleware.JWTAuth(cfg.JWTSecret, pgPool))
 	p.Post("/auth/logout", authH.Logout)
@@ -1562,11 +1579,6 @@ func main() {
 	p.Get("/quests/daily",         monH.GetDailyQuests)
 	p.Post("/quests/:id/claim",    monH.ClaimDailyQuest)
 	p.Post("/stripe/checkout",          monH.CreateStripeCheckout)
-	api.Post("/stripe/webhook",         monH.StripeWebhook)
-	api.Post("/webhooks/mercadopago",   monH.MercadoPagoWebhook)
-	api.Post("/webhooks/paypal",        monH.PayPalWebhook)
-	api.Post("/webhooks/topidle",       monH.TopIdleWebhook)
-	api.Post("/webhooks/idlehub",       monH.IdleHubWebhook)
 	p.Get("/growth/vote-status",        monH.GetVoteStatus)
 	p.Post("/growth/redeem",            monH.RedeemCoupon)
 	p.Post("/growth/referral/attach",   monH.AttachReferral)
