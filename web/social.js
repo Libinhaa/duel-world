@@ -500,9 +500,7 @@
   }
 
   function closeFloatingChat() {
-    $('floatingChatWindow')?.classList.add('hidden');
-    $('floatingChatRestoreFab')?.classList.add('hidden');
-    saveChatWinState({ mode: 'closed' });
+    minimizeFloatingChat();
   }
 
   function toggleMaximizeFloatingChat() {
@@ -528,7 +526,11 @@
       win.style.bottom = 'auto';
     }
     if (st.mode === 'max') win.classList.add('maximized');
-    if (st.mode === 'min') $('floatingChatRestoreFab')?.classList.remove('hidden');
+    if (st.mode === 'open' || st.mode === 'max') {
+      $('floatingChatRestoreFab')?.classList.add('hidden');
+    } else {
+      $('floatingChatRestoreFab')?.classList.remove('hidden');
+    }
 
     // Dragging by header (mouse + touch)
     let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;

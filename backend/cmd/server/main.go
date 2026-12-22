@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225g",
+			"version":    "20261225h",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225h",
+					"date":    "2026-12-21",
+					"title":   "Floating Chat Bubble Only (Removed Top Bar Chat Button)",
+					"items": []string{
+						"Removed the duplicate chat button from the top HUD bar",
+						"Kept the floating chat bubble always available in the bottom-right minimize position (hidden on login screen)",
+						"Closing or minimizing the chat window now cleanly collapses back to the floating bubble",
+					},
+				},
 				{
 					"version": "20261225g",
 					"date":    "2026-12-21",

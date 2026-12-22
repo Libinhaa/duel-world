@@ -3506,6 +3506,10 @@ html, body {
   border-color: #ffe27a;
   color: #fff;
 }
+body:has(#gameShell.hidden) .floating-chat-fab,
+body:has(#gameShell.hidden) .floating-chat-win {
+  display: none !important;
+}
 @media (max-width: 640px) {
   .floating-chat-win {
     right: 6px;
