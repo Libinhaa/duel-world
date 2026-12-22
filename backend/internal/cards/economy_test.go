@@ -72,19 +72,26 @@ func TestRollPackSlotRaritiesDistribution(t *testing.T) {
 		scCounts[scSlots[4]]++
 	}
 
-	// Secret Rare in DP pack slot 5 should be ~4% (between 2.5% and 5.5%)
-	if dpCounts[RaritySecretRare] < 250 || dpCounts[RaritySecretRare] > 550 {
+	// Secret Rare in DP pack slot 5 should be ~1.2% (between 0.7% and 1.8%)
+	if dpCounts[RaritySecretRare] < 70 || dpCounts[RaritySecretRare] > 180 {
 		t.Fatalf("unexpected DP Secret Rare count in 10k packs: %d", dpCounts[RaritySecretRare])
 	}
-	// Secret Rare in SC pack slot 5 should be ~9% (strictly higher than DP)
-	if scCounts[RaritySecretRare] <= dpCounts[RaritySecretRare] {
-		t.Fatalf("expected SC packs (%d) to have higher Secret Rare rate than DP packs (%d)",
+	// Secret Rare in SC pack slot 5 should be ~4.0% (strictly > 2x DP)
+	if scCounts[RaritySecretRare] < 280 || scCounts[RaritySecretRare] > 520 {
+		t.Fatalf("unexpected SC Secret Rare count in 10k packs: %d", scCounts[RaritySecretRare])
+	}
+	if scCounts[RaritySecretRare] <= dpCounts[RaritySecretRare]*2 {
+		t.Fatalf("expected SC Secret Rare (%d) to be >2x DP (%d)",
 			scCounts[RaritySecretRare], dpCounts[RaritySecretRare])
 	}
-	// Ultra Rare should be rarer than Super Rare in DP packs
+	// Ultra Rare should be rarer than Super Rare in both DP and SC packs
 	if dpCounts[RarityUltraRare] >= dpCounts[RaritySuperRare] {
 		t.Fatalf("expected Ultra Rare (%d) < Super Rare (%d) in DP packs",
 			dpCounts[RarityUltraRare], dpCounts[RaritySuperRare])
+	}
+	if scCounts[RarityUltraRare] <= dpCounts[RarityUltraRare]*2 {
+		t.Fatalf("expected SC Ultra Rare (%d) to be >2x DP (%d)",
+			scCounts[RarityUltraRare], dpCounts[RarityUltraRare])
 	}
 }
 

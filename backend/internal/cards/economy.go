@@ -134,49 +134,61 @@ func FoilEvolutionSpecFor(currentFoil int) *FoilEvolutionSpec {
 	return &sp
 }
 
-// RollPackSlotRarities generates 5 authentic TCG rarity slots for a booster pack.
-// - Slots 1-3: Common slots (92% Common, 8% Rare upgrade)
-// - Slot 4: Guaranteed Rare+ (85% Rare, 15% Super Rare)
-// - Slot 5 (Chase/Foil):
-//   - Standard DP Pack: 58% Rare, 25% Super Rare, 13% Ultra Rare, 4% Secret Rare
-//   - Premium SC Pack:  30% Rare, 38% Super Rare, 23% Ultra Rare, 9% Secret Rare
+// RollPackSlotRarities generates 5 balanced TCG rarity slots for a booster pack.
+// Tuned so F2P DP packs remain rewarding (2 guaranteed Rare+ per pack) while SC packs
+// deliver ~2.6x more Ultra Rare and ~3.3x more Secret Rare pulls to reward investment.
+// - Standard DP Pack:
+//   - Slots 1-3: 95% Common, 5% Rare upgrade
+//   - Slot 4:    93% Rare, 7% Super Rare
+//   - Slot 5:    76% Rare, 17% Super Rare, 5.8% Ultra Rare, 1.2% Secret Rare
+// - Premium SC Pack:
+//   - Slots 1-3: 92% Common, 8% Rare upgrade
+//   - Slot 4:    82% Rare, 18% Super Rare
+//   - Slot 5:    48% Rare, 33% Super Rare, 15% Ultra Rare, 4.0% Secret Rare
 func RollPackSlotRarities(currency string, rng *rand.Rand) [5]RarityTier {
 	rollFloat := rand.Float64
 	if rng != nil {
 		rollFloat = rng.Float64
 	}
+	isSC := strings.EqualFold(currency, "sc")
 	var slots [5]RarityTier
+	slot13RareChance := 0.05
+	slot4SuperChance := 0.07
+	if isSC {
+		slot13RareChance = 0.08
+		slot4SuperChance = 0.18
+	}
 	for i := 0; i < 3; i++ {
-		if rollFloat() < 0.08 {
+		if rollFloat() < slot13RareChance {
 			slots[i] = RarityRare
 		} else {
 			slots[i] = RarityCommon
 		}
 	}
-	if rollFloat() < 0.15 {
+	if rollFloat() < slot4SuperChance {
 		slots[3] = RaritySuperRare
 	} else {
 		slots[3] = RarityRare
 	}
 	r := rollFloat()
-	if strings.EqualFold(currency, "sc") {
+	if isSC {
 		switch {
-		case r < 0.09:
+		case r < 0.04:
 			slots[4] = RaritySecretRare
-		case r < 0.32:
+		case r < 0.19:
 			slots[4] = RarityUltraRare
-		case r < 0.70:
+		case r < 0.52:
 			slots[4] = RaritySuperRare
 		default:
 			slots[4] = RarityRare
 		}
 	} else {
 		switch {
-		case r < 0.04:
+		case r < 0.012:
 			slots[4] = RaritySecretRare
-		case r < 0.17:
+		case r < 0.070:
 			slots[4] = RarityUltraRare
-		case r < 0.42:
+		case r < 0.240:
 			slots[4] = RaritySuperRare
 		default:
 			slots[4] = RarityRare

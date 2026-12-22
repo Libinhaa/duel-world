@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225f",
+			"version":    "20261225g",
 			"build_date": "2026-12-21",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225g",
+					"date":    "2026-12-21",
+					"title":   "Rebalanced Booster Pack Odds (F2P vs Premium SC)",
+					"items": []string{
+						"DP Pack (F2P) Slot 5 tuned to 76% Rare / 17% Super / 5.8% Ultra / 1.2% Secret (still guarantees 2 Rare+ per pack)",
+						"SC Pack (Premium) Slot 5 tuned to 48% Rare / 33% Super / 15% Ultra / 4% Secret (~3.3x Secret & ~2.6x Ultra vs DP)",
+						"Updated Store transparency box to show exact side-by-side DP vs SC Slot 5 odds",
+					},
+				},
 				{
 					"version": "20261225f",
 					"date":    "2026-12-21",
