@@ -3510,6 +3510,86 @@ body:has(#gameShell.hidden) .floating-chat-fab,
 body:has(#gameShell.hidden) .floating-chat-win {
   display: none !important;
 }
+
+/* ==================== SVG TARGETING & EFFECT ARROWS ==================== */
+.dw-target-arrow {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 38;
+  animation: dwArrowFade var(--arr-dur, 980ms) ease-out forwards;
+}
+.dw-target-arrow.is-preview {
+  animation: none;
+  opacity: 0.9;
+}
+.dw-target-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  filter: drop-shadow(0 0 6px var(--arr-glow, rgba(245, 185, 53, 0.5)));
+}
+.dw-arrow-halo {
+  fill: none;
+  stroke-width: 9;
+  stroke-linecap: round;
+  opacity: 0.28;
+}
+.dw-arrow-line {
+  fill: none;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-dasharray: 900;
+  stroke-dashoffset: 900;
+  animation: dwArrowDraw 320ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.dw-target-arrow.is-preview .dw-arrow-line {
+  stroke-width: 2.8;
+  stroke-dasharray: 10 7;
+  stroke-dashoffset: 0;
+  animation: dwArrowDash 700ms linear infinite;
+}
+.dw-arrow-origin {
+  opacity: 0.95;
+}
+.dw-arrow-ring {
+  fill: none;
+  stroke-width: 2.2;
+  opacity: 0.85;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: dwArrowRing 520ms ease-out infinite;
+}
+.dw-arrow-pill {
+  position: fixed;
+  transform: translate(-50%, -50%);
+  padding: 2px 9px;
+  border-radius: 999px;
+  border: 1px solid #f5b935;
+  color: #fff;
+  font-family: 'Chakra Petch', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.72), 0 0 10px var(--arr-glow, rgba(245, 185, 53, 0.4));
+}
+@keyframes dwArrowDraw {
+  to { stroke-dashoffset: 0; }
+}
+@keyframes dwArrowDash {
+  to { stroke-dashoffset: -34; }
+}
+@keyframes dwArrowRing {
+  0% { transform: scale(0.7); opacity: 0.95; }
+  100% { transform: scale(1.45); opacity: 0.08; }
+}
+@keyframes dwArrowFade {
+  0%, 72% { opacity: 1; }
+  100% { opacity: 0; }
+}
 @media (max-width: 640px) {
   .floating-chat-win {
     right: 6px;

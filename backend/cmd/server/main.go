@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225h",
-			"build_date": "2026-12-21",
+			"version":    "20261225i",
+			"build_date": "2026-12-22",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225i",
+					"date":    "2026-12-22",
+					"title":   "Visual Targeting & Effect Arrows in Duels",
+					"items": []string{
+						"Added animated curved SVG targeting arrows in CardFX for Attacks, Direct Attacks (aiming at LP gauge), Spells (Destroy / Buff / Heal / Draw), and Trap Counters",
+						"Added live dashed golden aim arrow preview when hovering your ATK-mode monsters during manual turns",
+					},
+				},
 				{
 					"version": "20261225h",
 					"date":    "2026-12-21",

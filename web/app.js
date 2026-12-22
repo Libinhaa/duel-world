@@ -1383,6 +1383,21 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
     if (/Drew \d+ cards/i.test(details)) setTimeout(() => playSFX('cardDraw'), 140);
     if (dmg > 0) setTimeout(() => playSFX('lpDrop'), 180);
     triggerFieldWave('spell-wave');
+    const isDestroy = /Dark Hole|Raigeki|Fissure|Destroyed|Destroy/i.test(details);
+    const isHeal = /Heal|Recover|\+\d+\s*LP/i.test(details);
+    const isBuff = /ATK|Equip|Boost|gains?\s*\+/i.test(details);
+    const isDraw = /Drew\s+\d+|Draw/i.test(details);
+    const effKind = isDestroy ? 'destroy' : isHeal ? 'heal' : isBuff ? 'buff' : 'spell';
+    const effLbl = isDestroy ? '💥 DESTRÓI'
+      : isHeal ? '💚 +LP'
+      : isBuff ? '▲ BUFF'
+      : isDraw ? '🃏 COMPRA'
+      : (dmg > 0 ? `✨ -${dmg} LP` : '✨ EFEITO');
+    const srcEl = isPlayer ? (YOU_ST_SLOTS[0] || youSlot) : (OPP_ST_SLOTS[0] || oppSlot);
+    const dstEl = (isHeal || isBuff || isDraw)
+      ? (isPlayer ? (isHeal ? 'youLPBar' : youSlot) : (isHeal ? 'oppLPBar' : oppSlot))
+      : (isPlayer ? oppSlot : youSlot);
+    window.CardFX?.arrow?.(srcEl, dstEl, { kind: effKind, label: effLbl, fast: !!manualAutoOn });
     triggerDuelFX(`✨ SPELL: ${ev.card}`, dmg, dmg >= 500 || /Destroyed/i.test(details));
   } else if (ev.action === 'trap_chain') {
     playSFX('trapActivate');
@@ -1392,6 +1407,11 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
     beam.className = 'attack-beam';
     void beam.offsetWidth;
     animateSlot(oppSlot, 'hit-flash');
+    window.CardFX?.arrow?.(isPlayer ? YOU_ST_SLOTS[0] : OPP_ST_SLOTS[0], isPlayer ? oppSlot : youSlot, {
+      kind: 'trap',
+      label: dmg > 0 ? `🟣 TRAP -${dmg}` : '🟣 COUNTER',
+      fast: !!manualAutoOn,
+    });
     triggerDuelFX(`⚡ CHAIN LINK 2: ${ev.card}!`, dmg, true);
   } else if (ev.action === 'synergy') {
     playSFX('spellActivate');
@@ -1402,6 +1422,11 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
     playSFX('directAttack');
     if (dmg > 0) setTimeout(() => playSFX('lpDrop'), 170);
     animateSlot(isPlayer ? youSlot : oppSlot, isPlayer ? 'lunge-up' : 'lunge-down');
+    window.CardFX?.arrow?.(isPlayer ? youSlot : oppSlot, isPlayer ? 'oppLPBar' : 'youLPBar', {
+      kind: 'direct',
+      label: dmg > 0 ? `💥 DIRETO -${dmg}` : '💥 DIRETO',
+      fast: !!manualAutoOn,
+    });
     triggerDuelFX(`💥 DIRECT ATTACK: ${ev.card || ev.opp_card || ''}`, dmg, true);
   } else if (ev.action === 'attack') {
     beam.className = `attack-beam ${isPlayer ? '' : 'opp-beam'}`;
@@ -1416,6 +1441,11 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
       animateSlot(oppSlot, 'lunge-down');
       animateSlot(youSlot, 'hit-flash');
     }
+    window.CardFX?.arrow?.(isPlayer ? youSlot : oppSlot, isPlayer ? oppSlot : youSlot, {
+      kind: 'attack',
+      label: dmg > 0 ? `⚔️ -${dmg} LP` : '⚔️ ATAQUE',
+      fast: !!manualAutoOn,
+    });
     triggerDuelFX(`⚔️ ${ev.card || ev.opp_card || 'ATTACK'}`, dmg, dmg >= 700);
   } else if (ev.action === 'system' && /drew/i.test(details)) {
     playSFX('turnChange');
@@ -1653,7 +1683,17 @@ function renderManualBoard(st, playFX = true) {
       };
     }
     if (canAtt) {
-      cardDiv.onclick = () => sendManualAction({ action: 'attack', attacker_slot: idx, target_slot: selectedTargetSlot });
+      cardDiv.onclick = () => {
+        window.CardFX?.clearPreviewArrow?.();
+        sendManualAction({ action: 'attack', attacker_slot: idx, target_slot: selectedTargetSlot });
+      };
+      cardDiv.addEventListener('mouseenter', () => {
+        if (manualAutoOn || st.finished) return;
+        const hasOpp = (st.opponent_field || []).length > 0;
+        const dst = hasOpp ? (OPP_MON_SLOTS[selectedTargetSlot] || OPP_MON_SLOTS[0]) : 'oppLPBar';
+        window.CardFX?.previewArrow?.(YOU_MON_SLOTS[idx], dst, hasOpp ? '🎯 ALVO' : '💥 DIRETO');
+      });
+      cardDiv.addEventListener('mouseleave', () => window.CardFX?.clearPreviewArrow?.());
     }
   });
 
