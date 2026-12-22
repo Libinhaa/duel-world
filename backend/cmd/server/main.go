@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225m",
+			"version":    "20261225n",
 			"build_date": "2026-12-22",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225n",
+					"date":    "2026-12-22",
+					"title":   "Clean Login Screen & Remember Credentials",
+					"items": []string{
+						"Removed the Guest Login button and Alt Account checkbox from the login screen",
+						"Added Remember Email & Password checkbox (with native browser PasswordCredential support) that auto-fills returning players on the Sign In tab",
+					},
+				},
 				{
 					"version": "20261225m",
 					"date":    "2026-12-22",

@@ -234,15 +234,36 @@ document.getElementById('clearActivityBtn').onclick = () => {
 document.getElementById('hudRefreshBtn').onclick = () => { refreshHUD(); toast('HUD synchronized!'); };
 
 // ==================== AUTH ====================
+const SAVED_CREDS_KEY = 'dw_saved_creds_v1';
+
+function setAuthTab(mode) {
+  authMode = mode;
+  document.querySelectorAll('[data-auth]').forEach(b => b.classList.toggle('active', b.dataset.auth === mode));
+  document.getElementById('usernameRow')?.classList.toggle('hidden', mode === 'login');
+  const submitBtn = document.getElementById('authSubmitBtn');
+  if (submitBtn) submitBtn.textContent = mode === 'login' ? '⚔️ SIGN IN TO ARENA' : '⚔️ ENTER THE ARENA';
+}
+
 document.querySelectorAll('[data-auth]').forEach(btn => {
-  btn.onclick = () => {
-    authMode = btn.dataset.auth;
-    document.querySelectorAll('[data-auth]').forEach(b => b.classList.toggle('active', b === btn));
-    document.getElementById('usernameRow').classList.toggle('hidden', authMode === 'login');
-    document.getElementById('altRow').classList.toggle('hidden', authMode === 'login');
-    document.getElementById('authSubmitBtn').textContent = authMode === 'login' ? '⚔️ SIGN IN TO ARENA' : '⚔️ ENTER THE ARENA';
-  };
+  btn.onclick = () => setAuthTab(btn.dataset.auth);
 });
+
+// Restore saved email/password if the user opted in
+(function restoreSavedCreds() {
+  try {
+    const raw = localStorage.getItem(SAVED_CREDS_KEY);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (!saved || (!saved.email && !saved.password)) return;
+    const emailEl = document.getElementById('authEmail');
+    const passEl = document.getElementById('authPassword');
+    const remEl = document.getElementById('authRemember');
+    if (emailEl && saved.email) emailEl.value = saved.email;
+    if (passEl && saved.password) passEl.value = saved.password;
+    if (remEl) remEl.checked = true;
+    setAuthTab('login');
+  } catch (_) {}
+})();
 
 document.getElementById('authForm').onsubmit = async (e) => {
   e.preventDefault();
@@ -251,43 +272,29 @@ document.getElementById('authForm').onsubmit = async (e) => {
   try {
     const email = document.getElementById('authEmail').value.trim();
     const password = document.getElementById('authPassword').value;
+    const remember = !!document.getElementById('authRemember')?.checked;
     let res;
     if (authMode === 'register') {
       const username = document.getElementById('authUsername').value.trim() || ('Duelist_' + Math.floor(Math.random() * 9000 + 1000));
-      const is_alt = document.getElementById('authIsAlt').checked;
-      res = await api('/auth/register', 'POST', { username, email, password, is_alt });
+      res = await api('/auth/register', 'POST', { username, email, password, is_alt: false });
     } else {
       res = await api('/auth/login', 'POST', { email, password });
     }
+    try {
+      if (remember) {
+        localStorage.setItem(SAVED_CREDS_KEY, JSON.stringify({ email, password }));
+        if (window.PasswordCredential && navigator.credentials?.store) {
+          navigator.credentials.store(new PasswordCredential({ id: email, password, name: res.username || email })).catch(() => {});
+        }
+      } else {
+        localStorage.removeItem(SAVED_CREDS_KEY);
+      }
+    } catch (_) {}
     token = res.token;
     localStorage.setItem('dw_token', token);
     enterApp();
   } catch (err) { errEl.textContent = err.message; }
 };
-
-document.getElementById('guestPlayBtn')?.addEventListener('click', async () => {
-  const btn = document.getElementById('guestPlayBtn');
-  const errEl = document.getElementById('authError');
-  if (errEl) errEl.textContent = '';
-  const origText = btn ? btn.textContent : '';
-  if (btn) {
-    btn.disabled = true;
-    btn.textContent = '⏳ Entrando...';
-  }
-  try {
-    const res = await api('/auth/guest', 'POST', {});
-    token = res.token;
-    localStorage.setItem('dw_token', token);
-    enterApp();
-  } catch (err) {
-    if (errEl) errEl.textContent = err.message;
-  } finally {
-    if (btn) {
-      btn.disabled = false;
-      btn.textContent = origText;
-    }
-  }
-});
 
 document.getElementById('logoutBtn')?.addEventListener('click', async () => {
   const prevToken = token;
