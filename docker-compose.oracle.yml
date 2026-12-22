@@ -1,0 +1,81 @@
+# Production stack for Oracle Cloud Always Free (ARM64 / AMD64)
+# Usage:
+#   cp deploy/env.oracle.example .env.oracle
+#   nano .env.oracle   # fill secrets & SITE_ADDRESS
+#   docker compose -f docker-compose.oracle.yml --env-file .env.oracle up -d --build
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: duelworld_pg
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-duelworld}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env.oracle}
+      POSTGRES_DB: ${POSTGRES_DB:-duelworld}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-duelworld} -d ${POSTGRES_DB:-duelworld}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: duelworld_redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: duelworld_api
+    restart: unless-stopped
+    env_file:
+      - .env.oracle
+    environment:
+      SERVER_ENV: production
+      PORT: "8080"
+      DATABASE_URL: postgres://${POSTGRES_USER:-duelworld}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-duelworld}?sslmode=disable
+      REDIS_URL: redis://redis:6379/0
+      WEB_DIR: /app/web
+      MIGRATIONS_DIR: /app/migrations
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    expose:
+      - "8080"
+
+  caddy:
+    image: caddy:2-alpine
+    container_name: duelworld_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Set SITE_ADDRESS in .env.oracle (e.g. 129.153.x.x.sslip.io or duelworld.com.br)}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api
+
+volumes:
+  pg_data:
+  redis_data:
+  caddy_data:
+  caddy_config:

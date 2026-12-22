@@ -1,0 +1,10 @@
+# Automatic HTTPS reverse proxy (Let's Encrypt) with WebSocket support
+{$SITE_ADDRESS} {
+	encode zstd gzip
+
+	reverse_proxy api:8080 {
+		header_up X-Real-IP {remote_host}
+		header_up X-Forwarded-For {remote_host}
+		header_up X-Forwarded-Proto {scheme}
+	}
+}
