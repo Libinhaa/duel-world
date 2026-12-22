@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225j",
+			"version":    "20261225k",
 			"build_date": "2026-12-22",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225k",
+					"date":    "2026-12-22",
+					"title":   "New Carved Basalt & Brass Arena Playmat",
+					"items": []string{
+						"Replaced arena playmat with optimized 1600x900 high-resolution carved basalt & antique brass Egyptian board",
+						"Lightened vignette and made .mat-zone slots translucent so the glowing cyan conduits and scarab centerpiece shine cleanly",
+					},
+				},
 				{
 					"version": "20261225j",
 					"date":    "2026-12-22",
