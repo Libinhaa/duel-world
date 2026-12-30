@@ -173,18 +173,20 @@
     const pill = $('dockOfflineTimeBtn');
     if (!pill) return;
     const st = state.status;
+    const setPill = (txt) => {
+      pill.innerHTML = `<img src="assets/ui/tb-hourglass.png?v=20261225p" class="tb-emblem-xs" alt="" /><span>${txt}</span>`;
+    };
     if (!st || !st.active) {
-      pill.textContent = tr('🌙 Offline: Off', '🌙 Offline: Inativo', '🌙 Offline: Off');
+      setPill(tr('Offline: Off', 'Offline: Inativo', 'Offline: Off'));
       pill.classList.remove('gold');
       return;
     }
     const t = liveTimes();
     if (t.remaining <= 0) {
-      pill.textContent = tr('🌙 Offline: FULL!', '🌙 Offline: CHEIO!', '🌙 Offline: ¡LLENO!');
+      setPill(tr('Offline: FULL!', 'Offline: CHEIO!', 'Offline: ¡LLENO!'));
       pill.classList.add('gold');
     } else {
-      const prefix = t.canCollect ? '🎁' : '⏳';
-      pill.textContent = `${prefix} ${fmtHMS(t.remaining)}`;
+      setPill(fmtHMS(t.remaining));
       pill.classList.toggle('gold', t.canCollect);
     }
     pill.title = tr(

@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225o",
+			"version":    "20261225p",
 			"build_date": "2026-12-30",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225p",
+					"date":    "2026-12-30",
+					"title":   "Complete Top Bar Redesign (13 Custom Brass Icons)",
+					"items": []string{
+						"Integrated matte basalt & brushed antique brass top bar frame (topbar-bg.jpg)",
+						"Sliced and wired 13 transparent PNG emblems replacing all top bar emojis: Audio, Gift, Scroll, Gear, Bell, Refresh, Logout, VIP Crown, Battle Pass Seal, Rank Shield, AUTO Gear, Offline Hourglass, and Eye of Horus",
+					},
+				},
 				{
 					"version": "20261225o",
 					"date":    "2026-12-30",

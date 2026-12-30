@@ -7,7 +7,7 @@
   function renderVIPCenter(v) {
     const hudBtn = $('hudVipBtn');
     if (hudBtn) {
-      hudBtn.textContent = v.is_active ? '👑 VIP' : 'VIP';
+      hudBtn.innerHTML = `<img src="assets/ui/tb-vip.png?v=20261225p" class="tb-emblem-sm" alt="" /><span>VIP</span>`;
       hudBtn.classList.toggle('active-vip', !!v.is_active);
     }
 

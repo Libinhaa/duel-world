@@ -216,12 +216,18 @@ function toast(msg) {
 }
 window.toast = toast;
 
+function syncSfxBtnIcon(on) {
+  const btn = document.getElementById('hudSfxBtn');
+  if (!btn) return;
+  btn.classList.toggle('is-muted', !on);
+  btn.title = on ? 'Sound FX: ON (Click to mute)' : 'Sound FX: MUTED (Click to enable)';
+}
 document.getElementById('hudSfxBtn').onclick = () => {
   const on = window.DuelSFX.toggle();
-  document.getElementById('hudSfxBtn').textContent = on ? '🔊' : '🔇';
+  syncSfxBtnIcon(on);
   toast(on ? 'Sound FX enabled' : 'Sound FX muted');
 };
-document.getElementById('hudSfxBtn').textContent = window.DuelSFX.isEnabled() ? '🔊' : '🔇';
+syncSfxBtnIcon(window.DuelSFX.isEnabled());
 
 document.getElementById('hudBellBtn').onclick = () => {
   document.getElementById('activityDrawer').classList.toggle('hidden');
@@ -496,7 +502,10 @@ async function refreshHUD() {
     document.getElementById('hudXPRing').style.strokeDashoffset = (119.4 * (1 - xpRatio)).toFixed(1);
     document.getElementById('hudXPText').textContent = `${h.duelist_xp}/${h.xp_to_next_level} XP`;
 
-    document.getElementById('hudRankIcon').textContent = rankIcons[h.rank_tier] || '🛡️';
+    const rankIconEl = document.getElementById('hudRankIcon');
+    if (rankIconEl && !rankIconEl.querySelector('img')) {
+      rankIconEl.innerHTML = '<img src="assets/ui/tb-rank.png?v=20261225p" class="tb-emblem-lg" alt="Rank" />';
+    }
     document.getElementById('hudRank').textContent = `${h.rank_tier.toUpperCase()} ${h.rank_division ? 'DIV ' + h.rank_division : ''}`;
     document.getElementById('hudRP').textContent = `${h.rank_points} RP • ${h.total_wins}W/${h.total_losses}L`;
 
@@ -514,7 +523,7 @@ async function refreshHUD() {
     const vipBtn = document.getElementById('hudVipBtn');
     if (vipBtn) {
       const vipActive = (h.vip_level || 0) >= 1;
-      vipBtn.textContent = vipActive ? '👑 VIP' : 'VIP';
+      vipBtn.innerHTML = `<img src="assets/ui/tb-vip.png?v=20261225p" class="tb-emblem-sm" alt="" /><span>VIP</span>`;
       vipBtn.classList.toggle('active-vip', vipActive);
     }
 
@@ -3996,9 +4005,10 @@ window.syncArenaFarmBar = function () {
   if (dockToggle) {
     const oppName = isBg ? (bgArenaAuto.current_opponent || 'Arena') : (manualState?.opponent_name || 'Arena');
     const oppTurn = isBg ? (bgArenaAuto.current_turn || 1) : (manualState?.turn || 1);
-    dockToggle.textContent = activeAny
-      ? (isPT ? `⏹ AUTO (${totalW}V/${totalL}D)` : (isES ? `⏹ AUTO (${totalW}V/${totalL}D)` : `⏹ AUTO (${totalW}W/${totalL}L)`))
-      : (isPT ? '▶ AUTO BG' : (isES ? '▶ AUTO BG' : '▶ AUTO BG'));
+    const lbl = activeAny
+      ? (isPT ? `AUTO (${totalW}V/${totalL}D)` : (isES ? `AUTO (${totalW}V/${totalL}D)` : `AUTO (${totalW}W/${totalL}L)`))
+      : 'AUTO BG';
+    dockToggle.innerHTML = `<img src="assets/ui/tb-auto.png?v=20261225p" class="tb-emblem-xs" alt="" /><span>${lbl}</span>`;
     dockToggle.title = activeAny
       ? `${isBg ? 'AUTO BG' : 'Arena AUTO'} • ${oppName} (T${oppTurn}) • +${totalDP.toLocaleString()} DP`
       : (isPT ? 'Iniciar Arena AUTO em segundo plano' : 'Start background Arena AUTO');
