@@ -3614,6 +3614,78 @@ html, body {
     padding: 8px 10px !important;
   }
 }
+
+/* ==================== SOVEREIGN SIDEBAR REDESIGN (v20261225q) ==================== */
+.sidebar#mainSidebar {
+  background-color: #0e1014 !important;
+  background-image:
+    linear-gradient(180deg, rgba(8, 9, 12, 0.16) 0%, rgba(10, 11, 14, 0.08) 50%, rgba(6, 7, 9, 0.24) 100%),
+    url('assets/ui/sidebar-bg.jpg?v=20261225q') !important;
+  background-size: 100% 100% !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  border-right: none !important;
+  box-shadow: 6px 0 24px rgba(0, 0, 0, 0.65) !important;
+}
+.sidebar#mainSidebar .sidebar-collapse-btn {
+  background: transparent !important;
+  border: none !important;
+  padding: 0 !important;
+  width: 28px !important;
+  height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.side-collapse-img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  display: block;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), filter 0.18s ease;
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.85));
+}
+.sidebar#mainSidebar .sidebar-collapse-btn:hover .side-collapse-img {
+  filter: brightness(1.18) drop-shadow(0 0 8px rgba(212, 175, 55, 0.4));
+}
+.sidebar#mainSidebar.collapsed .side-collapse-img {
+  transform: rotate(180deg);
+}
+.sidebar#mainSidebar .nav-group-label {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding-top: 8px;
+}
+.sidebar#mainSidebar .nav-group-label::after {
+  content: "";
+  display: block;
+  height: 11px;
+  width: 100%;
+  background: url('assets/ui/side-divider.png?v=20261225q') center/contain no-repeat;
+  opacity: 0.9;
+}
+.sidebar#mainSidebar.collapsed .nav-group-label::after {
+  display: none !important;
+}
+.sidebar#mainSidebar:not(.collapsed) .side-btn.active {
+  background-color: transparent !important;
+  background-image: url('assets/ui/side-btn-active.png?v=20261225q') !important;
+  background-size: 100% 100% !important;
+  background-position: center !important;
+  background-repeat: no-repeat !important;
+  border-color: transparent !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55) !important;
+  padding-left: 14px !important;
+}
+.sidebar#mainSidebar:not(.collapsed) .side-btn.active::before {
+  display: none !important;
+}
+.sidebar#mainSidebar.collapsed .side-btn.active {
+  background: rgba(207, 161, 70, 0.14) !important;
+  border: 1px solid rgba(242, 207, 120, 0.72) !important;
+}
 body:has(#gameShell.hidden) .floating-chat-fab,
 body:has(#gameShell.hidden) .floating-chat-win {
   display: none !important;

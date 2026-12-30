@@ -186,9 +186,19 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225p",
+			"version":    "20261225q",
 			"build_date": "2026-12-30",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225q",
+					"date":    "2026-12-30",
+					"title":   "Complete Sidebar Redesign (Matching Basalt & Brass Frame)",
+					"items": []string{
+						"Integrated matte basalt & brushed antique brass sidebar frame (sidebar-bg.jpg) matching the new top bar",
+						"Added chamfered brass active menu plaque (side-btn-active.png), rotating collapse chevron (side-collapse.png), and diamond ornamental dividers (side-divider.png)",
+						"Preserved clean 68px collapsed sidebar layout",
+					},
+				},
 				{
 					"version": "20261225p",
 					"date":    "2026-12-30",
