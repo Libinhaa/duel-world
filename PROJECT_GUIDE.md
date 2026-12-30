@@ -1,8 +1,8 @@
-# Duel World — Documento Mestre do Projeto (Atualizado até `v20261225i`)
+# Duel World — Documento Mestre do Projeto (Atualizado até `v20261225o`)
 
-> **Versão atual:** `v20261225i` (Commit `88dae0f`)
+> **Versão atual:** `v20261225o`
 > **Repositório:** `https://github.com/Libinhaa/duel-world` (`main`)
-> **Produção (Render):** `https://duelworld-api.onrender.com`
+> **Produção (Render — 24/7 `0.5c-512mb`):** `https://duelworld-api.onrender.com`
 > **Render Service ID:** `srv-dcc5lvvavr4c738653p0`
 > **Guia complementar de UI/Layout:** [LAYOUT_GUIDE.md](LAYOUT_GUIDE.md)
 
@@ -62,11 +62,12 @@ Este documento reúne o estado **completo e atualizado** de toda a arquitetura d
 ## 3. Autenticação, Sessão & Segurança
 
 - **Registro / Login:** `POST /api/v1/auth/register`, `POST /api/v1/auth/login` (rate limiter: 15 req/min por IP).
-- **Login de Convidado (1 clique — `v20261224z`):**
-  - `POST /api/v1/auth/guest` cria conta instantânea (`Duelist_XXXXXX`, email interno `@guest.duelworld.local`, senha aleatória `crypto/rand`), respeitando limite de **2 contas por dispositivo** (`X-Device-Fingerprint`) e sessão única.
-- **Vincular Conta de Convidado (`v20261225a`):**
+- **Login de Convidado (removido em `v20261225n` / `v20261225o`):**
+  - Botão de convidado, checkbox de conta Alt e rota pública `POST /api/v1/auth/guest` foram **removidos**.
+  - Tela de login conta com **Lembrar e-mail e senha** (`dw_saved_creds_v1` + `PasswordCredential`).
+- **Vincular Conta de Convidado legada (`v20261225a`):**
   - `GET /api/v1/me` retorna `is_guest: true/false`.
-  - `POST /api/v1/auth/upgrade-guest` permite ao convidado vincular nick, e-mail real e senha **sem perder cartas, DP, SC, XP ou ranking**.
+  - `POST /api/v1/auth/upgrade-guest` foi mantido apenas para contas convidadas antigas poderem vincular nick, e-mail real e senha **sem perder cartas, DP, SC, XP ou ranking**.
 - **Sessão única por conta:**
   - `active_session_id` validado no `middleware.JWTAuth`.
   - `POST /api/v1/auth/logout` limpa `active_session_id` no banco e invalida o cache.
@@ -180,8 +181,8 @@ Este documento reúne o estado **completo e atualizado** de toda a arquitetura d
 
 ## 9. Próximos Passos Operacionais Recomendados
 
-1. Confirmar entrega automática do pedido do **jarvito** (`52c28657-1a12-4ac3-bae5-8b1590a4ee2e`) após `v20261225f` e validar um pagamento real Pix/Cartão.
-2. Confirmar `ALLOW_SANDBOX_PAYMENTS=false` no Render em produção.
+1. ✅ **Pagamentos validados:** pedido do `jarvito` (`52c28657-1a12-4ac3-bae5-8b1590a4ee2e`) confirmado e entregue em produção; webhooks MP e PayPal respondendo `200 OK`; sandbox travado em produção (`SERVER_ENV=production`).
+2. ✅ **Hospedagem 24/7:** Render atualizado para plano **`0.5c-512mb`** (sem spin-down e sem suspensão de horas Free).
 3. Cadastrar o jogo no **TopIdle** e **IdleHub** configurando `TOPIDLE_WEBHOOK_SECRET`, `IDLEHUB_WEBHOOK_SECRET`, `TOPIDLE_VOTE_URL` e `IDLEHUB_VOTE_URL`.
 4. Recrutar primeiros microcriadores com cupons nominais e links `?ref=criador`.
 5. *(Opcional futuro)* Implementar **Pity Timer** nos pacotes SC (ex.: 1 Ultra+ garantida a cada 15 pacotes SC).

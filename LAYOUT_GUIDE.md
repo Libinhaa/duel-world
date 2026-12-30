@@ -1,6 +1,6 @@
 # Duel World — Guia Técnico de Layout & HUD (Referência para IAs)
 
-> **Versão atual do projeto:** `v20261225i` (Commit `88dae0f`)
+> **Versão atual do projeto:** `v20261225o`
 > **Repositório:** `https://github.com/Libinhaa/duel-world` (`main`)
 > **Produção (Render):** `https://duelworld-api.onrender.com` (Service ID: `srv-dcc5lvvavr4c738653p0`)
 > **Idioma de comunicação com o dono:** Português (BR). Interface multi-idioma (`en`, `pt-BR`, `es`) via `web/i18n.js`.
@@ -56,7 +56,7 @@ O jogo adota uma estética **TCG clássico sombrio / basalto fosco + latão anti
    - Largura colapsada de `68px`, ícones PNG de latão centralizados em botões `44×44`.
    - Estado ativo usa borda dourada translúcida (sem fundo amarelo chapado atrás dos PNGs).
 5. **Versionamento / Cache-busting obrigatório em TODA alteração de frontend:**
-   - Sempre incrementar a versão (próxima após `20261225i` → `20261225j`) simultaneamente em:
+   - Sempre incrementar a versão (próxima após `20261225o` → `20261225p`) simultaneamente em:
      1. `backend/cmd/server/main.go` (`version` e topo do `changelog`)
      2. `web/updates.js` (`CLIENT_VERSION`)
      3. `web/index.html` (`styles.css?v=`, `#changelogVerBadge` e todos os `<script src="...?v=">`)
@@ -72,7 +72,7 @@ O jogo adota uma estética **TCG clássico sombrio / basalto fosco + latão anti
 ### A. Tela de Login / Cadastro (`#authSection`)
 - Emblem flutuante + Logo `DUEL WORLD` + seletor de idioma (`#authLangBtn`).
 - Painel `#authForm` com abas `NEW DUELIST` / `SIGN IN`.
-- Botão principal `#authSubmitBtn` e logo abaixo botão de entrada instantânea: **`#guestPlayBtn` (`🎮 JOGAR COMO CONVIDADO (1 CLIQUE)`)** → `POST /api/v1/auth/guest`.
+- Painel `#authForm` com abas `NEW DUELIST` / `SIGN IN` e checkbox **`#authRemember` ("Lembrar e-mail e senha para o próximo acesso")** com suporte a `PasswordCredential`. *(Botão de convidado e checkbox de conta Alt foram removidos em `v20261225n`.)*
 - Convites `?ref=criador` são capturados por `web/growth.js` e salvos em `localStorage` (`dw_pending_ref_v1`).
 
 ### B. Barra Superior (`header.hud-topbar.ygo-hud`)

@@ -186,9 +186,18 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225n",
-			"build_date": "2026-12-22",
+			"version":    "20261225o",
+			"build_date": "2026-12-30",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225o",
+					"date":    "2026-12-30",
+					"title":   "Remove Unused Guest Login Endpoint & Refresh Docs",
+					"items": []string{
+						"Removed public POST /api/v1/auth/guest route and handler (keeping upgrade-guest so any legacy guest can still bind an email)",
+						"Updated PROJECT_GUIDE.md and LAYOUT_GUIDE.md to v20261225o",
+					},
+				},
 				{
 					"version": "20261225n",
 					"date":    "2026-12-22",
@@ -1465,7 +1474,6 @@ func main() {
 	a := api.Group("/auth", limiter.New(limiter.Config{Max: 15, Expiration: time.Minute}))
 	a.Post("/register", authH.Register)
 	a.Post("/login", authH.Login)
-	a.Post("/guest", authH.GuestLogin)
 	a.Post("/refresh", authH.Refresh)
 	a.Get("/oauth/:provider", authH.OAuthRedirect)
 	a.Get("/oauth/:provider/callback", authH.OAuthCallback)
