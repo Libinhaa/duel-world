@@ -247,12 +247,16 @@ func (s *Service) ResumePendingAutoDuels(ctx context.Context) {
 		return
 	}
 	time.Sleep(2 * time.Second)
+	cleanCtx, cleanCancel := context.WithTimeout(ctx, 5*time.Second)
+	_, _ = s.db.Exec(cleanCtx, `DELETE FROM active_manual_duels WHERE updated_at < NOW() - INTERVAL '7 days'`)
+	cleanCancel()
+
 	qCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	rows, err := s.db.Query(qCtx, `
 		SELECT duel_id::text, account_id::text, COALESCE(slot, 'interactive')
 		FROM active_manual_duels
 		WHERE auto_mode = TRUE
-		ORDER BY updated_at ASC
+		ORDER BY updated_at DESC
 		LIMIT 100`)
 	cancel()
 	if err != nil {

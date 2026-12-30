@@ -1,9 +1,10 @@
 // ==================== AUTO-UPDATE DETECTOR, HARD REFRESH & FLOATING CHANGELOG ====================
 (function () {
-  const CLIENT_VERSION = '20261225r';
+  const CLIENT_VERSION = '20261225s';
   const $ = (id) => document.getElementById(id);
 
   let changelogCache = [];
+  let fullChangelogLoaded = false;
   let latestVersion = CLIENT_VERSION;
   let updateDismissedFor = '';
 
@@ -51,8 +52,8 @@
     const modal = $('changelogModal');
     if (!modal) return;
     modal.classList.remove('hidden');
-    if (!changelogCache.length) {
-      await checkForUpdates(false);
+    if (!fullChangelogLoaded) {
+      await checkForUpdates(false, true);
     }
     renderChangelog();
   }
@@ -72,14 +73,18 @@
     banner.classList.remove('hidden');
   }
 
-  async function checkForUpdates(notifyIfNew = true) {
+  async function checkForUpdates(notifyIfNew = true, fetchAll = false) {
     try {
-      const resp = await fetch(`/api/v1/version?_t=${Date.now()}`, { cache: 'no-store' });
+      const qs = fetchAll ? `all=1&_t=${Date.now()}` : `_t=${Date.now()}`;
+      const resp = await fetch(`/api/v1/version?${qs}`, { cache: 'no-store' });
       if (!resp.ok) return;
       const data = await resp.json();
       if (!data || !data.version) return;
       latestVersion = data.version;
-      if (Array.isArray(data.changelog)) changelogCache = data.changelog;
+      if (Array.isArray(data.changelog)) {
+        if (fetchAll || !fullChangelogLoaded) changelogCache = data.changelog;
+        if (fetchAll) fullChangelogLoaded = true;
+      }
       if (notifyIfNew && data.version !== CLIENT_VERSION) {
         showUpdateBanner(data.version);
       }

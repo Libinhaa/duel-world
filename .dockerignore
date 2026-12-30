@@ -1,5 +1,14 @@
 .git
+.github
 .env
+.env.oracle
+.env.example
 backend/.env
-unity-client/
+deploy/
+*.md
+*.dump
 *.log
+*.exe
+dev.ps1
+docker-compose*.yml
+render.yaml

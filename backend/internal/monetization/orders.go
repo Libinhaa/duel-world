@@ -159,11 +159,10 @@ func (s *Service) applyStoreItemTx(ctx context.Context, tx pgx.Tx, accountID str
 		mult := 1.0 + float64(vipLvl)*0.25
 		dpGain := int64(360.0 * mult)
 		dustGain := int64(30.0 * mult)
-		essGain := int64(2.0 * mult)
 		xpGain := int64(60.0 * mult)
 		if _, err := tx.Exec(ctx, `
-			UPDATE account_wallets SET duel_points = duel_points + $1, card_dust = card_dust + $2, shadow_essence = shadow_essence + $3, updated_at = NOW()
-			WHERE account_id = $4`, dpGain, dustGain, essGain, accountID); err != nil {
+			UPDATE account_wallets SET duel_points = duel_points + $1, card_dust = card_dust + $2, updated_at = NOW()
+			WHERE account_id = $3`, dpGain, dustGain, accountID); err != nil {
 			return "", err
 		}
 		if _, err := tx.Exec(ctx, `
@@ -171,7 +170,7 @@ func (s *Service) applyStoreItemTx(ctx context.Context, tx pgx.Tx, accountID str
 			WHERE account_id = $2`, xpGain, accountID); err != nil {
 			return "", err
 		}
-		effectMsg = fmt.Sprintf("Time Warp (2h): +%d DP, +%d Dust, +%d Ess., +%d XP!", dpGain, dustGain, essGain, xpGain)
+		effectMsg = fmt.Sprintf("Time Warp (2h): +%d DP, +%d Dust, +%d XP!", dpGain, dustGain, xpGain)
 	case "xp_booster_24h":
 		if _, err := tx.Exec(ctx, `UPDATE account_progression SET xp_boost_expires_at = GREATEST(NOW(), COALESCE(xp_boost_expires_at, NOW())) + INTERVAL '24 hours', updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
 			return "", err
@@ -179,11 +178,11 @@ func (s *Service) applyStoreItemTx(ctx context.Context, tx pgx.Tx, accountID str
 		effectMsg = "+50% Duelist XP Booster active (+24 hours)!"
 	case "bundle_duelist_chest":
 		if _, err := tx.Exec(ctx, `
-			UPDATE account_wallets SET duel_points = duel_points + 3000, card_dust = card_dust + 350, shadow_essence = shadow_essence + 10, updated_at = NOW()
+			UPDATE account_wallets SET duel_points = duel_points + 3000, card_dust = card_dust + 350, updated_at = NOW()
 			WHERE account_id = $1`, accountID); err != nil {
 			return "", err
 		}
-		effectMsg = "+3,000 DP, +350 Dust & +10 Shadow Essence!"
+		effectMsg = "+3,000 DP & +350 Dust!"
 	case "bundle_dp_2500":
 		if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + 2500, updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
 			return "", err
@@ -194,22 +193,12 @@ func (s *Service) applyStoreItemTx(ctx context.Context, tx pgx.Tx, accountID str
 			return "", err
 		}
 		effectMsg = "+500 Card Dust!"
-	case "bundle_essence_15":
-		if _, err := tx.Exec(ctx, `UPDATE account_wallets SET shadow_essence = shadow_essence + 15, updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
-			return "", err
-		}
-		effectMsg = "+15 Shadow Essence!"
-	case "card_pack_standard", "card_pack_triple", "card_pack_foil":
+	case "card_pack_standard", "card_pack_triple":
 		pullCount := 5
-		foilLvl := 0
 		label := "Standard Pack"
 		if item.Code == "card_pack_triple" {
 			pullCount = 15
 			label = "Triple Pack Combo"
-		} else if item.Code == "card_pack_foil" {
-			pullCount = 3
-			foilLvl = 1
-			label = "Premium Foil Pack"
 		}
 		rows, err := tx.Query(ctx, `SELECT id FROM cards WHERE is_in_pool = TRUE ORDER BY RANDOM() LIMIT $1`, pullCount)
 		if err != nil {
@@ -224,21 +213,17 @@ func (s *Service) applyStoreItemTx(ctx context.Context, tx pgx.Tx, accountID str
 		}
 		rows.Close()
 		for _, cid := range pulledIDs {
-			tag, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND foil_level = $3 AND is_tradeable = TRUE`, accountID, cid, foilLvl)
+			tag, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE`, accountID, cid)
 			if err != nil {
 				return "", err
 			}
 			if tag.RowsAffected() == 0 {
-				if _, err := tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable) VALUES ($1, $2, 1, $3, TRUE)`, accountID, cid, foilLvl); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable) VALUES ($1, $2, 1, 0, TRUE)`, accountID, cid); err != nil {
 					return "", err
 				}
 			}
 		}
-		if foilLvl > 0 {
-			effectMsg = fmt.Sprintf("%s: +%d Foil Lv.1 cards added!", label, len(pulledIDs))
-		} else {
-			effectMsg = fmt.Sprintf("%s: +%d Season 1 cards added!", label, len(pulledIDs))
-		}
+		effectMsg = fmt.Sprintf("%s: +%d Season 1 cards added!", label, len(pulledIDs))
 	}
 	return effectMsg, nil
 }

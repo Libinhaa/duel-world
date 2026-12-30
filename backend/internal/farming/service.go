@@ -95,20 +95,31 @@ func (s *Service) ListZones(ctx context.Context, accountID string) ([]Zone, int,
 			continue
 		}
 		z.Unlocked = playerLvl >= z.UnlockLevel && (z.UnlockRank == "" || rankTierOrder(playerRank) >= rankTierOrder(z.UnlockRank))
+		zones = append(zones, z)
+	}
+	rows.Close()
+
+	if len(zones) > 0 {
+		idxByZoneID := make(map[int]int, len(zones))
+		for i := range zones {
+			idxByZoneID[zones[i].ID] = i
+		}
 		subRows, sErr := s.db.Query(ctx, `
 			SELECT id, zone_id, slug, name, npc_name, COALESCE(archetype_focus,''), rotation_week
-			FROM farm_subzones WHERE zone_id = $1 ORDER BY rotation_week ASC, id ASC`, z.ID)
+			FROM farm_subzones
+			ORDER BY zone_id ASC, rotation_week ASC, id ASC`)
 		if sErr == nil {
 			for subRows.Next() {
 				var sz SubZone
 				if subRows.Scan(&sz.ID, &sz.ZoneID, &sz.Slug, &sz.Name, &sz.NPCName, &sz.ArchetypeFocus, &sz.RotationWeek) == nil {
-					sz.IsSpotlight = sz.RotationWeek == spotWeek
-					z.SubZones = append(z.SubZones, sz)
+					if idx, ok := idxByZoneID[sz.ZoneID]; ok {
+						sz.IsSpotlight = sz.RotationWeek == spotWeek
+						zones[idx].SubZones = append(zones[idx].SubZones, sz)
+					}
 				}
 			}
 			subRows.Close()
 		}
-		zones = append(zones, z)
 	}
 	return zones, playerLvl, playerRank, nil
 }

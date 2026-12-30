@@ -41,6 +41,3 @@ func (h *Handler) UpgradeGuest(c *fiber.Ctx) error {
 	}
 	return c.JSON(res)
 }
-func (h *Handler) Refresh(c *fiber.Ctx) error { return c.JSON(fiber.Map{"message":"refresh — todo"}) }
-func (h *Handler) OAuthRedirect(c *fiber.Ctx) error { return c.JSON(fiber.Map{"message":"oauth redirect — todo"}) }
-func (h *Handler) OAuthCallback(c *fiber.Ctx) error { return c.JSON(fiber.Map{"message":"oauth callback — todo"}) }

@@ -1,11 +1,9 @@
-# Render Free-Forever Blueprint (Pair with Free Neon.tech or Supabase PostgreSQL)
-# Render Web Services on `plan: free` have NO 30-day expiration and require NO credit card.
-# (Do NOT use Render's built-in free Postgres, which expires after 30 days — use Neon.tech instead!)
+# Render Blueprint for Duel World (24/7 Web Service + External Neon/Supabase PostgreSQL)
 services:
   - type: web
     name: duelworld-api
     runtime: docker
-    plan: free
+    plan: starter
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
     envVars:
@@ -20,4 +18,12 @@ services:
       - key: JWT_SECRET
         generateValue: true
       - key: DATABASE_URL
+        sync: false
+      - key: MP_ACCESS_TOKEN
+        sync: false
+      - key: PAYPAL_CLIENT_ID
+        sync: false
+      - key: PAYPAL_CLIENT_SECRET
+        sync: false
+      - key: ADMIN_SECRET_KEY
         sync: false

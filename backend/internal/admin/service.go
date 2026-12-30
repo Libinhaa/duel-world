@@ -682,6 +682,39 @@ func (h *Handler) DeleteAccount(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusBadRequest, "confirm_username does not match account username")
 	}
 
+	// Refund any escrowed top auction bids placed by OTHER players on active auctions owned by this account
+	aucRows, aErr := tx.Query(ctx, `
+		SELECT ml.id::text, COALESCE(ml.currency, 'dp')
+		FROM market_listings ml
+		WHERE ml.seller_id = $1::uuid AND ml.status = 'active' AND ml.mode = 'auction'`, id)
+	if aErr == nil {
+		type aucItem struct{ id, cur string }
+		var aucs []aucItem
+		for aucRows.Next() {
+			var a aucItem
+			if aucRows.Scan(&a.id, &a.cur) == nil {
+				aucs = append(aucs, a)
+			}
+		}
+		aucRows.Close()
+		for _, a := range aucs {
+			var topBidder string
+			var topBid int64
+			if tx.QueryRow(ctx, `SELECT bidder_id::text, bid_dp FROM market_auction_bids WHERE listing_id = $1::uuid ORDER BY bid_dp DESC LIMIT 1`, a.id).Scan(&topBidder, &topBid) == nil && topBidder != "" && topBidder != id && topBid > 0 {
+				col := "duel_points"
+				switch strings.ToLower(a.cur) {
+				case "sc":
+					col = "soul_crystals"
+				case "dust":
+					col = "card_dust"
+				case "essence":
+					col = "shadow_essence"
+				}
+				_, _ = tx.Exec(ctx, fmt.Sprintf(`UPDATE account_wallets SET %s = %s + $1, updated_at = NOW() WHERE account_id = $2::uuid`, col, col), topBid, topBidder)
+			}
+		}
+	}
+
 	// Clean up dependent rows on tables whose FKs do not specify ON DELETE CASCADE
 	cleanupStmts := []string{
 		`UPDATE accounts SET main_account_id = NULL WHERE main_account_id = $1::uuid`,
@@ -1112,10 +1145,10 @@ func (h *Handler) CancelMarketListing(c *fiber.Ctx) error {
 	var sellerID string
 	var cardID int64
 	var qty int
-	var status string
+	var status, mode, cur string
 	err = tx.QueryRow(ctx, `
-		SELECT seller_id::text, card_id, quantity, status::text
-		FROM market_listings WHERE id = $1::uuid FOR UPDATE`, listingID).Scan(&sellerID, &cardID, &qty, &status)
+		SELECT seller_id::text, card_id, quantity, status::text, mode::text, COALESCE(currency, 'dp')
+		FROM market_listings WHERE id = $1::uuid FOR UPDATE`, listingID).Scan(&sellerID, &cardID, &qty, &status, &mode, &cur)
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, "listing not found")
 	}
@@ -1124,6 +1157,25 @@ func (h *Handler) CancelMarketListing(c *fiber.Ctx) error {
 	}
 	if _, err := tx.Exec(ctx, `UPDATE market_listings SET status = 'cancelled' WHERE id = $1::uuid`, listingID); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+	}
+	// Refund highest bidder's escrowed currency if this was an active auction
+	if mode == "auction" {
+		var topBidder string
+		var topBid int64
+		if tx.QueryRow(ctx, `SELECT bidder_id::text, bid_dp FROM market_auction_bids WHERE listing_id = $1::uuid ORDER BY bid_dp DESC LIMIT 1`, listingID).Scan(&topBidder, &topBid) == nil && topBidder != "" && topBid > 0 {
+			col := "duel_points"
+			switch strings.ToLower(cur) {
+			case "sc":
+				col = "soul_crystals"
+			case "dust":
+				col = "card_dust"
+			case "essence":
+				col = "shadow_essence"
+			}
+			if _, err := tx.Exec(ctx, fmt.Sprintf(`UPDATE account_wallets SET %s = %s + $1, updated_at = NOW() WHERE account_id = $2::uuid`, col, col), topBid, topBidder); err != nil {
+				return fiber.NewError(fiber.StatusInternalServerError, err.Error())
+			}
+		}
 	}
 	// Refund card to seller (normal non-foil tradeable bucket)
 	var existingID string

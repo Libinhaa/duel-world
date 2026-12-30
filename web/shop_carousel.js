@@ -21,20 +21,6 @@
       },
     },
     {
-      code: 'card_pack_foil',
-      cost_sc: 220,
-      icon: '🌟',
-      badge: 'NEW',
-      accent: '#c084fc',
-      bg: 'linear-gradient(120deg, rgba(107,33,168,0.48), rgba(15,12,8,0.96) 58%, rgba(192,132,252,0.18))',
-      title: { en: 'Premium Foil Pack (3 Cards)', pt: 'Pacote Foil Premium (3 Cartas)', es: 'Sobre Foil Premium (3 Cartas)' },
-      sub: {
-        en: 'Guaranteed 3 Foil Lv.1 cards (+5% ATK bonus in duels) straight into your Vault!',
-        pt: '3 cartas Foil Lv.1 garantidas (+5% ATQ nos duelos) direto para o seu Cofre!',
-        es: '¡3 cartas Foil Lv.1 garantizadas (+5% ATQ en duelos) directo a tu Bóveda!',
-      },
-    },
-    {
       code: 'card_pack_triple',
       cost_sc: 400,
       icon: '🎁',

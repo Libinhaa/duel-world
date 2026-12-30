@@ -48,15 +48,3 @@ func (h *Handler) GetDuelPass(c *fiber.Ctx) error {
 	}
 	return c.JSON(st)
 }
-
-func (h *Handler) SubscribeDuelPass(c *fiber.Ctx) error {
-	var req SubscribePassRequest
-	if err := c.BodyParser(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invalid request body")
-	}
-	st, bal, err := h.svc.SubscribeDuelPass(c.Context(), c.Locals("account_id").(string), req.Tier)
-	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
-	}
-	return c.JSON(fiber.Map{"duel_pass": st, "soul_crystals": bal})
-}

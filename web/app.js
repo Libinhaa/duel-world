@@ -20,7 +20,12 @@ let activeZoneId = 1;
       gold: Math.random() > 0.35, a: Math.random() * 0.6 + 0.2,
     });
   }
+  let rafId = 0;
   function draw() {
+    if (document.hidden) {
+      rafId = 0;
+      return;
+    }
     ctx.clearRect(0, 0, w, h);
     for (const p of pts) {
       p.x += p.vx; p.y += p.vy;
@@ -30,8 +35,13 @@ let activeZoneId = 1;
       ctx.fillStyle = p.gold ? `rgba(245,185,53,${p.a})` : `rgba(56,189,248,${p.a})`;
       ctx.fill();
     }
-    requestAnimationFrame(draw);
+    rafId = requestAnimationFrame(draw);
   }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !rafId) {
+      rafId = requestAnimationFrame(draw);
+    }
+  });
   draw();
 })();
 

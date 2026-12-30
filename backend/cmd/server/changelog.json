@@ -1,0 +1,1321 @@
+[
+  {
+    "date": "2026-12-30",
+    "items": [
+      "Compressed 9 oversized background, banner, and icon JPEGs from 6.2 MB down to 920 KB (-85%) and removed 838 KB orphan asset for dramatically faster initial loads",
+      "Extracted 1,320-line changelog into embedded changelog.json with pre-serialized zero-allocation responses (latest 15 entries on background checks, full history on modal open)",
+      "Eliminated N+1 database queries in ListZones, paused ambient canvas animation when browser tab is hidden, and added search input debouncing in the Card Binder",
+      "Removed retired P2W Foil Pack slide, dead legacy packages/scaffolds (unity-client, rmt, RabbitMQ), upgraded golang-jwt/jwt/v4 to v4.5.2, and added escrowed auction bid refunds on admin cancellations"
+    ],
+    "title": "Performance Optimization, Asset Compression \u0026 Codebase Cleanup",
+    "version": "20261225s"
+  },
+  {
+    "date": "2026-12-30",
+    "items": [
+      "Enforced unique player_cards buckets (migration 039) \u0026 foil_level=0 isolation across drops, boosters, crafting, market, trades, and multi-stack foil evolution",
+      "Applied advertised 2% Market sale tax for active VIP sellers (vs 5% standard) and logged daily VIP +10 SC in transaction audit trail",
+      "Added automatic Mercado Pago Checkout Pro card payment reconciliation on order polling and fail-closed vote webhook authentication",
+      "Enforced immediate JWT session revocation \u0026 background Auto-Duel worker stop on Logout, case-insensitive login email matching, and removed plaintext password persistence in localStorage",
+      "Fixed opponent direct-attack / player-heal SVG targeting arrows, post-refresh Arena mirror race conditions, WebSocket chat logout cleanup, per-account Binder sort storage, and 24-chapter Story progress display"
+    ],
+    "title": "Security Hardening, Card Bucket Integrity \u0026 Gameplay Bug Fixes",
+    "version": "20261225r"
+  },
+  {
+    "date": "2026-12-30",
+    "items": [
+      "Integrated matte basalt \u0026 brushed antique brass sidebar frame (sidebar-bg.jpg) matching the new top bar",
+      "Added chamfered brass active menu plaque (side-btn-active.png), rotating collapse chevron (side-collapse.png), and diamond ornamental dividers (side-divider.png)",
+      "Preserved clean 68px collapsed sidebar layout"
+    ],
+    "title": "Complete Sidebar Redesign (Matching Basalt \u0026 Brass Frame)",
+    "version": "20261225q"
+  },
+  {
+    "date": "2026-12-30",
+    "items": [
+      "Integrated matte basalt \u0026 brushed antique brass top bar frame (topbar-bg.jpg)",
+      "Sliced and wired 13 transparent PNG emblems replacing all top bar emojis: Audio, Gift, Scroll, Gear, Bell, Refresh, Logout, VIP Crown, Battle Pass Seal, Rank Shield, AUTO Gear, Offline Hourglass, and Eye of Horus"
+    ],
+    "title": "Complete Top Bar Redesign (13 Custom Brass Icons)",
+    "version": "20261225p"
+  },
+  {
+    "date": "2026-12-30",
+    "items": [
+      "Removed public POST /api/v1/auth/guest route and handler (keeping upgrade-guest so any legacy guest can still bind an email)",
+      "Updated PROJECT_GUIDE.md and LAYOUT_GUIDE.md to v20261225o"
+    ],
+    "title": "Remove Unused Guest Login Endpoint \u0026 Refresh Docs",
+    "version": "20261225o"
+  },
+  {
+    "date": "2026-12-22",
+    "items": [
+      "Removed the Guest Login button and Alt Account checkbox from the login screen",
+      "Added Remember Email \u0026 Password checkbox (with native browser PasswordCredential support) that auto-fills returning players on the Sign In tab"
+    ],
+    "title": "Clean Login Screen \u0026 Remember Credentials",
+    "version": "20261225n"
+  },
+  {
+    "date": "2026-12-22",
+    "items": [
+      "Reverted arena playmat and .holo-field to the clean matte basalt \u0026 brass look without doubled-up baked-in card slots or LP labels"
+    ],
+    "title": "Restore Clean Basalt Arena Playmat",
+    "version": "20261225m"
+  },
+  {
+    "date": "2026-12-22",
+    "items": [
+      "Moved arena-playmat.jpg onto .holo-field to replace the 92%-opaque dark blue overlay that was hiding the artwork",
+      "Playmat now tilts cleanly with the 3D board perspective while .mat-zone slots stay lightly translucent"
+    ],
+    "title": "Display Carved Basalt Playmat Directly on 3D Field",
+    "version": "20261225l"
+  },
+  {
+    "date": "2026-12-22",
+    "items": [
+      "Replaced arena playmat with optimized 1600x900 high-resolution carved basalt \u0026 antique brass Egyptian board",
+      "Lightened vignette and made .mat-zone slots translucent so the glowing cyan conduits and scarab centerpiece shine cleanly"
+    ],
+    "title": "New Carved Basalt \u0026 Brass Arena Playmat",
+    "version": "20261225k"
+  },
+  {
+    "date": "2026-12-22",
+    "items": [
+      "Reset stale duel/action locks on enterApp() and prevented checkResumeActiveDuel() from racing the server-side arena_auto worker",
+      "Always fetch live duel snapshot on first Arena AUTO poll after refresh, with 3s/7s safety retries if the newly restarted server is still resuming workers",
+      "Added automatic backoff retries (up to 3x) in runManualAutoStep() on transient 502/503/429/network blips instead of freezing the duel paused"
+    ],
+    "title": "Fix Duel Freeze After Update Hard Refresh",
+    "version": "20261225j"
+  },
+  {
+    "date": "2026-12-22",
+    "items": [
+      "Added animated curved SVG targeting arrows in CardFX for Attacks, Direct Attacks (aiming at LP gauge), Spells (Destroy / Buff / Heal / Draw), and Trap Counters",
+      "Added live dashed golden aim arrow preview when hovering your ATK-mode monsters during manual turns"
+    ],
+    "title": "Visual Targeting \u0026 Effect Arrows in Duels",
+    "version": "20261225i"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Removed the duplicate chat button from the top HUD bar",
+      "Kept the floating chat bubble always available in the bottom-right minimize position (hidden on login screen)",
+      "Closing or minimizing the chat window now cleanly collapses back to the floating bubble"
+    ],
+    "title": "Floating Chat Bubble Only (Removed Top Bar Chat Button)",
+    "version": "20261225h"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "DP Pack (F2P) Slot 5 tuned to 76% Rare / 17% Super / 5.8% Ultra / 1.2% Secret (still guarantees 2 Rare+ per pack)",
+      "SC Pack (Premium) Slot 5 tuned to 48% Rare / 33% Super / 15% Ultra / 4% Secret (~3.3x Secret \u0026 ~2.6x Ultra vs DP)",
+      "Updated Store transparency box to show exact side-by-side DP vs SC Slot 5 odds"
+    ],
+    "title": "Rebalanced Booster Pack Odds (F2P vs Premium SC)",
+    "version": "20261225g"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Moved Mercado Pago, PayPal, Stripe, TopIdle, and IdleHub webhooks above the JWTAuth middleware group so external callbacks are no longer rejected with 401 Unauthorized",
+      "Added automatic Mercado Pago payment verification when polling awaiting_payment orders so paid orders deliver even if a webhook is delayed",
+      "Fixed nil account_id panic in Vote \u0026 Ganhe / Coupon / Referral endpoints"
+    ],
+    "title": "Fix Payment \u0026 Vote Webhooks Returning 401",
+    "version": "20261225f"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Removed Essence / ESS from Expedition Farm, Offline Farm modal, Millennium Tower, Shadow Raid chests, Guild Raid chests, VIP gift, Store carousel, Market, Trades, Binder, Craft, Evolve, and i18n",
+      "Zeroed Essence costs in Card Crafting and Card Evolution (now strictly DP + Dust/duplicates)"
+    ],
+    "title": "Remove All Shadow Essence (ESS) References",
+    "version": "20261225e"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Automatically hides the duel outcome overlay whenever the countdown reaches 0.0s in AUTO mode",
+      "Forces outcome overlay cleanup whenever renderManualBoard or Arena AUTO mirror renders an active non-finished duel"
+    ],
+    "title": "Auto-Close Result Overlay on Next Match",
+    "version": "20261225d"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added relative next_duel_in_ms field (clamped 0-5000ms) to ArenaAutoStatus so players with skewed local clocks never wait longer than 4s between matches",
+      "Capped client outcome countdown strictly to 5s max even if the player's system clock is behind UTC"
+    ],
+    "title": "Fix 40s Auto-Duel Countdown (Clock Skew)",
+    "version": "20261225c"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Connected 1x/2x/4x speed selector directly to the running Arena AUTO worker via POST /api/v1/duels/pve/arena-auto/speed",
+      "Updated runAutoDuel and foreground auto-duel timers to apply speed changes immediately mid-match",
+      "Adjusted live Arena mirror polling rate to match selected speed (1x=650ms, 2x=420ms, 4x=260ms)"
+    ],
+    "title": "Live Duel Speed Control (1x / 2x / 4x)",
+    "version": "20261225b"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added POST /api/v1/auth/upgrade-guest so guests can bind a permanent username, email, and password without losing progress",
+      "Added discreet glowing vote reminder dot on the HUD Gift button when TopIdle or IdleHub votes are available",
+      "Attached pending ?ref= creator codes immediately on login and 1-click guest entry"
+    ],
+    "title": "Guest Account Binding \u0026 HUD Vote Reminder",
+    "version": "20261225a"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added POST /api/v1/auth/guest endpoint with crypto-random guest identity, strict IP rate limiting, and 2-account-per-device protection",
+      "Added Jogar como Convidado (1 clique) button on the title screen for frictionless instant entry"
+    ],
+    "title": "1-Click Guest Login (Instant Onboarding)",
+    "version": "20261224z"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added migration 038_vote_and_referrals.sql (vote_logs, redeem_codes, redeem_code_claims, accounts.referred_by)",
+      "Added TopIdle \u0026 IdleHub webhook endpoints with cooldown, idempotency, +150 DP, XP boost extension, and daily combo bonus (+250 DP \u0026 +25 SC)",
+      "Added creator ?ref= attribution, promo coupon redemption (LAUNCH2026, DUELWORLD), and invite link stats in the new Vote \u0026 Cupom modal"
+    ],
+    "title": "Vote \u0026 Ganhe (TopIdle/IdleHub), Promo Coupons \u0026 Referrals",
+    "version": "20261224y"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Direct Buy on Soul Crystal bundles now opens the Cart checkout modal so players can choose between Pix or Credit/Debit Card in BRL (or Card / PayPal in USD) instead of forcing Pix"
+    ],
+    "title": "Let Players Choose Pix or Card on Direct SC Bundle Buy",
+    "version": "20261224x"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added Mercado Pago Checkout Pro (/checkout/preferences) for real Credit/Debit Card payments in BRL using the existing MP_ACCESS_TOKEN and webhook",
+      "Updated order modal in store_cart.js to display the Mercado Pago card checkout button and auto-polling status"
+    ],
+    "title": "Real BRL Card Payments via Mercado Pago Checkout Pro",
+    "version": "20261224w"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added shared rarity-weighted drop helper (drops.go) used across Manual Duels, Arena AUTO, Sim Duels, and Sweeps",
+      "Locked every single drop source (including fallback queries and Battle Pass random card rewards) strictly to unlocked editions (editions.is_unlocked = TRUE)",
+      "Added card rarity to DroppedCard responses and Victory/Defeat outcome subtitles so rare drops stand out clearly"
+    ],
+    "title": "Unified Rarity-Weighted Drop System Overhaul",
+    "version": "20261224v"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "PayPal payments are verified and captured through the PayPal API before delivery",
+      "Mercado Pago deliveries require the full order amount",
+      "Sandbox payment confirmation is disabled in production"
+    ],
+    "title": "Payment Security Fixes",
+    "version": "20261224u"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Fixed CSS shorthand conflict between .chamfer-panel background and legacy 22×22 corner filigree SVG that caused a repeating gold lattice grid over panels"
+    ],
+    "title": "Hotfix: Remove Repeating Gold Filigree Grid on Panels",
+    "version": "20261224t"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Integrated the final 7 matching antique-brass sidebar icons (PvP, Quests, Cards, Guild, Friends, Tournaments, Market) — completing the cohesive 16/16 navigation set"
+    ],
+    "title": "Complete 16/16 Engraved Antique Brass Sidebar Icon Set",
+    "version": "20261224s"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Fixed collapsed sidebar button dimensions (44×44 centered icon rail) and removed conflicting grid spacing",
+      "Replaced bright yellow background behind active PNG brass icons with a clean translucent antique-gold frame"
+    ],
+    "title": "Fix Collapsed Sidebar Layout \u0026 Active Brass Icon Contrast",
+    "version": "20261224r"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Applied cohesive matte basalt \u0026 brushed antique brass frames across Top Bar, Currency Plates, Sidebar Rail, LP Gauges, Card Slots, Modal Panels, and Gold Buttons",
+      "Integrated all 4 new editorial anime-TCG portraits into the Profile Avatar Picker and live HUD avatar badge"
+    ],
+    "title": "Full Sovereign Cartouche \u0026 Basalt HUD Polish + Editorial Avatars",
+    "version": "20261224q"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Ignored mirrored arena_auto duels and programmatic timer clicks when checking for an active manual duel before starting a new Arena match"
+    ],
+    "title": "Fix False 'Active Duel in Progress' Prompt in Arena",
+    "version": "20261224p"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Integrated sliced antique-brass currency icons (DP Coin, SC Crystal, Card Dust Vial) into the top HUD bar",
+      "Integrated 9 cohesive engraved sidebar navigation icons (Arena, Story, Tower, Raid, Academy, Binder, Backpack, Decks, Shop)",
+      "Integrated brushed brass VS Medallion and editorial anime-TCG Duelist portraits in the Arena"
+    ],
+    "title": "Sovereign Cartouche HUD Assets (Icons, VS Medallion \u0026 Portraits)",
+    "version": "20261224o"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Replaced Arena playmat texture with the new matte basalt \u0026 antique brass scarab playmat (optimized to 1600×900, 233 KB)",
+      "Lightened the top dark vignette slightly so the fine brass compass and corner engravings shine clearly"
+    ],
+    "title": "New Sovereign Basalt Arena Playmat",
+    "version": "20261224n"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added Mini Pack (50 SC minimum purchase) to Soul Crystal bundles",
+      "Reordered Store sections: 1) Soul Crystals (main highlight), 2) VIP \u0026 Pass, 3) Booster Packs, 4) Special Items",
+      "Removed Season 1 labels and Upcoming Chronological Era Roadmap from the Store"
+    ],
+    "title": "Store Priority Reorder \u0026 50 SC Minimum Pack",
+    "version": "20261224m"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Removed Foil +5% ATK bonuses across Arena, Tower, and Raid so cards always use their authentic official stats",
+      "Retired Shadow Essence (ESS) from the HUD, Store wallet bar, Store catalog, Backpack, and Binder UI (keeping DP, SC, and Card Dust)",
+      "Converted Battle Pass Essence \u0026 Foil reward tiers into Card Dust and Bonus Cards"
+    ],
+    "title": "Remove Foil ATK \u0026 Shadow Essence (Pure TCG Economy)",
+    "version": "20261224l"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added sticky wallet bar at top of Shop displaying live DP, SC, Dust, and Essence alongside Daily Bonus, Cart, and Order History",
+      "Reorganized Store primary tabs into a clean, separated segmented navigation bar (Highlights, Boosters, Boosts, Forge, VIP \u0026 Pass, Crystals)",
+      "Added transparent rarity probability breakdown inside the Booster Pack Opening Chamber"
+    ],
+    "title": "Store Reorganization (Sticky Wallet, Clean Tabs \u0026 Pack Odds)",
+    "version": "20261224k"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Fixed shuffle/draw animations and phase flashes overlapping the Victory/Defeat result overlay during AUTO countdown",
+      "Fixed initial page load firing a false match-complete event \u0026 HUD storm when background AUTO already had recorded wins",
+      "Prevented pollBgArenaAuto() from overwriting manualAutoOn during interactive foreground duels and reduced idle polling overhead",
+      "Raised #duelOutcomeOverlay z-index to 40 so board FX never cover match results"
+    ],
+    "title": "Duel Arena Audit \u0026 Stability Fixes",
+    "version": "20261224j"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Persisted TAB_ID in sessionStorage so same-tab reloads and update hard refreshes keep the same tab identity and never trigger 'Account Open in Another Tab'",
+      "Released the tab lock cleanly on pagehide and inside hardRefreshNow() before navigating"
+    ],
+    "title": "Fix False Multi-Tab Warning After Update Refresh",
+    "version": "20261224i"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Created card_fx.js with tactile riffle-shuffle overlay animation on new duels and shuffle events",
+      "Added flying 3D-flip card draw animation from the Deck zone to your Hand on duel start, turn transitions, and draw effects",
+      "Added Deck zone golden glow pulse synchronized with shuffles and draws (accelerated cleanly in AUTO mode)"
+    ],
+    "title": "Deck Shuffle \u0026 Card Draw Animations",
+    "version": "20261224h"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added distinct color themes and pop animations for every duel phase pill (Draw, Standby, Main 1, Battle, End)",
+      "Added sweeping #duelPhaseFlash banner animation across the Duel Board on phase transitions",
+      "Animated full turn sequences (EP → DP → SP → MP1/BP) cleanly when starting duels, advancing turns, switching phases, or finishing matches"
+    ],
+    "title": "Full Duel Phase Animations (DP → SP → MP1 → BP → EP)",
+    "version": "20261224g"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Saved selected Duelist, Difficulty (Normal/Hard/Shadow), and Speed (1x/2x/4x) per account in localStorage",
+      "Automatically restores saved selections on page reload and syncs stylized Arena control pills"
+    ],
+    "title": "Persist Arena Settings (Duelist, Difficulty \u0026 Speed)",
+    "version": "20261224f"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Expanded Visual Novel Story Mode from 7 to 24 chapters based on iconic anime battles",
+      "Organized into 3 playable sagas: Duelist Kingdom (10), Battle City (9), and Millennium Legacy (5) with per-saga progress pills",
+      "Added future-season roadmap tabs (GX, 5D's, ZEXAL) for long-term campaign scalability",
+      "Preserved existing player progress on ch1–ch7 IDs"
+    ],
+    "title": "Story Mode Expansion: 3 Anime Sagas \u0026 24 Chapters",
+    "version": "20261224e"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added migration 037_fix_duel_pass_claims_schema.sql to fix the mismatch between migration 012 (tier_level) and migration 030 (level, track) on duel_pass_claims",
+      "Updated ClaimAllBattlePassRewards to surface errors instead of silently returning 0 claimed rewards"
+    ],
+    "title": "Fix Battle Pass Reward Claims (Schema Migration 037)",
+    "version": "20261224d"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Updated Card Codex API (/api/v1/cards) to join card_set_membership and editions with e.is_unlocked = TRUE so cards from unreleased editions no longer appear"
+    ],
+    "title": "Codex Restricted to Unlocked Editions",
+    "version": "20261224c"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Pinned #dwConfirmModal (and .dw-confirm-top) to z-index: 2147483000 !important so confirmation \u0026 prompt dialogs ALWAYS appear above every other modal, tutorial, cart, or overlay",
+      "Updated dwConfirm() and dwPrompt() to always re-mount #dwConfirmModal at the end of document.body before opening"
+    ],
+    "title": "Global Top-Layer Rule for Confirmation Modals",
+    "version": "20261224b"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added real-time search bar (name, effect, archetype, race) in the Card Binder",
+      "Added 8 filter dropdowns (Card Type, Attribute, Rarity, Race, Archetype, Level, Foil/Evolvable, Copies) plus quick sort presets",
+      "Added free drag-and-drop card organization inside numbered physical binder sleeve slots with lift/tilt/snap animations and persistent per-account order",
+      "Added quick nudge buttons (◀ ▶), Pin Current Order, and Reset Order controls"
+    ],
+    "title": "Interactive Card Binder (Search, Multi-Filters \u0026 Free Drag-and-Drop)",
+    "version": "20261224a"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Restored #duelOutcomeOverlay (Victory/Defeat window) when matches finish in unified Arena AUTO mode",
+      "Added live countdown timer pill (#outcomeCountdown) showing exact seconds until the next match when AUTO is enabled",
+      "Added last_dp, last_xp, last_card_drop, and next_duel_at fields to ArenaAutoStatus with a 4.0s inter-match breather"
+    ],
+    "title": "Match Result Window Restored \u0026 AUTO Countdown Timer",
+    "version": "20261223z"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Removed redundant Tutorial button from the top bar (now accessible inside Duel Academy)",
+      "Fixed Battle Pass reward delivery logging/audit (soul_crystal_transactions) and added detailed claim summaries + instant HUD badge refresh",
+      "Added new Mochila (Backpack) menu in the sidebar displaying active boosts (VIP, Farm Speed, XP Booster, Offline Cap) and account resources",
+      "Cleaned up Content Timers \u0026 Notifications to remove legacy Idle Farm / Campaign 2x Spotlight / VIP Pts references and translated alerts to PT-BR"
+    ],
+    "title": "Mochila (Backpack), Battle Pass Rewards Fix \u0026 Clean Notifications",
+    "version": "20261223y"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Renamed sidebar tab 'Puzzles' to 'Academy' ('Academia' in PT-BR/ES) with graduation cap icon",
+      "Added quick-launch buttons for Interactive Tutorial (How to Play) and App Guide inside Duel Academy",
+      "Added 4-card visual Quick Mechanics Guide (Summoning/Tributes, Battle Phases, Spells/Traps, Fusions/Extra Deck) above the 1-Turn Lethal Puzzles"
+    ],
+    "title": "Transform Puzzles into Duel Academy (Rules + Tutorial + Puzzles)",
+    "version": "20261223x"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Positioned #duelCardPreview dynamically beside the hovered card / Duel Board instead of pinned over the left sidebar (left: 18px; bottom: 68px)",
+      "Raised card zoom preview z-index to 10030 so it also displays cleanly over the Floating Duel Window"
+    ],
+    "title": "Dynamic Card Zoom Preview Next to Duel Board",
+    "version": "20261223w"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added .modal-backdrop.hidden { display: none !important; } so closed modals stay hidden while keeping open modals dead-center at z-index 10070"
+    ],
+    "title": "Hotfix: Restore .modal-backdrop.hidden Visibility",
+    "version": "20261223v"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Swapped .def-mode container to exact 64x46 (desktop) / 50x36 (mobile) and centered rotated 46x64 / 36x50 card art instead of stretching 100%x100% with scale(1.25)"
+    ],
+    "title": "Fix Distorted Defense-Mode Cards on Duel Playmat",
+    "version": "20261223u"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Enforced fixed full-viewport flexbox centering and z-index 10070 on .modal-backdrop",
+      "Added margin: auto and overflow scroll guard on .dw-confirm-box so every confirmation dialog always appears dead-center"
+    ],
+    "title": "Center All Confirmation Modals Above Every Overlay",
+    "version": "20261223t"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Adaptive polling: 450ms live mirroring on Arena tab (captures every server step without skipping), 3.5s lightweight polling on other tabs",
+      "Diff-checked board mirroring with playFX=true restores attack beams, clash banners, floating damage, SFX, and duel log with zero flicker",
+      "Added match completion SFX/toast and clean duel log reset between mirrored matches"
+    ],
+    "title": "Restore Live FX, SFX, Logs \u0026 450ms Fluidity in Unified Arena AUTO",
+    "version": "20261223s"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Redesigned the Shop Daily Bonus button with golden shimmer sweep, animated gift box icon, 'GRÁTIS' pill badge, and clear two-line reward display",
+      "Added clean claimed state ('RESGATADO HOJE • Volte em 24h') synced automatically across claims and server responses"
+    ],
+    "title": "Refined Daily Bonus Claim Button in Shop",
+    "version": "20261223r"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Unified all AUTO buttons (top HUD, Arena controls, and Hand tray) into one server-side 'arena_auto' worker via toggleUnifiedArenaAuto()",
+      "Added ?include_duel=1 to GET /duels/pve/arena-auto/status so the Arena board mirrors the running server AUTO duel live when visible",
+      "Eliminated duplicate foreground/background AUTO loops and double-counted session stats"
+    ],
+    "title": "Unified Arena AUTO \u0026 AUTO BG Engine",
+    "version": "20261223q"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Fixed POST /api/v1/vip/activate-pass indexing VIPTiers[offer.Level] (3) on 2-element unified VIPTiers slice; now uses ActiveVIPTierInfo directly"
+    ],
+    "title": "Fix VIP Purchase 500 Panic (index out of range)",
+    "version": "20261223p"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "When ALLOW_SANDBOX_PAYMENTS=true and Mercado Pago/PayPal returns an error, /pay automatically falls back to Sandbox mode with a timeline warning so checkout, confirmation \u0026 delivery can always be tested end-to-end",
+      "Production mode (without ALLOW_SANDBOX_PAYMENTS) remains strictly fail-closed"
+    ],
+    "title": "Graceful Sandbox Payment Fallback for Testing",
+    "version": "20261223o"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Lowered .tut-spotlight z-index from 10051 to 10040 and raised .tut-backdrop to 10060 so the mandatory Tutorial card always renders above the highlighted Duel Arena",
+      "Updated styles.css cache-busting version to v20261223n"
+    ],
+    "title": "Fix Tutorial Card Hidden Behind Arena Spotlight (z-index)",
+    "version": "20261223n"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Prevented DuelTutorial.open() from resetting back to Step 1 when MutationObserver fires after enterApp()",
+      "Sequenced onboarding cleanly: Mandatory Tutorial completes first, then Starter Deck Picker opens",
+      "Closed Tutorial overlay properly on Logout in resetClientState()"
+    ],
+    "title": "Fix New Account Tutorial Double-Launch \u0026 Starter Deck Overlap",
+    "version": "20261223m"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added POST /api/v1/auth/logout clearing active_session_id and evicting session cache immediately",
+      "Fixed logout cleanup to stop background Arena AUTO polling, close all floating modals/windows, and reset HUD avatar chip"
+    ],
+    "title": "Fix Logout Flow \u0026 Server-Side Session Revocation",
+    "version": "20261223l"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added migration 036_single_active_session adding active_session_id to accounts",
+      "JWT tokens now embed a unique session ID ('sid'); signing in on another browser/device immediately invalidates the old session (401 session_replaced)",
+      "Added web/single_tab.js BroadcastChannel + localStorage heartbeat lock blocking multiple simultaneous tabs in the same browser with a one-click takeover option"
+    ],
+    "title": "Single Active Session Enforcement (Multi-Tab \u0026 Multi-Browser)",
+    "version": "20261223k"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Stopped overriding real player emails with @testuser.com on APP_USR- live Mercado Pago tokens when ALLOW_SANDBOX_PAYMENTS is still set"
+    ],
+    "title": "Fix Mercado Pago Live Token Payer Email",
+    "version": "20261223j"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Automatically uses MP_TEST_PAYER_EMAIL or a @testuser.com payer email when using Mercado Pago test credentials / sandbox mode"
+    ],
+    "title": "Fix Mercado Pago Test Pix Payer Email (401 code 7)",
+    "version": "20261223i"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Fixed backend slot persistence in DoManualAction so background 'arena_auto' duels are never overwritten into 'interactive' slot",
+      "Stopped server restart ResumePendingAutoDuels from racing foreground interactive duels while preserving DuelistID for background Arena AUTO",
+      "Fixed Live PvP disconnect crash (ReferenceError: activeLiveState / sendAction) that permanently locked START DUEL, END TURN \u0026 FORFEIT in Duel Arena",
+      "Fixed startup race condition loading Anime Duelists before Arena Rival picker so legacy Zone Guardians don't replace Mokuba/Joey/Kaiba",
+      "Fixed AUTO BG reading #duelDifficultySelect and syncing /auto-mode on stop; isolated Floating Duel Window from Arena controls \u0026 Story auto-next timer"
+    ],
+    "title": "Comprehensive Duel Arena Bugfix Pass",
+    "version": "20261223h"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Direct price buttons on Soul Crystal bundles now create a real store order and open the Checkout modal (Pix BRL / PayPal USD) instead of hitting legacy /stripe/checkout",
+      "Added DWStoreCart.openOrder(order) helper for seamless one-click checkout"
+    ],
+    "title": "Route Direct Bundle Purchases to Mercado Pago / PayPal Order Flow",
+    "version": "20261223g"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added migration 035_order_payment_gateways storing provider, pix_qr_base64, approve_url \u0026 external_payment_id",
+      "Added Mercado Pago Pix adapter (/v1/payments) with X-Idempotency-Key \u0026 verified webhook POST /api/v1/webhooks/mercadopago",
+      "Added PayPal Orders v2 adapter (/v2/checkout/orders) with NO_SHIPPING \u0026 webhook POST /api/v1/webhooks/paypal",
+      "Added real Pix QR Code image display, PayPal approval button \u0026 4s auto-polling in Store Order modal"
+    ],
+    "title": "Mercado Pago Pix \u0026 PayPal Orders v2 Payment Gateways",
+    "version": "20261223f"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added migration 034_store_orders with store_orders, store_order_items, and store_order_events audit timeline",
+      "Added backend endpoints: POST/GET /store/orders, GET /store/orders/:id, POST /store/orders/:id/pay, /confirm-payment, and /cancel",
+      "Added persistent floating Shopping Cart \u0026 Order Checkout UI (web/store_cart.js) with Pix/Card/PayPal/Wallet SC flows",
+      "Added Order History, status progress bar, Pix Copia-e-Cola code, Sandbox payment confirmation \u0026 itemized Delivery Receipt"
+    ],
+    "title": "Full Store Checkout: Cart, Orders, Payment, Confirmation \u0026 Delivery Receipt",
+    "version": "20261223e"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Fixed #hudAvatarChip overlapping the legacy .hud-avatar-img inside the 42x42 .hud-crest-wrap",
+      "Centered the live profile avatar cleanly inside the XP ring with level badge layered above it"
+    ],
+    "title": "Fix HUD Profile Avatar Overlap",
+    "version": "20261223d"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added floating animated booster opening overlay with energy rings, foil tear shake, flash \u0026 particle burst",
+      "Added floating Pull Results window with 3D card flip reveal, rarity summary chips, filter (All / Super+Ultra+Secret), Reveal All, and Open Again",
+      "Added multi-booster pack opening support (1x, 3x, 5x, 10x) atomically on backend and in Shop/Chamber UI",
+      "Fixed uppercase currency bug ('DP'/'SC') on quick Shop booster buttons"
+    ],
+    "title": "Floating Booster Opening Animation, Pull Results Modal \u0026 Multi-Pack (1x/3x/5x/10x)",
+    "version": "20261223c"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added migration 033_separate_pve_pvp_stats adding pve_wins and pve_losses and backfilling historical duel_logs accurately",
+      "Stopped PvE duels (Arena, Story, Tower, Quick Sweep, Auto-Duel) from incrementing total_wins/total_losses used by Ranked \u0026 Overall PvP Leaderboard",
+      "Duelist Profile now displays PvP Record, PvP Win Rate, and PvE Record separately"
+    ],
+    "title": "Separate PvE vs Ranked PvP Duel Records",
+    "version": "20261223b"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added migration 032_profile_banners_showcase with 5 customizable Profile Banners (including VIP Millennium Temple) and up to 3 Showcase Cards",
+      "Added live Avatar \u0026 Frame badges in the top HUD and clickable rows in the Millennium Tower Leaderboard",
+      "Added Copy ID \u0026 Share buttons, expanded stats (Total Duels, Battle Pass Lv., Story X/7), and achievement badges with real progress bars"
+    ],
+    "title": "Profile v2: Banners, 3-Card Showcase, Progress Badges \u0026 Live Avatars",
+    "version": "20261223a"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Updated Arena outcome placeholder rewards (+75 DP / +140 XP), simplified AUTO button label/tooltip, removed legacy 'Zone Guardian' tooltip, and added real base DP/XP reward tooltips on Normal/Hard/Shadow difficulty buttons",
+      "Updated Arena ready log to reflect automatic move-by-move server persistence"
+    ],
+    "title": "Duel Arena Polish \u0026 Current Parameter Sync",
+    "version": "20261222z"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Hidden the redundant legacy guardian list/filters from the Story tab so it focuses purely on the 7-chapter Visual Novel saga",
+      "Added live chapter completion counter (X / 7) and progress bar to the Story header"
+    ],
+    "title": "Pure Visual Novel Story Tab \u0026 Progress Bar",
+    "version": "20261222y"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added 7 interactive Visual Novel chapters (Mokuba, Rex Raptor, Mai Valentine, Mako Tsunami, Joey Wheeler, Seto Kaiba, Maximillion Pegasus) inside the Story tab",
+      "Features typewriter dialogue, branching choices, themed backdrops, post-duel win/loss epilogues, floating duel launch, and StoryMode flag bypassing Arena level gates"
+    ],
+    "title": "Visual Novel Story Mode (Duelist Kingdom Saga)",
+    "version": "20261222x"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Renamed the new full Duelist Profile modal to dwProfileModal so it no longer collides with the legacy #duelistProfileModal element in index.html"
+    ],
+    "title": "Fix Profile Modal ID Collision",
+    "version": "20261222w"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added migration 031_player_profiles with customizable Avatar, Border Frame (including VIP-exclusive Millennium frame), Title, Bio, and Favorite Card showcase",
+      "Added /social/profile/catalog, /social/profile/me (GET/PUT), and /social/profile/:id/full with achievement badges, Tower best floor, VIP status, and last 5 duels",
+      "Added interactive Duelist Profile modal accessible directly by clicking your username or level badge in the top HUD"
+    ],
+    "title": "Full Duelist Profiles \u0026 Customization",
+    "version": "20261222v"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Centered the interactive tutorial overlay with top priority layering (z-index: 10050), stronger blur backdrop, and wider golden frame so it never sits behind the Arena",
+      "Guaranteed mandatory first-access tutorial launch per account explicitly inside enterApp() after accountId loads"
+    ],
+    "title": "Centered Priority Mandatory Tutorials",
+    "version": "20261222u"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "The top HUD AUTO BG button now recognizes and controls both background Arena AUTO and foreground Arena AUTO cleanly"
+    ],
+    "title": "Unified AUTO BG HUD Toggle",
+    "version": "20261222t"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "When a duel has already ended on the server (e.g. after a restart or auto-resume), the client now cleanly clears manualState, stops AUTO, refreshes HUD, and shows a friendly message instead of retrying the dead duel_id"
+    ],
+    "title": "Stop Looping Finished Duel IDs",
+    "version": "20261222s"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Fixed refreshHUD() in app.js to display '👑 VIP' (active) or 'VIP' (free) instead of the legacy 'VIP 3' tier number"
+    ],
+    "title": "Unified VIP Badge in Top HUD",
+    "version": "20261222r"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Replaced the Packs button in the left sidebar with Binder (Fichário) dedicated solely to browsing all owned cards",
+      "Relocated the full Booster Pack Chamber (pedestal, archetype focus, editions shelf \u0026 pack results) directly into the Shop Boosters section"
+    ],
+    "title": "Sidebar Binder \u0026 Packs Relocated to Shop",
+    "version": "20261222q"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Auto-loads Battle Pass claimable reward badge immediately on login",
+      "Translated Battle Pass, Shop Boost, and VIP error/confirmation pop-ups to PT-BR and ES",
+      "Verified all 17 frontend JS modules (node --check), zero duplicate HTML IDs, and full Go test/build health"
+    ],
+    "title": "Full-Project Audit \u0026 Polish Pass",
+    "version": "20261222p"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Removed the redundant non-clickable FREE PASS badge from the top HUD",
+      "Added a larger, glowing purple-and-gold BATTLE PASS button with live claimable reward counter"
+    ],
+    "title": "Featured Battle Pass HUD Button",
+    "version": "20261222o"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added full 30-level Season 1 Battle Pass with Free and Premium tracks (DP, SC, Card Dust, Shadow Essence, Random Cards \u0026 guaranteed Foil Lv.1 Cards)",
+      "Added migration 030_battle_pass_claims and endpoints /pass/tiers, /pass/claim, /pass/claim-all, and /pass/buy-sc (Gold Pass 600 SC / Shadow Pass 1100 SC with 2x numeric premium rewards)",
+      "Added interactive horizontal Battle Pass modal accessible from the top HUD (🎫) and Shop VIP \u0026 Passe tab"
+    ],
+    "title": "Season 1 Battle Pass (30 Levels)",
+    "version": "20261222n"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Replaced confusing legacy 6-tier points VIP with a clean Free vs Active VIP subscription (7 / 30 / 90 days, stacking time)",
+      "Real VIP perks: 2.0x Offline Farm, 36h Cap, 15m collect cooldown, faster AUTO BG (500ms), +30% DP, +35% XP, +20% Drops, 20% off Shop Boosts, and daily VIP gift (+150 DP, +10 SC, +50 Dust, +2 Ess.)",
+      "Added clean Free vs VIP comparison table in the Shop VIP section"
+    ],
+    "title": "Unified Temporary VIP System Overhaul",
+    "version": "20261222m"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Added auto-rotating Featured Items Carousel in the Grand Emporium highlighting Time Warp 2h, Premium Foil Pack, Triple Pack Combo, Hyper Speed 6h, and Duelist Supply Chest with direct buy buttons"
+    ],
+    "title": "Featured Items Carousel in Shop",
+    "version": "20261222l"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Removed the redundant full-width bottom status dock to free up vertical screen space",
+      "Moved the live AUTO BG toggle/record pill and Offline Farm remaining time pill into the top HUD bar"
+    ],
+    "title": "Cleaner UI: Removed Obsolete Bottom Bar",
+    "version": "20261222k"
+  },
+  {
+    "date": "2026-12-21",
+    "items": [
+      "Expanded the Shop catalog from 4 to 13 functional items across Boosts \u0026 Time (Time Warp 2h, 6h Hyper Speed, 48h Millennium Clock), Forging \u0026 Resources (Duelist Supply Chest, Coin Pouch, Arcane Dust, Shadow Essence), and Packs (Triple Combo, guaranteed Foil Lv.1 Pack)",
+      "Redesigned the Shop UI with a Grand Emporium hero banner, live SC chip, category filter tabs, rarity-tinted item cards, badges, and upgraded SC Bundle cards"
+    ],
+    "title": "Grand Emporium Shop Redesign \u0026 Idle-Game Catalog",
+    "version": "20261222j"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added GET /api/v1/pve/tower/leaderboard ranking all active players by Best Floor, Current Floor, LP, and earliest clear time",
+      "Added Tower Ranking panel inside the Millennium Tower tab with Season 1 badge, personal position highlight, medals, and refresh button (ready for future reward campaigns)"
+    ],
+    "title": "Millennium Tower Competitive Leaderboard",
+    "version": "20261222i"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Removed the 3 legacy Zone Guardians (without Lv. labels) from the Arena duelist picker when the curated 8-duelist Arena lineup is loaded, defaulting to the first unlocked Arena duelist"
+    ],
+    "title": "Clean Arena Casual Duelist List (Levels Only)",
+    "version": "20261222h"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Updated the Offline Farm Results modal header and collected view to show 'Arena de Duelos' / 'Duel Arena' instead of legacy expedition map names"
+    ],
+    "title": "Replace Legacy Map Name in Offline Farm Modal",
+    "version": "20261222g"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added registerInteractiveDuel() so StartTowerDuel, StartRaidDuel, and StartPuzzleDuel persist cleanly in the 'interactive' slot and never evict or collide with a running background 'arena_auto' duel"
+    ],
+    "title": "Fix Tower/Raid/Puzzle State Isolation vs Arena AUTO",
+    "version": "20261222f"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added live remaining Offline Farm time indicator pill in the bottom status dock (click anytime to view progress, rates \u0026 collect)",
+      "Added floating Offline Farm Results modal that automatically pops up whenever the player opens the game with accumulated offline rewards"
+    ],
+    "title": "Offline Farm Time Tracker \u0026 Welcome Results Modal",
+    "version": "20261222e"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Fixed Exit button in floating duel window (capture-phase click handler bypasses stopPropagation)",
+      "Fixed Tower Sanctuary Blessing button to close floating modal cleanly and dynamically update window title on next floor",
+      "Top HUD DP/XP/Level now live-updates every time a background Arena AUTO duel finishes",
+      "Continuous Arena AUTO BG workers now resume seamlessly after server restarts",
+      "Clamped floating window dragging bounds so it can never be dragged off-screen"
+    ],
+    "title": "Floating Duel, AUTO BG \u0026 Persistence Polish",
+    "version": "20261222d"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added web/floating_duel.js: Tower, Raid, and Puzzle duels now open in their own draggable, minimizable floating Duel Board window instead of kicking you out of your current tab",
+      "Arena AUTO keeps running uninterrupted in the background while you duel inside the floating window"
+    ],
+    "title": "Dedicated Floating Duel Window for Tower, Raid \u0026 Puzzles",
+    "version": "20261222c"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Starting a Tower, Story, Raid, or Puzzle duel while Arena AUTO is active now automatically moves Arena AUTO into the independent background server loop so neither duel interrupts the other"
+    ],
+    "title": "Automatic Arena AUTO Background Handoff",
+    "version": "20261222b"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Fixed bottom bar Arena/AUTO buttons and duel resume helper to switch to the real Duel Arena tab ('farm') instead of non-existent 'arena'"
+    ],
+    "title": "Fixed Arena Tab Shortcut in Bottom Bar",
+    "version": "20261222a"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Arena AUTO now runs in its own independent server-side slot (migration 029_arena_auto_slot), so you can duel in Story, Tower, Raid, Puzzles, or PvP while Arena AUTO keeps farming",
+      "Added Start/Stop AUTO toggle directly in the persistent bottom bar with live W/L, +DP, and current opponent/turn status"
+    ],
+    "title": "Parallel Background Arena AUTO",
+    "version": "20261221z"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Replaced the legacy offline farm display in the bottom status dock with a live Arena AUTO indicator showing active status, session W/L record, DP earned, and a quick ARENA shortcut"
+    ],
+    "title": "Live Arena AUTO Status in Bottom Bar",
+    "version": "20261221y"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added the new official winged golden pyramid app icon (web/assets/app-icon.jpg) as favicon and apple-touch-icon on both the game client and Admin Console"
+    ],
+    "title": "Official Duel World Game Icon",
+    "version": "20261221x"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Fixed checkResumeActiveDuel() to call renderManualBoard() when restoring a saved duel after restart",
+      "Added automatic recovery retry in runManualAutoStep if a deploy restarts the server mid-duel",
+      "Translated duel not-found/expired errors and system toasts into PT-BR and ES"
+    ],
+    "title": "Seamless Duel Resume Fix \u0026 Translated Duel Errors",
+    "version": "20261221w"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added migration 028_active_manual_duels: every active duel state is now saved in PostgreSQL after every move",
+      "Server restarts/deploys no longer lose in-progress duels: AUTO duels finish automatically on server startup, and manual duels resume seamlessly when the player returns",
+      "Synced AUTO toggle state with the server via /duels/pve/manual/:id/auto-mode and added /duels/pve/manual/active"
+    ],
+    "title": "Crash-Safe Persistent Duels \u0026 Auto-Resume",
+    "version": "20261221v"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Translated every action confirmation and prompt modal (Market, Trades, Shop, Guild, Passes, Disenchant, Foil Evolution, Crafting, Decks \u0026 Live PvP) into PT-BR and ES",
+      "Fixed dwPrompt confirm button label to also pass through the translation layer"
+    ],
+    "title": "Full PT-BR \u0026 ES Confirmation Pop-ups",
+    "version": "20261221u"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Removed the Duelists button from the left sidebar menu to keep the interface focused on playable modes"
+    ],
+    "title": "Removed Duelists Entry from Sidebar",
+    "version": "20261221t"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added full transactional player editor (profile, email verification, password reset, ban reason, alt flag, wallet, progression, rank, W/L \u0026 timed VIP)",
+      "Added player card inventory manager (search catalog, grant/set/remove cards \u0026 foil level), decks viewer \u0026 per-player audit logs",
+      "Added Market moderation (cancel \u0026 refund listings), Tournament moderation (cancel \u0026 refund DP entry fees), log purge \u0026 announcement history"
+    ],
+    "title": "Full Admin Console \u0026 Player Account Editor",
+    "version": "20261221s"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added migration 027_admin_audit_logs and async AuditMiddleware logging every /api/v1/* action safely without secrets",
+      "Added full-power Admin API protected by constant-time X-Admin-Key verification (ADMIN_SECRET_KEY env var, fail-closed)",
+      "Added standalone Admin Dashboard at /admin.html with live server metrics, filterable logs, ban/unban, wallet adjustment, VIP grants \u0026 global announcements"
+    ],
+    "title": "Server Audit Log \u0026 Secret-Key Admin Panel",
+    "version": "20261221r"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Fully localized all missions (Daily, Weekly, Monthly \u0026 Season) in EN / PT-BR / ES with category filter tabs",
+      "Added Weekly (3), Monthly (3) \u0026 Season (3) progression missions alongside Daily missions",
+      "Rebalanced DP gains across Arena duels (320 -\u003e 75 base win DP), Offline Farm (500 -\u003e 180 DP/hr), Raid \u0026 Daily Quests so free boosters feel earned"
+    ],
+    "title": "Daily/Weekly/Monthly/Season Missions, PT-BR \u0026 DP Rebalance",
+    "version": "20261221q"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Removed the standalone Farm entry from the left sidebar menu now that continuous auto-farming runs directly inside the Duel Arena"
+    ],
+    "title": "Removed Farm Sidebar Entry",
+    "version": "20261221p"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "When AUTO is enabled in the Duel Arena, winning or losing automatically launches the next duel after 1.4s while accumulating real rewards",
+      "Added live Arena Farm Session Bar showing Wins/Losses, DP gained, XP gained \u0026 Card Drops with one-click reset"
+    ],
+    "title": "Continuous Auto-Duel Farm Loop in Arena",
+    "version": "20261221o"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Enforced time-based VIP expiry (vip_expires_at) inside farming.GetFarmStatus so offline speed, cap \u0026 DP bonuses accurately reflect active VIP",
+      "Added live VIP Bonus pill in the Expedition hero (one-click link to Shop for Free players)",
+      "Cleaned up Expedition copy \u0026 fixed legacy CP -\u003e Dust label"
+    ],
+    "title": "Offline Farm Timed-VIP Integration \u0026 UI Polish",
+    "version": "20261221n"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Simplified Auto-Duel toggle button label to clean 'AUTO' (visual glow shows ON/OFF state)",
+      "Removed unnecessary pause/resume confirmation when toggling AUTO during an active duel"
+    ],
+    "title": "Simplified AUTO Button \u0026 Instant Toggle",
+    "version": "20261221m"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Updated AFK/Offline Farm reward collect interval to 30 minutes (1800s) with clean MM:SS countdown on Collect buttons"
+    ],
+    "title": "Offline Farm 30-Minute Collect Cooldown",
+    "version": "20261221l"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added all Season 1 Booster Packs directly inside the Shop with official Konami pack artwork (LOB, MRD, SRL, PSV, LON, IOC)",
+      "Converted VIP to time-based passes (7 Days / 30 Days / 90 Days) with live remaining-time display and vip_expires_at DB migration 026",
+      "Prepared Soul Crystal bundles for both Brazil (BRL / Pix \u0026 Cartão) and International (USD / Card \u0026 PayPal) with a live currency switcher"
+    ],
+    "title": "Shop Booster Packs, Official Pack Art, Timed VIP \u0026 BRL/USD Checkout",
+    "version": "20261221k"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Wired dwConfirm and dwPrompt pop-up modals through DW_I18N.tText() so titles, messages, labels \u0026 buttons translate cleanly in PT-BR \u0026 ES",
+      "Translated the initial #duelLog ready text (which was previously skipped by SKIP_IDS) via data-i18n-html"
+    ],
+    "title": "Translate All Pop-Ups \u0026 Arena Ready Log",
+    "version": "20261221j"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Upgraded i18n.js with a case-insensitive, emoji-stripped \u0026 trailing-colon-aware lookup index so uppercase headers and emoji buttons across the entire game translate cleanly in PT-BR \u0026 ES"
+    ],
+    "title": "Smart Case-Insensitive \u0026 Emoji-Aware i18n Matcher",
+    "version": "20261221i"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Moved the Arena Rival dropdown menu to a fixed viewport portal on document.body with smart flip positioning so parent overflow/clip-path never cuts it off"
+    ],
+    "title": "Fix Arena Rival Selector Clipping",
+    "version": "20261221h"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Curated the Arena Casual selector to 8 iconic Season 1 duelists in ascending order (Mokuba, Téa, Rex, Mai, Solomon, Espa Roba, Joey \u0026 Kaiba)",
+      "All 26 unlocked Season 1 duelists remain fully available in the Duelists and Campaign tabs"
+    ],
+    "title": "Curated 8-Duelist Arena Casual Lineup",
+    "version": "20261221g"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Replaced rustic native Arena dropdowns with a stylized bronze/gold control bar featuring a rich Rival selector menu, glowing Difficulty buttons (Normal/Hard/Shadow), and Speed toggle buttons (1x/2x/4x)",
+      "Fully localized in EN / PT-BR / ES while keeping native selects synced underneath for 100% compatibility"
+    ],
+    "title": "Stylized Arena Rival, Difficulty \u0026 Speed Button Controls",
+    "version": "20261221f"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added Cache-Control: no-store on index.html so browsers always load the latest versioned scripts and styles automatically",
+      "Removed remaining $9.99, $19.99, and Stripe text inside Shop confirmation dialogs in app.js"
+    ],
+    "title": "Anti-Cache Headers \u0026 Final Shop USD/Stripe Cleanup",
+    "version": "20261221e"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Removed stale 'VIP Perk Rework Coming Soon' placeholders and updated VIP tier summaries to match active perks (Speed, Offline Cap, DP Bonus \u0026 Drop Bonus)",
+      "Removed USD/Stripe labels ($9.99 / $19.99 / STRIPE) from the Shop UI to match the in-game currency model"
+    ],
+    "title": "VIP Center \u0026 Shop Cleanup",
+    "version": "20261221d"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Removed internal technical jargon (WebSocket, Version 1.0 gating, card-count taglines) and shortened redundant banner kickers across all game modes",
+      "Updated trade currency hint from legacy CP to Dust"
+    ],
+    "title": "UI Copy Simplification \u0026 Declutter Pass",
+    "version": "20261221c"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added 120+ PT-BR \u0026 ES dictionary entries to i18n.js covering Updates/Changelog, Social Hub, Friends, Floating Chat, Tournaments, Live PvP, Tower, Raid, Puzzles, Deck Manager, Guilds \u0026 Market"
+    ],
+    "title": "Expanded PT-BR \u0026 ES Translations Across All Newer Modules",
+    "version": "20261221b"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added floating Rematch, contextual Continue, and Exit buttons on the post-duel overlay (EN / PT-BR / ES)",
+      "Supports Arena, Campaign, Millennium Tower (next floor / Sanctuary blessing), Shadow Boss Raid, Duel Puzzles \u0026 Live PvP"
+    ],
+    "title": "Floating Post-Duel Action Buttons (Rematch / Continue / Exit)",
+    "version": "20261221a"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Replaced modern TCG Forbidden checks with a Season-based format ruleset (Season 1 Duel Monsters, Season 2 GX, Season 3 5D's)",
+      "Fixed all 4 original Starter Decks (Yugi SDY, Kaiba SDK, Joey SDJ, Pegasus SDP) so Change of Heart, Graceful Charity \u0026 classic staples are legally playable at 1 copy in Season 1",
+      "Added public GET /api/v1/seasons/rules endpoint \u0026 synced effective ban_status across Deck Save, ListDecks \u0026 Card Codex"
+    ],
+    "title": "Season-Based Banlist Rules \u0026 Starter Deck Fix",
+    "version": "20261220z"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Rebuilt the mandatory tutorial into a 10-lesson Yu-Gi-Oh! Rules Academy (EN / PT-BR / ES) covering 8000 LP, card types, ATK/DEF, Tributes, Battle Positions, Turn Phases, Battle Math, Spells, Traps \u0026 Fusions",
+      "Added interactive quick-check practice quizzes on Tributes and Battle Damage calculation",
+      "Kept the Duel World App Guide available in a second tab inside the same 🎓 modal"
+    ],
+    "title": "Interactive Yu-Gi-Oh! How-to-Play Academy Tutorial",
+    "version": "20261220y"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added 10-step interactive spotlight tutorial (EN / PT-BR / ES) covering HUD, Decks, Expedition, Arena, Fusions, Campaign, Tower, Raid, Puzzles, PvP, Tournaments \u0026 Market",
+      "Mandatory on first login for every new account (cannot skip before completing)",
+      "Always replayable anytime via the new 🎓 button in the top HUD bar"
+    ],
+    "title": "Interactive Mandatory Tutorial \u0026 Revisit Guide",
+    "version": "20261220x"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added EN / PT-BR / ES translations for Campaign Mastery, Quick-Sweep, Millennium Tower \u0026 Shadow Boss Raid UI in pve.js"
+    ],
+    "title": "PvE Mode Localization (EN / PT-BR / ES)",
+    "version": "20261220w"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added server-synced 60s turn deadline timer to Live PvP matches with automatic turn pass on expiry",
+      "Cleaned up timer interval cleanly on WebSocket close and match finish"
+    ],
+    "title": "Live PvP 60-Second Turn Timer",
+    "version": "20261220v"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Enforced real Millennium Tower floor modifiers: Jinzo Aura (blocks Traps), Spellcaster Surge (+500 ATK), and Chaos Realm (+300 ATK LIGHT/DARK)",
+      "Added friendly 1v1 mode badge and fixed falsy 0 ATK display in Live PvP"
+    ],
+    "title": "Real Millennium Tower Modifiers \u0026 Live PvP Polish",
+    "version": "20261220u"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added Leave and Cancel endpoints for open Community Mini-Tournaments with full atomic DP refunds",
+      "Added double-submit guard on Tournament creation and refund buttons inside the bracket modal",
+      "Verified participant membership on private 1v1 Friendly rooms to prevent room sniping",
+      "Disabled Millennium Tower Fight button above floor 50 \u0026 replaced whole-page scroll hijack with container scroll"
+    ],
+    "title": "Tournament Refunds, Private Room Security \u0026 Tower Polish",
+    "version": "20261220t"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Fixed Millennium Tower infinite Sanctuary blessing exploit \u0026 added floor match guard",
+      "Serialized Shadow Boss Raid daily 3-key checks inside DB transactions \u0026 aligned chest reward UI",
+      "Fixed Campaign first-clear double-reward race condition via atomic RETURNING check",
+      "Fixed Arena Battle Phase rules, BLS-Envoy banish/double-attack, Special Summon triggers, Fusion Gate banishing \u0026 1-turn Puzzle End Turn failure",
+      "Fixed Live PvP private room cleanup, blocked match_ai_now in friendly rooms \u0026 added ws.onclose recovery",
+      "Checked previously ignored DB errors across PvP, Tournaments, Guilds, Farm \u0026 PvE transactions",
+      "Validated Deck activation (40-60 Main Deck), included ban_status in ListDecks \u0026 auto-promoted deck on delete",
+      "Fixed logout farm timer leak, quest badge mismatch \u0026 test notification tab target"
+    ],
+    "title": "All-Mode Bug Fixes \u0026 Anti-Exploit Pass",
+    "version": "20261220s"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added 30s bounded in-memory ban-status cache in JWTAuth to cut redundant DB queries per authenticated request",
+      "Expanded Postgres connection pool to 25 max connections with jittered lifetimes while keeping scale-to-zero idle behavior",
+      "Excluded /health and /api/v1/version from the global rate limiter and doubled per-IP quota to 240 req/min for shared NAT/Wi-Fi players"
+    ],
+    "title": "Server Concurrency \u0026 Performance Optimizations",
+    "version": "20261220r"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Moved sidebar timer/status badges onto a clean sub-line below each label so button names are never clipped"
+    ],
+    "title": "Sidebar Label \u0026 Status Badge Layout Fix",
+    "version": "20261220q"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Simplified sidebar labels to crisp 1-word terms (EN / PT-BR / ES)",
+      "Upgraded all 17 navigation icons to duotone gold emblems inside carved bronze medallions"
+    ],
+    "title": "Simplified Sidebar \u0026 Stylized Icon Medallions",
+    "version": "20261220p"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added live new-update detection banner with one-click hard refresh",
+      "Added floating Changelog window accessible from the top HUD bar"
+    ],
+    "title": "Auto-Update Banner \u0026 Changelog",
+    "version": "20261220o"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Millennium Tower floors now launch real turn-by-turn playmat duels with carry-over LP",
+      "Shadow Boss Raid now launches real playmat duels (50,000 Boss LP) feeding personal \u0026 guild chests"
+    ],
+    "title": "Real Playmat Duels for Tower \u0026 Shadow Raid",
+    "version": "20261220n"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Added bespoke painted artwork for Campaign, Millennium Tower, Shadow Raid \u0026 Market"
+    ],
+    "title": "Dedicated Mode Key-Art Banners",
+    "version": "20261220m"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Loaded player Extra Deck into manual duels with Fusion purple tray",
+      "Added official Fusion Summon using Polymerization / Fusion Gate with automatic material parsing"
+    ],
+    "title": "Extra Deck \u0026 Fusion Summons",
+    "version": "20261220l"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Host and join 4- or 8-player cups with DP entry fees, auto-brackets and 70%/30% prize pools"
+    ],
+    "title": "Community Mini-Tournaments (4 \u0026 8 Players)",
+    "version": "20261220k"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Unified HUD notification bell for friend requests, 1v1 rooms, trades and guild raid chests",
+      "Added independent draggable/resizable floating Chat window (Global, Trade, Guild, DM + card links)",
+      "Added Friends list, online presence, public Duelist Profiles, Activity Feed \u0026 Co-op Guild Raid",
+      "Added private 1v1 friendly duel rooms without bot fallback"
+    ],
+    "title": "Live Notification Bell \u0026 Social Hub",
+    "version": "20261220j"
+  },
+  {
+    "date": "2026-12-20",
+    "items": [
+      "Overhauled HUD with carved bronze/stone textures, custom arena playmat and 4-corner SVG filigrees",
+      "Added bespoke 5-family typography system (Cinzel Decorative, Spectral SC, Chakra Petch, Cormorant Garamond, Plus Jakarta Sans)"
+    ],
+    "title": "Antique Bronze HUD \u0026 Typography Suite",
+    "version": "20261220d"
+  },
+  {
+    "date": "2026-12-05",
+    "items": [
+      "Synced official Konami Portuguese and Spanish card effect texts + client-side PSCT fallback",
+      "Localized duel logs and metadata across all game modes"
+    ],
+    "title": "Card Effect Localization (EN / PT-BR / ES)",
+    "version": "20261205d"
+  }
+]

@@ -9,13 +9,12 @@ COPY backend/ ./
 RUN CGO_ENABLED=0 GOOS=linux go build -buildvcs=false -trimpath -ldflags="-s -w" -o /out/duelworld-api ./cmd/server
 
 FROM alpine:3.20
-RUN apk add --no-cache ca-certificates tzdata wget && adduser -D -u 10001 duelworld
+RUN apk add --no-cache ca-certificates tzdata && adduser -D -u 10001 duelworld
 WORKDIR /app
 
-COPY --from=builder /out/duelworld-api /app/duelworld-api
-COPY web/ /app/web/
-COPY backend/migrations/ /app/migrations/
-RUN chown -R duelworld:duelworld /app
+COPY --chown=duelworld:duelworld --from=builder /out/duelworld-api /app/duelworld-api
+COPY --chown=duelworld:duelworld web/ /app/web/
+COPY --chown=duelworld:duelworld backend/migrations/ /app/migrations/
 
 USER duelworld
 ENV SERVER_ENV=production

@@ -196,12 +196,18 @@ func (s *Service) runArenaAutoLoop(ctx context.Context, accountID string, w *are
 			return
 		}
 		if duelID == "" {
+			isVIP = s.arenaAutoIsVIP(ctx, accountID)
 			st, err := s.startManualPvEWithSlot(ctx, accountID, req, "arena_auto", true)
 			if err != nil {
 				log.Printf("[arena-auto] start failed acct=%s err=%v", accountID, err)
 				w.mu.Lock()
 				w.status.Running = false
 				w.mu.Unlock()
+				arenaAutoMu.Lock()
+				if arenaAutoWorkers[accountID] == w {
+					delete(arenaAutoWorkers, accountID)
+				}
+				arenaAutoMu.Unlock()
 				return
 			}
 			duelID = st.DuelID

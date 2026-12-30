@@ -436,8 +436,15 @@
     initialized = true;
 
     const search = $('binderSearchInput');
-    if (search) search.addEventListener('input', applyFiltersAndRender);
+    let searchDebounce = null;
+    if (search) {
+      search.addEventListener('input', () => {
+        clearTimeout(searchDebounce);
+        searchDebounce = setTimeout(applyFiltersAndRender, 140);
+      });
+    }
     $('binderSearchClearBtn')?.addEventListener('click', () => {
+      clearTimeout(searchDebounce);
       if (search) search.value = '';
       applyFiltersAndRender();
     });

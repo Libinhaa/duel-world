@@ -4,8 +4,3 @@ backend/.env
 *.dump
 *.log
 *.exe
-unity-client/Library/
-unity-client/Temp/
-unity-client/Obj/
-unity-client/Build/
-unity-client/Logs/

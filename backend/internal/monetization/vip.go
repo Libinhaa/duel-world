@@ -210,66 +210,6 @@ func (s *Service) ActivateVIPPass(ctx context.Context, accountID, passCode strin
 	return st, balAfter, err
 }
 
-// UpgradeVIP spends Soul Crystals (1 SC = 1 VIP Point) to advance VIP Tier and immediately
-// applies the new speed multiplier & offline cap to any active farm session.
-func (s *Service) UpgradeVIP(ctx context.Context, accountID string, scAmount int) (*VIPStatus, int, error) {
-	if scAmount < 50 || scAmount > 5000 {
-		return nil, 0, fmt.Errorf("spend between 50 and 5000 Soul Crystals to upgrade VIP")
-	}
-
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer tx.Rollback(ctx)
-
-	var balAfter int
-	err = tx.QueryRow(ctx, `
-		UPDATE account_wallets SET soul_crystals = soul_crystals - $1, updated_at = NOW()
-		WHERE account_id = $2 AND soul_crystals >= $1
-		RETURNING soul_crystals`, scAmount, accountID,
-	).Scan(&balAfter)
-	if err != nil {
-		return nil, 0, fmt.Errorf("insufficient Soul Crystals (need %d SC)", scAmount)
-	}
-
-	_, _ = tx.Exec(ctx, `INSERT INTO player_vip (account_id) VALUES ($1) ON CONFLICT DO NOTHING`, accountID)
-	var newPts int
-	if err := tx.QueryRow(ctx, `
-		UPDATE player_vip SET vip_points = vip_points + $1, updated_at = NOW()
-		WHERE account_id = $2 RETURNING vip_points`, scAmount, accountID,
-	).Scan(&newPts); err != nil {
-		return nil, 0, err
-	}
-
-	tier := ComputeVIPLevel(newPts)
-	if _, err := tx.Exec(ctx, `
-		UPDATE player_vip SET vip_level = $1, auto_collect = $2, updated_at = NOW()
-		WHERE account_id = $3`, tier.Level, tier.AutoCollectIdle, accountID); err != nil {
-		return nil, 0, err
-	}
-
-	// Immediately upgrade active farm session cap & base speed
-	_, _ = tx.Exec(ctx, `
-		UPDATE player_farm_sessions
-		SET offline_cap_hours = GREATEST(offline_cap_hours, $1),
-		    speed_multiplier = GREATEST(speed_multiplier, $2)
-		WHERE account_id = $3 AND is_active = TRUE`,
-		tier.OfflineCapHours, tier.FarmSpeedMult, accountID)
-
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason)
-		VALUES ($1, $2, $3, 'vip_upgrade')`, accountID, -scAmount, balAfter); err != nil {
-		return nil, 0, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return nil, 0, err
-	}
-	st, err := s.GetVIPStatus(ctx, accountID)
-	return st, balAfter, err
-}
-
 func (s *Service) ToggleVIPAutoFarm(ctx context.Context, accountID string, enabled bool) (*VIPStatus, error) {
 	return nil, fmt.Errorf("VIP Auto-Farm is currently disabled and reserved for a future VIP feature")
 }
@@ -338,20 +278,6 @@ func (h *Handler) GetVIPStatus(c *fiber.Ctx) error {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
 	return c.JSON(fiber.Map{"vip": st})
-}
-
-func (h *Handler) UpgradeVIP(c *fiber.Ctx) error {
-	var req struct {
-		SCAmount int `json:"sc_amount"`
-	}
-	if err := c.BodyParser(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invalid request body")
-	}
-	st, bal, err := h.svc.UpgradeVIP(c.Context(), c.Locals("account_id").(string), req.SCAmount)
-	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
-	}
-	return c.JSON(fiber.Map{"vip": st, "soul_crystals": bal})
 }
 
 func (h *Handler) ToggleVIPAutoFarm(c *fiber.Ctx) error {

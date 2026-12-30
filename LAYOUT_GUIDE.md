@@ -1,6 +1,6 @@
 # Duel World — Guia Técnico de Layout & HUD (Referência para IAs)
 
-> **Versão atual do projeto:** `v20261225o`
+> **Versão atual do projeto:** `v20261225s`
 > **Repositório:** `https://github.com/Libinhaa/duel-world` (`main`)
 > **Produção (Render):** `https://duelworld-api.onrender.com` (Service ID: `srv-dcc5lvvavr4c738653p0`)
 > **Idioma de comunicação com o dono:** Português (BR). Interface multi-idioma (`en`, `pt-BR`, `es`) via `web/i18n.js`.

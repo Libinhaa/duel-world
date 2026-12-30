@@ -1,6 +1,6 @@
-# Duel World — Documento Mestre do Projeto (Atualizado até `v20261225o`)
+# Duel World — Documento Mestre do Projeto (Atualizado até `v20261225s`)
 
-> **Versão atual:** `v20261225o`
+> **Versão atual:** `v20261225s`
 > **Repositório:** `https://github.com/Libinhaa/duel-world` (`main`)
 > **Produção (Render — 24/7 `0.5c-512mb`):** `https://duelworld-api.onrender.com`
 > **Render Service ID:** `srv-dcc5lvvavr4c738653p0`
@@ -19,9 +19,9 @@ Este documento reúne o estado **completo e atualizado** de toda a arquitetura d
 - **Comunicação com o dono:** sempre em **Português (BR)**
 
 ### Pacotes internos (`backend/internal/`)
-`account`, `admin`, `auth`, `battle`, `cards`, `db`, `farming`, `guild`, `market`, `monetization`, `pvp`, `rmt`, `social`, `tournament`, `trade`
+`account`, `admin`, `auth`, `battle`, `cards`, `db`, `farming`, `guild`, `market`, `monetization`, `pvp`, `social`, `tournament`, `trade`
 
-### Estrutura de migrations (`backend/migrations/`, últimas 10)
+### Estrutura de migrations (`backend/migrations/`, últimas 11)
 - `029_arena_auto_slot.sql` — slot paralelo `arena_auto`
 - `030_battle_pass_claims.sql` — tabela de resgates do Battle Pass
 - `031_player_profiles.sql` — perfis de jogadores
@@ -32,6 +32,7 @@ Este documento reúne o estado **completo e atualizado** de toda a arquitetura d
 - `036_single_active_session.sql` — `active_session_id` para sessão única por conta
 - `037_fix_duel_pass_claims_schema.sql` — correção do schema de resgates do Battle Pass
 - `038_vote_and_referrals.sql` — `vote_logs`, `redeem_codes`, `redeem_code_claims`, `accounts.referred_by`
+- `039_unique_player_cards.sql` — deduplicação e índice `UNIQUE (account_id, card_id, foil_level, is_tradeable)` em `player_cards`
 
 ---
 

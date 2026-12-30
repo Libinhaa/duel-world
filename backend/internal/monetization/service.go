@@ -3,10 +3,8 @@ package monetization
 import (
 	"context"
 	"fmt"
-	"os"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -14,7 +12,7 @@ const currentSeason = 1
 
 var CatalogItems = []StoreItem{
 	// Boosts & Time (Idle Essentials)
-	{Code: "instant_collect_2h", Name: "Time Warp (2h)", CostSC: 60, Category: "boosts", Icon: "⏩", Badge: "HOT", Description: "Instantly collects 2 hours of Duel Points, Dust, Shadow Essence & XP"},
+	{Code: "instant_collect_2h", Name: "Time Warp (2h)", CostSC: 60, Category: "boosts", Icon: "⏩", Badge: "HOT", Description: "Instantly collects 2 hours of Duel Points, Dust & XP"},
 	{Code: "farm_speed_2x_1h", Name: "Farm Speed Boost (1h)", CostSC: 40, Category: "boosts", Icon: "⚡", Description: "2x offline farm speed for 1 hour"},
 	{Code: "farm_speed_2x_6h", Name: "Hyper Speed Boost (6h)", CostSC: 180, Category: "boosts", Icon: "🚀", Badge: "BEST VALUE", Description: "2x offline farm speed for 6 hours (save 60 SC)"},
 	{Code: "xp_booster_24h", Name: "XP Booster (24h)", CostSC: 80, Category: "boosts", Icon: "📈", Description: "+50% Duelist XP for 24 hours"},
@@ -22,15 +20,13 @@ var CatalogItems = []StoreItem{
 	{Code: "offline_extender_48h", Name: "Millennium Clock (48h)", CostSC: 120, Category: "boosts", Icon: "🕰️", Badge: "NEW", Description: "Increases offline farm cap to 48 hours"},
 
 	// Forging & Resources
-	{Code: "bundle_duelist_chest", Name: "Duelist Supply Chest", CostSC: 160, Category: "resources", Icon: "🧰", Badge: "POPULAR", Description: "+3,000 DP, +350 Card Dust & +10 Shadow Essence"},
+	{Code: "bundle_duelist_chest", Name: "Duelist Supply Chest", CostSC: 160, Category: "resources", Icon: "🧰", Badge: "POPULAR", Description: "+3,000 DP & +350 Card Dust"},
 	{Code: "bundle_dp_2500", Name: "Duelist Coin Pouch", CostSC: 75, Category: "resources", Icon: "🪙", Description: "+2,500 Duel Points for boosters & tournaments"},
 	{Code: "bundle_dust_500", Name: "Arcane Dust Chest", CostSC: 45, Category: "resources", Icon: "✨", Description: "+500 Card Dust to craft tradeable cards"},
-	{Code: "bundle_essence_15", Name: "Shadow Essence Vial", CostSC: 55, Category: "resources", Icon: "🔮", Description: "+15 Shadow Essence for Foil Evolution"},
 
 	// Packs & Relics
 	{Code: "card_pack_standard", Name: "Standard Pack (5 Cards)", CostSC: 150, Category: "packs", Icon: "🎴", Description: "5 cards from the Season 1 farmable pool"},
 	{Code: "card_pack_triple", Name: "Triple Pack Combo (15)", CostSC: 400, Category: "packs", Icon: "🎁", Badge: "BEST VALUE", Description: "15 Season 1 cards — save 50 SC"},
-	{Code: "card_pack_foil", Name: "Premium Foil Pack (3)", CostSC: 220, Category: "packs", Icon: "🌟", Badge: "NEW", Description: "3 guaranteed Foil Lv.1 cards (+5% ATK)"},
 }
 
 var CatalogBundles = []SCBundle{
@@ -205,11 +201,10 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 		mult := 1.0 + float64(vipLvl)*0.25
 		dpGain := int64(360.0 * mult)
 		dustGain := int64(30.0 * mult)
-		essGain := int64(2.0 * mult)
 		xpGain := int64(60.0 * mult)
 		if _, err := tx.Exec(ctx, `
-			UPDATE account_wallets SET duel_points = duel_points + $1, card_dust = card_dust + $2, shadow_essence = shadow_essence + $3, updated_at = NOW()
-			WHERE account_id = $4`, dpGain, dustGain, essGain, accountID); err != nil {
+			UPDATE account_wallets SET duel_points = duel_points + $1, card_dust = card_dust + $2, updated_at = NOW()
+			WHERE account_id = $3`, dpGain, dustGain, accountID); err != nil {
 			return 0, "", err
 		}
 		if _, err := tx.Exec(ctx, `
@@ -217,7 +212,7 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 			WHERE account_id = $2`, xpGain, accountID); err != nil {
 			return 0, "", err
 		}
-		effectMsg = fmt.Sprintf("⏩ Time Warp (2h): +%d DP, +%d Dust, +%d Ess., +%d XP!", dpGain, dustGain, essGain, xpGain)
+		effectMsg = fmt.Sprintf("⏩ Time Warp (2h): +%d DP, +%d Dust, +%d XP!", dpGain, dustGain, xpGain)
 	case "xp_booster_24h":
 		if _, err := tx.Exec(ctx, `UPDATE account_progression SET xp_boost_expires_at = GREATEST(NOW(), COALESCE(xp_boost_expires_at, NOW())) + INTERVAL '24 hours', updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
 			return 0, "", err
@@ -225,11 +220,11 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 		effectMsg = "+50% Duelist XP Booster active (+24 hours)!"
 	case "bundle_duelist_chest":
 		if _, err := tx.Exec(ctx, `
-			UPDATE account_wallets SET duel_points = duel_points + 3000, card_dust = card_dust + 350, shadow_essence = shadow_essence + 10, updated_at = NOW()
+			UPDATE account_wallets SET duel_points = duel_points + 3000, card_dust = card_dust + 350, updated_at = NOW()
 			WHERE account_id = $1`, accountID); err != nil {
 			return 0, "", err
 		}
-		effectMsg = "Opened Duelist Supply Chest: +3,000 DP, +350 Dust & +10 Shadow Essence!"
+		effectMsg = "Opened Duelist Supply Chest: +3,000 DP & +350 Dust!"
 	case "bundle_dp_2500":
 		if _, err := tx.Exec(ctx, `UPDATE account_wallets SET duel_points = duel_points + 2500, updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
 			return 0, "", err
@@ -240,22 +235,12 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 			return 0, "", err
 		}
 		effectMsg = "Opened Arcane Dust Chest: +500 Card Dust!"
-	case "bundle_essence_15":
-		if _, err := tx.Exec(ctx, `UPDATE account_wallets SET shadow_essence = shadow_essence + 15, updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
-			return 0, "", err
-		}
-		effectMsg = "Claimed Shadow Essence Vial: +15 Shadow Essence!"
-	case "card_pack_standard", "card_pack_triple", "card_pack_foil":
+	case "card_pack_standard", "card_pack_triple":
 		pullCount := 5
-		foilLvl := 0
 		label := "Standard Pack"
 		if item.Code == "card_pack_triple" {
 			pullCount = 15
 			label = "Triple Pack Combo"
-		} else if item.Code == "card_pack_foil" {
-			pullCount = 3
-			foilLvl = 1
-			label = "Premium Foil Pack"
 		}
 		rows, err := tx.Query(ctx, `SELECT id FROM cards WHERE is_in_pool = TRUE ORDER BY RANDOM() LIMIT $1`, pullCount)
 		if err != nil {
@@ -270,21 +255,17 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 		}
 		rows.Close()
 		for _, cid := range pulledIDs {
-			tag, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND foil_level = $3 AND is_tradeable = TRUE`, accountID, cid, foilLvl)
+			tag, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE`, accountID, cid)
 			if err != nil {
 				return 0, "", err
 			}
 			if tag.RowsAffected() == 0 {
-				if _, err := tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable) VALUES ($1, $2, 1, $3, TRUE)`, accountID, cid, foilLvl); err != nil {
+				if _, err := tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable) VALUES ($1, $2, 1, 0, TRUE)`, accountID, cid); err != nil {
 					return 0, "", err
 				}
 			}
 		}
-		if foilLvl > 0 {
-			effectMsg = fmt.Sprintf("Opened %s: +%d guaranteed Foil Lv.1 cards added to your Vault!", label, len(pulledIDs))
-		} else {
-			effectMsg = fmt.Sprintf("Opened %s: +%d Season 1 cards added to your Vault!", label, len(pulledIDs))
-		}
+		effectMsg = fmt.Sprintf("Opened %s: +%d Season 1 cards added to your Vault!", label, len(pulledIDs))
 	}
 
 	if _, err := tx.Exec(ctx, `
@@ -319,87 +300,4 @@ func (s *Service) GetDuelPass(ctx context.Context, accountID string) (*DuelPassS
 	).Scan(&status.XP, &status.TierReached)
 
 	return status, nil
-}
-
-func (s *Service) SubscribeDuelPass(ctx context.Context, accountID, tier string) (*DuelPassStatus, int, error) {
-	if os.Getenv("SERVER_ENV") == "production" && os.Getenv("STRIPE_SECRET_KEY") == "" {
-		return nil, 0, fmt.Errorf("Duel Pass checkout requires Stripe configuration in production")
-	}
-	var bonusSC int
-	switch tier {
-	case "gold":
-		bonusSC = 500
-	case "shadow":
-		bonusSC = 1000
-	default:
-		return nil, 0, fmt.Errorf("tier must be 'gold' or 'shadow'")
-	}
-
-	tx, err := s.db.Begin(ctx)
-	if err != nil {
-		return nil, 0, err
-	}
-	defer tx.Rollback(ctx)
-
-	// Lock wallet row & block duplicate active subscription in the same season
-	var curSC int
-	if err := tx.QueryRow(ctx, `SELECT soul_crystals FROM account_wallets WHERE account_id = $1 FOR UPDATE`, accountID).Scan(&curSC); err != nil {
-		return nil, 0, err
-	}
-	var existing int
-	if err := tx.QueryRow(ctx, `
-		SELECT COUNT(*) FROM duel_pass_subscriptions
-		WHERE account_id = $1 AND season = $2 AND is_active = TRUE AND expires_at > NOW()`,
-		accountID, currentSeason,
-	).Scan(&existing); err != nil {
-		return nil, 0, err
-	}
-	if existing > 0 {
-		return nil, 0, fmt.Errorf("you already have an active Season %d Duel Pass", currentSeason)
-	}
-
-	expires := time.Now().Add(90 * 24 * time.Hour)
-	subID := "sub_sandbox_" + uuid.New().String()[:10]
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO duel_pass_subscriptions (account_id, tier, season, stripe_subscription_id, expires_at, is_active)
-		VALUES ($1, $2, $3, $4, $5, TRUE)`,
-		accountID, tier, currentSeason, subID, expires,
-	); err != nil {
-		return nil, 0, err
-	}
-
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO duel_pass_progress (account_id, season, xp, tier_reached)
-		VALUES ($1, $2, 0, 1)
-		ON CONFLICT (account_id, season) DO NOTHING`, accountID, currentSeason); err != nil {
-		return nil, 0, err
-	}
-
-	var balanceAfter int
-	if err := tx.QueryRow(ctx, `
-		UPDATE account_wallets SET soul_crystals = soul_crystals + $1, updated_at = NOW()
-		WHERE account_id = $2 RETURNING soul_crystals`,
-		bonusSC, accountID,
-	).Scan(&balanceAfter); err != nil {
-		return nil, 0, err
-	}
-
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason, stripe_payment_id)
-		VALUES ($1, $2, $3, $4, $5)`,
-		accountID, bonusSC, balanceAfter, "duel_pass_"+tier, subID,
-	); err != nil {
-		return nil, 0, err
-	}
-
-	if err := tx.Commit(ctx); err != nil {
-		return nil, 0, err
-	}
-
-	return &DuelPassStatus{
-		Season:      currentSeason,
-		Tier:        tier,
-		TierReached: 1,
-		ExpiresAt:   &expires,
-	}, balanceAfter, nil
 }
