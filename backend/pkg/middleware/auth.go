@@ -108,10 +108,10 @@ func JWTAuth(secret string, db ...*pgxpool.Pool) fiber.Handler {
 			if isBanned {
 				return fiber.ErrUnauthorized
 			}
-			if activeSID != "" && claims.SessionID != activeSID {
+			if activeSID == "" || claims.SessionID == "" || claims.SessionID != activeSID {
 				return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{
 					"error":   "session_replaced",
-					"message": "Your account was signed in on another browser or device.",
+					"message": "Your session has expired or signed in on another device.",
 				})
 			}
 		}

@@ -14,6 +14,15 @@ func TestSandboxNeverInProduction(t *testing.T) {
 	if isSandboxEnv() {
 		t.Fatal("sandbox must be disabled in production")
 	}
+	t.Setenv("SERVER_ENV", "development")
+	t.Setenv("ALLOW_SANDBOX_PAYMENTS", "")
+	if isSandboxEnv() {
+		t.Fatal("sandbox must require explicit ALLOW_SANDBOX_PAYMENTS=true")
+	}
+	t.Setenv("ALLOW_SANDBOX_PAYMENTS", "true")
+	if !isSandboxEnv() {
+		t.Fatal("sandbox must be enabled when SERVER_ENV!=production and ALLOW_SANDBOX_PAYMENTS=true")
+	}
 }
 
 func TestVerifyPayPalPayment(t *testing.T) {

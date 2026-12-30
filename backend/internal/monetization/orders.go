@@ -107,8 +107,9 @@ func minInt(a, b int) int {
 }
 
 func isSandboxEnv() bool {
-	// Sandbox confirmation grants SC without payment, so it can never be enabled in production.
-	return os.Getenv("SERVER_ENV") != "production"
+	// Sandbox confirmation grants SC without payment: never allowed in production and requires explicit opt-in.
+	return os.Getenv("SERVER_ENV") != "production" &&
+		strings.EqualFold(strings.TrimSpace(os.Getenv("ALLOW_SANDBOX_PAYMENTS")), "true")
 }
 
 func (s *Service) applyStoreItemTx(ctx context.Context, tx pgx.Tx, accountID string, item *StoreItem) (string, error) {
@@ -733,13 +734,23 @@ func (h *Handler) GetOrder(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusNotFound, err.Error())
 	}
-	// Safety net: if a real-money Mercado Pago Pix order is still awaiting_payment,
+	// Safety net: if a real-money Mercado Pago order (Pix OR Checkout Pro card) is still awaiting_payment,
 	// verify directly against Mercado Pago API so paid orders deliver even if a webhook was missed.
-	if o != nil && o.Status == "awaiting_payment" && o.Provider == "mercadopago" && o.ExternalPaymentID != "" && !strings.HasPrefix(o.ExternalPaymentID, "pref_") {
-		if status, _, paidCurrency, paidCents, verr := fetchMercadoPagoPayment(c.Context(), o.ExternalPaymentID); verr == nil && status == "approved" {
-			if paidInFull(paidCurrency, paidCents, o.Currency, o.TotalCents) {
-				if updated, _, ferr := h.svc.fulfillRealMoneyOrder(c.Context(), o.ID, "mercadopago", "mp_"+o.ExternalPaymentID); ferr == nil && updated != nil {
-					o = updated
+	if o != nil && o.Status == "awaiting_payment" && o.Provider == "mercadopago" {
+		if strings.HasPrefix(o.PaymentRef, "mp_pref_") || strings.HasPrefix(o.ExternalPaymentID, "pref_") {
+			if payID, paidCurrency, paidCents, serr := searchMercadoPagoApprovedPaymentByRef(c.Context(), o.ID); serr == nil && payID != "" {
+				if paidInFull(paidCurrency, paidCents, o.Currency, o.TotalCents) {
+					if updated, _, ferr := h.svc.fulfillRealMoneyOrder(c.Context(), o.ID, "mercadopago", "mp_"+payID); ferr == nil && updated != nil {
+						o = updated
+					}
+				}
+			}
+		} else if o.ExternalPaymentID != "" {
+			if status, _, paidCurrency, paidCents, verr := fetchMercadoPagoPayment(c.Context(), o.ExternalPaymentID); verr == nil && status == "approved" {
+				if paidInFull(paidCurrency, paidCents, o.Currency, o.TotalCents) {
+					if updated, _, ferr := h.svc.fulfillRealMoneyOrder(c.Context(), o.ID, "mercadopago", "mp_"+o.ExternalPaymentID); ferr == nil && updated != nil {
+						o = updated
+					}
 				}
 			}
 		}

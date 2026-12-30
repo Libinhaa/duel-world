@@ -41,43 +41,106 @@ func (s *Service) EvolveCard(ctx context.Context, accountID string, cardID int64
 	}
 	defer tx.Rollback(ctx)
 
-	var pcID string
-	var ownedQty, currentFoil int
-	err = tx.QueryRow(ctx, `
-		SELECT id::text, quantity, foil_level FROM player_cards
-		WHERE account_id = $1 AND card_id = $2
-		ORDER BY foil_level DESC, quantity DESC LIMIT 1 FOR UPDATE`,
+	type pcRow struct {
+		id          string
+		qty         int
+		foilLevel   int
+		isTradeable bool
+	}
+	qRows, err := tx.Query(ctx, `
+		SELECT id::text, quantity, foil_level, is_tradeable FROM player_cards
+		WHERE account_id = $1 AND card_id = $2 AND quantity > 0
+		ORDER BY foil_level DESC, quantity DESC FOR UPDATE`,
 		accountID, cardID,
-	).Scan(&pcID, &ownedQty, &currentFoil)
+	)
 	if err != nil {
+		return nil, err
+	}
+	var rows []pcRow
+	totalOwned := 0
+	for qRows.Next() {
+		var r pcRow
+		if err := qRows.Scan(&r.id, &r.qty, &r.foilLevel, &r.isTradeable); err != nil {
+			qRows.Close()
+			return nil, err
+		}
+		rows = append(rows, r)
+		totalOwned += r.qty
+	}
+	qRows.Close()
+	if len(rows) == 0 || totalOwned <= 0 {
 		return nil, fmt.Errorf("card not owned")
 	}
 
+	currentFoil := rows[0].foilLevel
 	spec := FoilEvolutionSpecFor(currentFoil)
 	if spec == nil {
 		return nil, fmt.Errorf("card is already at maximum Ultimate Prismatic evolution")
 	}
-	if ownedQty < spec.MinOwned {
+	if totalOwned < spec.MinOwned {
 		return nil, fmt.Errorf("need %d copies owned to evolve to %s (permanently burns %d duplicate(s); you have %d)",
-			spec.MinOwned, spec.TierName, spec.CopiesToBurn, ownedQty)
+			spec.MinOwned, spec.TierName, spec.CopiesToBurn, totalOwned)
 	}
 
 	tag, err := tx.Exec(ctx, `
 		UPDATE account_wallets
-		SET shadow_essence = shadow_essence - $1, duel_points = duel_points - $2, updated_at = NOW()
-		WHERE account_id = $3 AND shadow_essence >= $1 AND duel_points >= $2`,
-		spec.EssenceCost, spec.DPCost, accountID,
+		SET duel_points = duel_points - $1, updated_at = NOW()
+		WHERE account_id = $2 AND duel_points >= $1`,
+		spec.DPCost, accountID,
 	)
 	if err != nil || tag.RowsAffected() == 0 {
-		return nil, fmt.Errorf("need %d duplicate(s), %d Shadow Essence, and %d DP to evolve to %s",
-			spec.CopiesToBurn, spec.EssenceCost, spec.DPCost, spec.TierName)
+		return nil, fmt.Errorf("need %d duplicate(s) and %d DP to evolve to %s",
+			spec.CopiesToBurn, spec.DPCost, spec.TierName)
 	}
 
-	if _, err := tx.Exec(ctx, `
-		UPDATE player_cards SET foil_level = $1, quantity = quantity - $2 WHERE id = $3`,
-		spec.NextFoilLevel, spec.CopiesToBurn, pcID,
-	); err != nil {
-		return nil, err
+	remQty := make([]int, len(rows))
+	for i := range rows {
+		remQty[i] = rows[i].qty
+	}
+	// Reserve 1 copy from highest foil bucket to ascend to NextFoilLevel
+	remQty[0]--
+	toBurn := spec.CopiesToBurn
+	for i := len(rows) - 1; i >= 0 && toBurn > 0; i-- {
+		take := remQty[i]
+		if take > toBurn {
+			take = toBurn
+		}
+		remQty[i] -= take
+		toBurn -= take
+	}
+
+	if remQty[0] == 0 {
+		if _, err := tx.Exec(ctx, `UPDATE player_cards SET foil_level = $1, quantity = 1 WHERE id = $2`,
+			spec.NextFoilLevel, rows[0].id); err != nil {
+			return nil, err
+		}
+	} else {
+		if _, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = $1 WHERE id = $2`,
+			remQty[0], rows[0].id); err != nil {
+			return nil, err
+		}
+	}
+	for i := 1; i < len(rows); i++ {
+		if remQty[i] == rows[i].qty {
+			continue
+		}
+		if remQty[i] <= 0 {
+			if _, err := tx.Exec(ctx, `DELETE FROM player_cards WHERE id = $1`, rows[i].id); err != nil {
+				return nil, err
+			}
+		} else {
+			if _, err := tx.Exec(ctx, `UPDATE player_cards SET quantity = $1 WHERE id = $2`, remQty[i], rows[i].id); err != nil {
+				return nil, err
+			}
+		}
+	}
+	if remQty[0] > 0 {
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable)
+			VALUES ($1, $2, 1, $3, $4)`,
+			accountID, cardID, spec.NextFoilLevel, rows[0].isTradeable); err != nil {
+			return nil, err
+		}
 	}
 
 	if err := tx.Commit(ctx); err != nil {
@@ -89,8 +152,8 @@ func (s *Service) EvolveCard(ctx context.Context, accountID string, cardID int64
 		NewFoilLevel: spec.NextFoilLevel,
 		FoilTierName: spec.TierName,
 		CopiesBurned: spec.CopiesToBurn,
-		RemainingQty: ownedQty - spec.CopiesToBurn,
-		EssenceSpent: spec.EssenceCost,
+		RemainingQty: totalOwned - spec.CopiesToBurn,
+		EssenceSpent: 0,
 		DPSpent:      spec.DPCost,
 	}, nil
 }

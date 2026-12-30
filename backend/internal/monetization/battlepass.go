@@ -250,12 +250,12 @@ func (s *Service) ClaimBattlePassReward(ctx context.Context, accountID string, l
 			LIMIT 1`).Scan(&cid, &cname, &crarity); err != nil {
 			return nil, "", err
 		}
-		utag, uErr := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, cid)
+		utag, uErr := tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + 1 WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE`, accountID, cid)
 		if uErr != nil {
 			return nil, "", uErr
 		}
 		if utag.RowsAffected() == 0 {
-			_, err = tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1, $2, 1, TRUE)`, accountID, cid)
+			_, err = tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable) VALUES ($1, $2, 1, 0, TRUE)`, accountID, cid)
 		}
 		summary = fmt.Sprintf("🎴 %s [%s]", cname, crarity)
 	}
@@ -324,6 +324,12 @@ func (s *Service) BuyBattlePassWithSC(ctx context.Context, accountID, tier strin
 		return nil, 0, err
 	}
 	defer tx.Rollback(ctx)
+
+	// Serialize concurrent pass purchases on the player's wallet row
+	var walletLock int
+	if err := tx.QueryRow(ctx, `SELECT 1 FROM account_wallets WHERE account_id = $1::uuid FOR UPDATE`, accountID).Scan(&walletLock); err != nil {
+		return nil, 0, fmt.Errorf("wallet not found")
+	}
 
 	var existing int
 	_ = tx.QueryRow(ctx, `

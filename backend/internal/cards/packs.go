@@ -148,14 +148,14 @@ func (s *Service) OpenBoosterPack(ctx context.Context, accountID string, req Ope
 	for cardID, addQty := range qtyByCard {
 		tag, err := tx.Exec(ctx, `
 			UPDATE player_cards SET quantity = quantity + $3
-			WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, cardID, addQty)
+			WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE`, accountID, cardID, addQty)
 		if err != nil {
 			return nil, err
 		}
 		if tag.RowsAffected() == 0 {
 			if _, err := tx.Exec(ctx, `
-				INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable)
-				VALUES ($1, $2, $3, TRUE)`, accountID, cardID, addQty); err != nil {
+				INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable)
+				VALUES ($1, $2, $3, 0, TRUE)`, accountID, cardID, addQty); err != nil {
 				return nil, err
 			}
 		}
@@ -201,7 +201,7 @@ func (s *Service) DisenchantCard(ctx context.Context, accountID string, cardID i
 	var owned int
 	if err := tx.QueryRow(ctx, `
 		SELECT id::text, quantity FROM player_cards WHERE account_id = $1 AND card_id = $2
-		ORDER BY quantity DESC LIMIT 1 FOR UPDATE`,
+		ORDER BY foil_level ASC, quantity DESC LIMIT 1 FOR UPDATE`,
 		accountID, cardID,
 	).Scan(&pcID, &owned); err != nil || owned < qty {
 		return 0, rarity, fmt.Errorf("insufficient copies owned")
@@ -272,14 +272,14 @@ func (s *Service) CraftCard(ctx context.Context, accountID string, cardID int64)
 
 	utag, err := tx.Exec(ctx, `
 		UPDATE player_cards SET quantity = quantity + 1
-		WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, cardID)
+		WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE`, accountID, cardID)
 	if err != nil {
 		return nil, cost, err
 	}
 	if utag.RowsAffected() == 0 {
 		if _, err := tx.Exec(ctx, `
-			INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable)
-			VALUES ($1, $2, 1, TRUE)`, accountID, cardID); err != nil {
+			INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable)
+			VALUES ($1, $2, 1, 0, TRUE)`, accountID, cardID); err != nil {
 			return nil, cost, err
 		}
 	}
@@ -378,14 +378,14 @@ func (s *Service) ClaimStarterDeck(ctx context.Context, accountID string) (*Deck
 	for i, cid := range cardIDs {
 		tag, err := tx.Exec(ctx, `
 			UPDATE player_cards SET quantity = quantity + 1
-			WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, cid)
+			WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE`, accountID, cid)
 		if err != nil {
 			return nil, err
 		}
 		if tag.RowsAffected() == 0 {
 			if _, err := tx.Exec(ctx, `
-				INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable)
-				VALUES ($1, $2, 1, TRUE)`, accountID, cid); err != nil {
+				INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable)
+				VALUES ($1, $2, 1, 0, TRUE)`, accountID, cid); err != nil {
 				return nil, err
 			}
 		}

@@ -24,6 +24,10 @@ func TestCalculateListingFeeAndSaleTax(t *testing.T) {
 	if tax2 != 5 || proceeds2 != 100 {
 		t.Fatalf("expected (5 tax, 100 proceeds), got (%d, %d)", tax2, proceeds2)
 	}
+	vipTax, vipProceeds := CalculateSaleTaxForSeller(1000, true)
+	if vipTax != 20 || vipProceeds != 980 {
+		t.Fatalf("expected VIP 2%% sale tax (20 tax, 980 proceeds), got (%d, %d)", vipTax, vipProceeds)
+	}
 }
 
 func TestValidateCreateListingRequest(t *testing.T) {

@@ -67,16 +67,26 @@ func ValidateInitiateTradeRequest(initiatorID string, req InitiateTradeRequest) 
 		return 0, fmt.Errorf("trade must include at least one card or currency")
 	}
 	var totalQty int
+	seenOffered := make(map[int64]bool, len(req.OfferedCards))
 	for _, c := range req.OfferedCards {
 		if c.CardID <= 0 || c.Quantity <= 0 {
 			return 0, fmt.Errorf("invalid card or quantity")
 		}
+		if seenOffered[c.CardID] {
+			return 0, fmt.Errorf("duplicate card %d in offered cards", c.CardID)
+		}
+		seenOffered[c.CardID] = true
 		totalQty += c.Quantity
 	}
+	seenRequested := make(map[int64]bool, len(req.RequestedCards))
 	for _, c := range req.RequestedCards {
 		if c.CardID <= 0 || c.Quantity <= 0 {
 			return 0, fmt.Errorf("invalid card or quantity")
 		}
+		if seenRequested[c.CardID] {
+			return 0, fmt.Errorf("duplicate card %d in requested cards", c.CardID)
+		}
+		seenRequested[c.CardID] = true
 		totalQty += c.Quantity
 	}
 	return totalQty, nil
@@ -495,7 +505,9 @@ func verifyOwnedAndTradeable(ctx context.Context, tx pgx.Tx, accountID string, c
 	var lockedUntil *time.Time
 	err := tx.QueryRow(ctx, `
 		SELECT quantity, is_tradeable, trade_locked_until
-		FROM player_cards WHERE account_id = $1 AND card_id = $2 FOR UPDATE`,
+		FROM player_cards
+		WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE
+		ORDER BY quantity DESC LIMIT 1 FOR UPDATE`,
 		accountID, cardID,
 	).Scan(&owned, &tradeable, &lockedUntil)
 	if err != nil || owned < qty {
@@ -518,7 +530,7 @@ func debitPlayerCard(ctx context.Context, tx pgx.Tx, accountID string, cardID in
 	if err := tx.QueryRow(ctx, `
 		SELECT id::text, quantity, is_tradeable, trade_locked_until
 		FROM player_cards
-		WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE
+		WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE
 		ORDER BY quantity DESC LIMIT 1 FOR UPDATE`,
 		accountID, cardID).Scan(&pcID, &owned, &tradeable, &lockedUntil); err != nil || owned < qty {
 		return fmt.Errorf("insufficient tradeable copies of card %d", cardID)
@@ -541,7 +553,7 @@ func creditLockedPlayerCard(ctx context.Context, tx pgx.Tx, accountID string, ca
 	var pcID string
 	err := tx.QueryRow(ctx, `
 		SELECT id::text FROM player_cards
-		WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE
+		WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE
 		ORDER BY quantity DESC LIMIT 1 FOR UPDATE`,
 		accountID, cardID).Scan(&pcID)
 	if err == nil && pcID != "" {
@@ -551,8 +563,8 @@ func creditLockedPlayerCard(ctx context.Context, tx pgx.Tx, accountID string, ca
 		return err
 	}
 	_, err = tx.Exec(ctx, `
-		INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable, trade_locked_until)
-		VALUES ($1, $2, $3, TRUE, $4)`,
+		INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable, trade_locked_until)
+		VALUES ($1, $2, $3, 0, TRUE, $4)`,
 		accountID, cardID, qty, lockUntil,
 	)
 	return err

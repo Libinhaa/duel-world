@@ -97,6 +97,10 @@ func (s *Service) RecordVote(ctx context.Context, accountID, platform, externalV
 		return false, fmt.Errorf("account not found")
 	}
 
+	// Serialize concurrent vote webhooks per account so cooldown & daily combo checks cannot race
+	var walletLock int
+	_ = tx.QueryRow(ctx, `SELECT 1 FROM account_wallets WHERE account_id = $1::uuid FOR UPDATE`, accountID).Scan(&walletLock)
+
 	// Enforce per-platform cooldown
 	var recentCount int
 	_ = tx.QueryRow(ctx, `
@@ -351,13 +355,14 @@ func (h *Handler) GetVoteStatus(c *fiber.Ctx) error {
 }
 
 func (h *Handler) handleVoteWebhook(c *fiber.Ctx, platform string) error {
-	secret := votePlatformSecret(platform)
-	if secret != "" {
-		provided := strings.TrimSpace(c.Get("X-Webhook-Secret", c.Query("secret", c.Get("Authorization"))))
-		provided = strings.TrimPrefix(provided, "Bearer ")
-		if subtle.ConstantTimeCompare([]byte(provided), []byte(secret)) != 1 {
-			return c.Status(401).JSON(fiber.Map{"error": "invalid webhook secret"})
-		}
+	secret := strings.TrimSpace(votePlatformSecret(platform))
+	if secret == "" {
+		return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "vote webhook secret not configured"})
+	}
+	provided := strings.TrimSpace(c.Get("X-Webhook-Secret", c.Query("secret", c.Get("Authorization"))))
+	provided = strings.TrimPrefix(provided, "Bearer ")
+	if subtle.ConstantTimeCompare([]byte(provided), []byte(secret)) != 1 {
+		return c.Status(fiber.StatusUnauthorized).JSON(fiber.Map{"error": "invalid webhook secret"})
 	}
 	var body struct {
 		UserID         string `json:"user_id"`

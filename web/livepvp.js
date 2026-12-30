@@ -96,7 +96,7 @@
       const liveATK = m.effective_atk ?? m.atk;
       const statVal = isDef ? `DEF ${m.def}` : `ATK ${liveATK}`;
       const canAtt = st.is_my_turn && st.can_attack_turn && !isDef && !m.has_attacked && !st.finished;
-      const imgSrc = m.face_down ? 'assets/card-back.jpg?v=ygo' : (m.image_url_small || 'assets/card-back.jpg?v=ygo');
+      const imgSrc = m.face_down ? 'assets/card-back.jpg?v=ygo' : escapeHtml(m.image_url_small || 'assets/card-back.jpg?v=ygo');
       slotEl.innerHTML = `<div class="summoned-card ${isDef ? 'def-mode' : ''} ${canAtt ? 'can-attack' : ''}"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div><button class="zoom-btn-card" title="Zoom">🔍</button><button class="pos-btn" title="Switch ATK/DEF">⇄</button></div>`;
       const cardDiv = slotEl.querySelector('.summoned-card');
       bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
@@ -130,7 +130,7 @@
       if (!slotEl) return;
       const isDef = m.position === 'DEF';
       const statVal = m.face_down ? 'SET' : (isDef ? `DEF ${m.def}` : `ATK ${m.effective_atk || m.atk}`);
-      const imgSrc = m.face_down ? 'assets/card-back.jpg?v=ygo' : (m.image_url_small || 'assets/card-back.jpg?v=ygo');
+      const imgSrc = m.face_down ? 'assets/card-back.jpg?v=ygo' : escapeHtml(m.image_url_small || 'assets/card-back.jpg?v=ygo');
       slotEl.innerHTML = `<div class="summoned-card opp-card ${isDef ? 'def-mode' : ''} ${idx === liveTargetSlot ? 'targeted' : ''}" title="Click to target"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div>${m.face_down ? '' : '<button class="zoom-btn-card" title="Zoom">🔍</button>'}</div>`;
       const cardDiv = slotEl.querySelector('.summoned-card');
       if (!m.face_down) bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
@@ -152,7 +152,7 @@
       el.className = `hand-card ${isSpell ? 'spell-card' : (isTrap ? 'trap-card' : '')} ${st.is_my_turn ? '' : 'disabled-hand'}`;
       el.innerHTML = `
         <button class="zoom-btn-card" title="Zoom">🔍</button>
-        <img src="${c.image_url_small || 'assets/card-back.jpg?v=ygo'}" alt="${escapeHtml(c.name)}" />
+        <img src="${escapeHtml(c.image_url_small || 'assets/card-back.jpg?v=ygo')}" alt="${escapeHtml(c.name)}" />
         <div class="hc-name">${escapeHtml(c.name)}</div>
         <div class="hc-stat">${!isSpell && !isTrap ? `Lv.${c.level} • ${c.atk}/${c.def}` : escapeHtml(c.type)}</div>
         ${isSpell ? '<div class="hc-tag">✨ ACTIVATE</div>' :

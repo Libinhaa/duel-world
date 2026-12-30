@@ -186,9 +186,21 @@ func main() {
 	// Public version & changelog endpoint (powers auto-update banner & floating changelog modal)
 	api.Get("/version", func(c *fiber.Ctx) error {
 		return c.JSON(fiber.Map{
-			"version":    "20261225q",
+			"version":    "20261225r",
 			"build_date": "2026-12-30",
 			"changelog": []fiber.Map{
+				{
+					"version": "20261225r",
+					"date":    "2026-12-30",
+					"title":   "Security Hardening, Card Bucket Integrity & Gameplay Bug Fixes",
+					"items": []string{
+						"Enforced unique player_cards buckets (migration 039) & foil_level=0 isolation across drops, boosters, crafting, market, trades, and multi-stack foil evolution",
+						"Applied advertised 2% Market sale tax for active VIP sellers (vs 5% standard) and logged daily VIP +10 SC in transaction audit trail",
+						"Added automatic Mercado Pago Checkout Pro card payment reconciliation on order polling and fail-closed vote webhook authentication",
+						"Enforced immediate JWT session revocation & background Auto-Duel worker stop on Logout, case-insensitive login email matching, and removed plaintext password persistence in localStorage",
+						"Fixed opponent direct-attack / player-heal SVG targeting arrows, post-refresh Arena mirror race conditions, WebSocket chat logout cleanup, per-account Binder sort storage, and 24-chapter Story progress display",
+					},
+				},
 				{
 					"version": "20261225q",
 					"date":    "2026-12-30",
@@ -1506,7 +1518,12 @@ func main() {
 
 	// Protected (verifies JWT signature + live account ban status)
 	p := api.Group("", middleware.JWTAuth(cfg.JWTSecret, pgPool))
-	p.Post("/auth/logout", authH.Logout)
+	p.Post("/auth/logout", func(c *fiber.Ctx) error {
+		if acctID, ok := c.Locals("account_id").(string); ok && acctID != "" {
+			battleSvc.StopArenaAuto(c.Context(), acctID)
+		}
+		return authH.Logout(c)
+	})
 	p.Post("/auth/upgrade-guest", authH.UpgradeGuest)
 
 	p.Get("/me",             accountH.GetMe)
@@ -1667,7 +1684,6 @@ func main() {
 	p.Post("/store/orders/:id/confirm-payment", monH.ConfirmOrderPayment)
 	p.Post("/store/orders/:id/cancel",       monH.CancelOrder)
 	p.Get("/vip/status",           monH.GetVIPStatus)
-	p.Post("/vip/upgrade",         monH.UpgradeVIP)
 	p.Post("/vip/activate-pass",   monH.ActivateVIPPass)
 	p.Post("/vip/autofarm/toggle", monH.ToggleVIPAutoFarm)
 	p.Post("/vip/daily-claim",     monH.ClaimDailyVIP)
@@ -1676,7 +1692,6 @@ func main() {
 	p.Post("/pass/claim",          monH.ClaimBattlePass)
 	p.Post("/pass/claim-all",      monH.ClaimAllBattlePass)
 	p.Post("/pass/buy-sc",         monH.BuyBattlePassSC)
-	p.Post("/pass/subscribe",      monH.SubscribeDuelPass)
 	p.Get("/quests/daily",         monH.GetDailyQuests)
 	p.Post("/quests/:id/claim",    monH.ClaimDailyQuest)
 	p.Post("/stripe/checkout",          monH.CreateStripeCheckout)

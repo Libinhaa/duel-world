@@ -17,6 +17,7 @@ const (
 	minBuyerLevel  = 5
 	listingFeeRate = 0.02 // 2% currency sink on listing
 	saleTaxRate    = 0.05 // 5% currency sink on completed sale
+	vipSaleTaxRate = 0.02 // 2% reduced sale tax for active VIP sellers
 	maxSameCardCap = 10   // anti-manipulation cap
 )
 
@@ -71,14 +72,29 @@ func CalculateListingFee(price int64) int64 {
 
 // CalculateSaleTax returns (platformTax, sellerProceeds) for a completed sale (5% tax, min 1).
 func CalculateSaleTax(price int64) (int64, int64) {
+	return CalculateSaleTaxForSeller(price, false)
+}
+
+// CalculateSaleTaxForSeller returns (platformTax, sellerProceeds) applying 2% for active VIP sellers and 5% otherwise.
+func CalculateSaleTaxForSeller(price int64, isVIP bool) (int64, int64) {
 	if price <= 0 {
 		return 0, 0
 	}
-	tax := int64(math.Floor(float64(price) * saleTaxRate))
+	rate := saleTaxRate
+	if isVIP {
+		rate = vipSaleTaxRate
+	}
+	tax := int64(math.Floor(float64(price) * rate))
 	if tax < 1 && price > 1 {
 		tax = 1
 	}
 	return tax, price - tax
+}
+
+func isSellerVIP(ctx context.Context, tx pgx.Tx, sellerID string) bool {
+	var active bool
+	_ = tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM player_vip WHERE account_id = $1::uuid AND vip_expires_at > NOW())`, sellerID).Scan(&active)
+	return active
 }
 
 // ValidateCreateListingRequest normalizes defaults and validates multi-currency listing parameters.
@@ -274,7 +290,7 @@ func (s *Service) CreateListing(ctx context.Context, sellerID string, req Create
 	var lockedUntil *time.Time
 	err = tx.QueryRow(ctx, `
 		SELECT id::text, quantity, is_tradeable, trade_locked_until FROM player_cards
-		WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE
+		WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE
 		ORDER BY quantity DESC LIMIT 1 FOR UPDATE`,
 		sellerID, req.CardID,
 	).Scan(&pcID, &owned, &tradeable, &lockedUntil)
@@ -411,8 +427,8 @@ func (s *Service) BuyListing(ctx context.Context, buyerID, listingID string) err
 		return err
 	}
 
-	// Credit seller minus 5% platform sale tax
-	_, sellerProceeds := CalculateSaleTax(priceAmt)
+	// Credit seller minus platform sale tax (2% for active VIP sellers, 5% standard)
+	_, sellerProceeds := CalculateSaleTaxForSeller(priceAmt, isSellerVIP(ctx, tx, sellerID))
 	if err := creditWalletCurrency(ctx, tx, sellerID, spec, sellerProceeds); err != nil {
 		return err
 	}
@@ -466,7 +482,7 @@ func (s *Service) GetPriceHistory(ctx context.Context, cardID int64) ([]PricePoi
 func creditPlayerCard(ctx context.Context, tx pgx.Tx, accountID string, cardID int64, qty int) error {
 	tag, err := tx.Exec(ctx, `
 		UPDATE player_cards SET quantity = quantity + $1
-		WHERE account_id = $2 AND card_id = $3 AND is_tradeable = TRUE`,
+		WHERE account_id = $2 AND card_id = $3 AND foil_level = 0 AND is_tradeable = TRUE`,
 		qty, accountID, cardID,
 	)
 	if err != nil {
@@ -474,8 +490,8 @@ func creditPlayerCard(ctx context.Context, tx pgx.Tx, accountID string, cardID i
 	}
 	if tag.RowsAffected() == 0 {
 		_, err = tx.Exec(ctx, `
-			INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable)
-			VALUES ($1, $2, $3, TRUE)`,
+			INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable)
+			VALUES ($1, $2, $3, 0, TRUE)`,
 			accountID, cardID, qty,
 		)
 		return err
@@ -529,7 +545,7 @@ func (s *Service) SettleExpiredListings(ctx context.Context) (int, error) {
 				WHERE listing_id = $1 ORDER BY bid_dp DESC LIMIT 1`, it.id,
 			).Scan(&winnerID, &winBid)
 			if err == nil && winnerID != "" && winBid > 0 {
-				_, proceeds := CalculateSaleTax(winBid)
+				_, proceeds := CalculateSaleTaxForSeller(winBid, isSellerVIP(ctx, tx, it.sellerID))
 				if err := creditWalletCurrency(ctx, tx, it.sellerID, spec, proceeds); err != nil {
 					return 0, err
 				}

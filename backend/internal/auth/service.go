@@ -68,6 +68,10 @@ func ValidateRegistrationInput(username, email, password string) error {
 func (s *Service) Register(ctx context.Context, req RegisterRequest) (*AuthResponse, error) {
 	req.Username = strings.TrimSpace(req.Username)
 	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
+	req.DeviceFingerprint = strings.TrimSpace(req.DeviceFingerprint)
+	if len(req.DeviceFingerprint) > 255 {
+		req.DeviceFingerprint = req.DeviceFingerprint[:255]
+	}
 	if err := ValidateRegistrationInput(req.Username, req.Email, req.Password); err != nil {
 		return nil, err
 	}
@@ -125,6 +129,7 @@ func (s *Service) Register(ctx context.Context, req RegisterRequest) (*AuthRespo
 }
 
 func (s *Service) Login(ctx context.Context, req LoginRequest) (*AuthResponse, error) {
+	req.Email = strings.ToLower(strings.TrimSpace(req.Email))
 	var acctID, username, hash string
 	var duelistID int64
 	err := s.db.QueryRow(ctx,

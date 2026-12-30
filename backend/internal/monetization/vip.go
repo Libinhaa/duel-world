@@ -299,7 +299,6 @@ func (s *Service) ClaimDailyVIP(ctx context.Context, accountID string) (*VIPStat
 		dpReward   = int64(150)
 		scReward   = 10
 		dustReward = int64(50)
-		essReward  = int64(2)
 	)
 
 	if _, err := tx.Exec(ctx, `
@@ -307,14 +306,21 @@ func (s *Service) ClaimDailyVIP(ctx context.Context, accountID string) (*VIPStat
 		WHERE account_id = $1`, accountID); err != nil {
 		return nil, 0, 0, err
 	}
-	if _, err := tx.Exec(ctx, `
+	var scAfter int
+	if err := tx.QueryRow(ctx, `
 		UPDATE account_wallets
 		SET duel_points = duel_points + $1,
 		    soul_crystals = soul_crystals + $2,
 		    card_dust = card_dust + $3,
-		    shadow_essence = shadow_essence + $4,
 		    updated_at = NOW()
-		WHERE account_id = $5`, dpReward, scReward, dustReward, essReward, accountID); err != nil {
+		WHERE account_id = $4
+		RETURNING soul_crystals`, dpReward, scReward, dustReward, accountID).Scan(&scAfter); err != nil {
+		return nil, 0, 0, err
+	}
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason)
+		VALUES ($1, $2, $3, 'vip_daily_checkin')`,
+		accountID, scReward, scAfter); err != nil {
 		return nil, 0, 0, err
 	}
 	if err := tx.Commit(ctx); err != nil {

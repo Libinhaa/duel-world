@@ -397,9 +397,12 @@
     } catch (_) {}
   }
 
+  let chatManualClose = false;
+
   function connectChatWS() {
     if (typeof token === 'undefined' || !token) return;
     if (chatWS && (chatWS.readyState === WebSocket.OPEN || chatWS.readyState === WebSocket.CONNECTING)) return;
+    chatManualClose = false;
     clearTimeout(chatReconnectTimer);
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const url = `${proto}//${location.host}/api/v1/social/chat/ws?token=${encodeURIComponent(token)}`;
@@ -428,16 +431,36 @@
         }
       };
       chatWS.onclose = () => {
-        setChatStatus('● Reconnecting...', false);
         chatWS = null;
+        if (chatManualClose || typeof token === 'undefined' || !token) {
+          setChatStatus('● Offline', false);
+          return;
+        }
+        setChatStatus('● Reconnecting...', false);
         chatReconnectTimer = setTimeout(() => {
-          if (document.getElementById('tab-friends')?.classList.contains('active')) connectChatWS();
+          if (typeof token !== 'undefined' && token && (isChatWindowOpen() || document.getElementById('tab-friends')?.classList.contains('active'))) {
+            connectChatWS();
+          }
         }, 4000);
       };
       chatWS.onerror = () => { try { chatWS?.close(); } catch (_) {} };
     } catch (_) {
       setChatStatus('● Offline', false);
     }
+  }
+
+  function resetSocialState() {
+    chatManualClose = true;
+    clearTimeout(chatReconnectTimer);
+    chatReconnectTimer = null;
+    try { chatWS?.close(); } catch (_) {}
+    chatWS = null;
+    chatMessagesCache.length = 0;
+    chatUnread = 0;
+    chatPeerId = '';
+    try { updateChatUnreadDots(); } catch (_) {}
+    try { renderChatMessages(); } catch (_) {}
+    $('floatingChatWindow')?.classList.add('hidden');
   }
 
   function switchChatChannel(ch) {
@@ -818,6 +841,6 @@
   $('duelistProfileModal')?.addEventListener('click', (e) => { if (e.target.id === 'duelistProfileModal') e.target.classList.add('hidden'); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape') $('duelistProfileModal')?.classList.add('hidden'); });
 
-  window.SocialHub = { loadSocialHub, openDuelistProfile, startDirectTradeWith, openDirectMessage };
+  window.SocialHub = { loadSocialHub, openDuelistProfile, startDirectTradeWith, openDirectMessage, reset: resetSocialState };
   window.openDuelistProfile = openDuelistProfile;
 })();

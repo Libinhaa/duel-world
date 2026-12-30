@@ -372,6 +372,61 @@ func fetchMercadoPagoPayment(ctx context.Context, paymentID string) (status stri
 	return parsed.Status, parsed.ExternalReference, parsed.Currency, int64(math.Round(parsed.Amount * 100)), nil
 }
 
+// searchMercadoPagoApprovedPaymentByRef finds an approved payment on Mercado Pago Checkout Pro matching external_reference (order ID).
+func searchMercadoPagoApprovedPaymentByRef(ctx context.Context, externalRef string) (paymentID string, currency string, cents int64, err error) {
+	token := mpAccessToken()
+	if token == "" {
+		return "", "", 0, fmt.Errorf("MP_ACCESS_TOKEN not configured")
+	}
+	if strings.TrimSpace(externalRef) == "" {
+		return "", "", 0, nil
+	}
+	endpoint := "https://api.mercadopago.com/v1/payments/search?external_reference=" + url.QueryEscape(externalRef) + "&status=approved&sort=date_created&criteria=desc&limit=1"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
+	if err != nil {
+		return "", "", 0, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+
+	resp, err := gatewayHTTPClient.Do(req)
+	if err != nil {
+		return "", "", 0, err
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", "", 0, fmt.Errorf("mercado pago search error (%d)", resp.StatusCode)
+	}
+	var parsed struct {
+		Results []struct {
+			ID                interface{} `json:"id"`
+			Status            string      `json:"status"`
+			ExternalReference string      `json:"external_reference"`
+			Currency          string      `json:"currency_id"`
+			Amount            float64     `json:"transaction_amount"`
+		} `json:"results"`
+	}
+	if err := json.Unmarshal(raw, &parsed); err != nil {
+		return "", "", 0, err
+	}
+	for _, r := range parsed.Results {
+		if r.Status != "approved" || r.ExternalReference != externalRef {
+			continue
+		}
+		var pid string
+		switch v := r.ID.(type) {
+		case string:
+			pid = v
+		case float64:
+			pid = strconv.FormatInt(int64(v), 10)
+		}
+		if pid != "" {
+			return pid, r.Currency, int64(math.Round(r.Amount * 100)), nil
+		}
+	}
+	return "", "", 0, nil
+}
+
 // paidInFull reports whether a payment covers the order total in the order's currency.
 func paidInFull(paidCurrency string, paidCents int64, currency string, totalCents int64) bool {
 	return paidCurrency == currency && paidCents >= totalCents
@@ -404,7 +459,8 @@ func (h *Handler) MercadoPagoWebhook(c *fiber.Ctx) error {
 
 	status, externalRef, paidCurrency, paidCents, err := fetchMercadoPagoPayment(c.Context(), paymentID)
 	if err != nil {
-		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": err.Error()})
+		log.Printf("[payments] Mercado Pago verify failed for payment %s: %v", paymentID, err)
+		return c.Status(fiber.StatusBadGateway).JSON(fiber.Map{"error": "payment verification failed"})
 	}
 	if status != "approved" {
 		return c.Status(fiber.StatusOK).JSON(fiber.Map{"status": status, "delivered": false})

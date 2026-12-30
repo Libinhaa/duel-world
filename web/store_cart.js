@@ -513,10 +513,10 @@
             <div class="dw-pix-code">${escapeHtml(o.pix_code)}</div>
             <div class="muted" style="font-size:0.71rem;margin-top:6px;">🔄 ${L('Checking automatically every 4s for payment confirmation...', 'Verificando confirmação automaticamente a cada 4s...', 'Verificando confirmación automáticamente...')}</div>
           </div>
-        ` : o.approve_url ? `
+        ` : (o.approve_url && /^https?:\/\//i.test(String(o.approve_url).trim())) ? `
           <div class="dw-pix-box" style="text-align:center;">
             <strong style="color:#7dd3fc;display:block;margin-bottom:8px;">${o.provider === 'mercadopago' ? '💳 Cartão de Crédito / Débito (Mercado Pago)' : `🌍 PayPal Checkout (${escapeHtml(o.currency)})`}</strong>
-            <a href="${escapeHtml(o.approve_url)}" target="_blank" rel="noopener noreferrer" class="btn-gold sm" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:9px 18px;">💳 ${o.provider === 'mercadopago' ? L('Pay Now by Card →', 'Pagar com Cartão →', 'Pagar con Tarjeta →') : L('Pay Now with PayPal →', 'Pagar com PayPal →', 'Pagar con PayPal →')}</a>
+            <a href="${escapeHtml(String(o.approve_url).trim())}" target="_blank" rel="noopener noreferrer" class="btn-gold sm" style="display:inline-flex;align-items:center;gap:6px;text-decoration:none;padding:9px 18px;">💳 ${o.provider === 'mercadopago' ? L('Pay Now by Card →', 'Pagar com Cartão →', 'Pagar con Tarjeta →') : L('Pay Now with PayPal →', 'Pagar com PayPal →', 'Pagar con PayPal →')}</a>
             <div class="muted" style="font-size:0.71rem;margin-top:8px;">🔄 ${o.provider === 'mercadopago' ? L('Checking automatically every 4s for Mercado Pago confirmation...', 'Aguardando confirmação do Mercado Pago (verificação a cada 4s)...', 'Esperando confirmación de Mercado Pago...') : L('Checking automatically every 4s for confirmation...', 'Aguardando confirmação do PayPal (verificação a cada 4s)...', 'Esperando confirmación de PayPal...')}</div>
           </div>
         ` : `<div class="muted" style="font-size:0.8rem;">💳 ${L('Payment reference:', 'Referência de pagamento:', 'Referencia:')} <code>${escapeHtml(o.payment_ref)}</code></div>`}

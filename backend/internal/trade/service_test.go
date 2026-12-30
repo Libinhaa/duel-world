@@ -86,6 +86,15 @@ func TestValidateInitiateTradeRequest(t *testing.T) {
 			},
 			wantErr: true,
 		},
+		{
+			name:      "duplicate card id rejected",
+			initiator: "u1",
+			req: InitiateTradeRequest{
+				ReceiverID:   "u2",
+				OfferedCards: []TradeCardInput{{CardID: 89631139, Quantity: 1}, {CardID: 89631139, Quantity: 1}},
+			},
+			wantErr: true,
+		},
 	}
 
 	for _, tc := range cases {

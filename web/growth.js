@@ -147,7 +147,7 @@
             <span class="pve-pill ${p.can_vote ? 'ok' : ''}">${p.can_vote ? 'DISPONÍVEL' : '⏳ ' + fmtLeft(p.next_vote_at)}</span>
           </div>
           <div class="muted" style="font-size:0.78rem;">+${p.reward_dp} DP • Buff +50% XP por ${p.buff_hours}h</div>
-          <a href="${escapeHtml(p.vote_url)}" target="_blank" rel="noopener noreferrer" class="${p.can_vote ? 'btn-gold' : 'btn-ghost'} sm" style="text-align:center;text-decoration:none;margin-top:auto;">
+          <a href="${escapeHtml(/^https?:\/\//i.test(String(p.vote_url || '').trim()) ? String(p.vote_url).trim() : '#')}" target="_blank" rel="noopener noreferrer" class="${p.can_vote ? 'btn-gold' : 'btn-ghost'} sm" style="text-align:center;text-decoration:none;margin-top:auto;">
             ${p.can_vote ? `🗳️ Votar no ${escapeHtml(p.label)}` : `Abrir ${escapeHtml(p.label)}`}
           </a>
         </div>

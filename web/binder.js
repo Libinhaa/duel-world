@@ -18,9 +18,10 @@
   };
 
   function getAccountKey() {
-    const u = (window.currentUser && (window.currentUser.id || window.currentUser.username))
-      || localStorage.getItem('dw_last_user')
-      || $('hudUsername')?.textContent?.trim()
+    const u = (typeof currentAccountId === 'string' && currentAccountId)
+      || (window.currentUser && (window.currentUser.id || window.currentUser.username))
+      || localStorage.getItem('dw_last_acct')
+      || $('hudUser')?.textContent?.trim()
       || 'default';
     return `dw_binder_order_v1_${String(u).toLowerCase().replace(/[^a-z0-9_-]/g, '_')}`;
   }

@@ -1,7 +1,7 @@
 // ==================== INTERACTIVE YU-GI-OH! RULES & DUEL WORLD TUTORIAL ====================
 (function () {
   const getLang = () => {
-    const raw = (window.getLang ? window.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+    const raw = (window.DW_I18N?.getLang?.() || localStorage.getItem('dw_lang') || 'en').toLowerCase();
     if (raw.startsWith('pt')) return 'pt';
     if (raw.startsWith('es')) return 'es';
     return 'en';

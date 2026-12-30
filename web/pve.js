@@ -2,7 +2,7 @@
 (function () {
   const $ = (id) => document.getElementById(id);
   const pt = (en, br, es) => {
-    const lang = (window.getLang ? window.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+    const lang = (window.DW_I18N?.getLang?.() || localStorage.getItem('dw_lang') || 'en').toLowerCase();
     if (lang.startsWith('pt')) return br;
     if (lang.startsWith('es')) return es;
     return en;

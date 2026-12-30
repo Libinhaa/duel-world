@@ -142,6 +142,8 @@ function resetClientState() {
   try { window.VIPHub?.stopLoop(); } catch (_) {}
   try { window.LivePvP?.cancel(); } catch (_) {}
   try { window.ContentTimers?.stop(); } catch (_) {}
+  try { window.SocialHub?.reset?.(); } catch (_) {}
+  try { window.OfflineFarmUI?.stop?.(); } catch (_) {}
   try { window.closeFloatingDuel?.(); } catch (_) {}
   try { window.DWPackOpener?.closeModal?.(); } catch (_) {}
   try { window.DWStoreCart?.close?.(); } catch (_) {}
@@ -165,7 +167,7 @@ function resetClientState() {
   [
     'manualHandTray', 'duelOutcomeOverlay', 'cardModal', 'priceHistoryModal',
     'duelistDeckModal', 'duelistProfileModal', 'dwProfileModal', 'storyVNModal',
-    'battlePassModal', 'offlineFarmModal', 'dwCartModal', 'dwPackOpenerOverlay',
+    'bpModal', 'battlePassModal', 'offlineFarmModal', 'dwCartModal', 'dwPackOpenerOverlay',
     'activityDrawer', 'gameShell',
   ].forEach(id => document.getElementById(id)?.classList.add('hidden'));
   const endBtn = document.getElementById('manualEndTurnBtn');
@@ -254,18 +256,23 @@ document.querySelectorAll('[data-auth]').forEach(btn => {
   btn.onclick = () => setAuthTab(btn.dataset.auth);
 });
 
-// Restore saved email/password if the user opted in
+// Restore saved email if the user opted in (passwords are delegated only to native encrypted PasswordCredential / browser autofill)
 (function restoreSavedCreds() {
   try {
     const raw = localStorage.getItem(SAVED_CREDS_KEY);
     if (!raw) return;
     const saved = JSON.parse(raw);
-    if (!saved || (!saved.email && !saved.password)) return;
+    if (!saved || !saved.email) {
+      localStorage.removeItem(SAVED_CREDS_KEY);
+      return;
+    }
+    if (saved.password) {
+      // Scrub any legacy plaintext password immediately
+      localStorage.setItem(SAVED_CREDS_KEY, JSON.stringify({ email: saved.email }));
+    }
     const emailEl = document.getElementById('authEmail');
-    const passEl = document.getElementById('authPassword');
     const remEl = document.getElementById('authRemember');
     if (emailEl && saved.email) emailEl.value = saved.email;
-    if (passEl && saved.password) passEl.value = saved.password;
     if (remEl) remEl.checked = true;
     setAuthTab('login');
   } catch (_) {}
@@ -288,7 +295,7 @@ document.getElementById('authForm').onsubmit = async (e) => {
     }
     try {
       if (remember) {
-        localStorage.setItem(SAVED_CREDS_KEY, JSON.stringify({ email, password }));
+        localStorage.setItem(SAVED_CREDS_KEY, JSON.stringify({ email }));
         if (window.PasswordCredential && navigator.credentials?.store) {
           navigator.credentials.store(new PasswordCredential({ id: email, password, name: res.username || email })).catch(() => {});
         }
@@ -1417,7 +1424,7 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
       : (dmg > 0 ? `✨ -${dmg} LP` : '✨ EFEITO');
     const srcEl = isPlayer ? (YOU_ST_SLOTS[0] || youSlot) : (OPP_ST_SLOTS[0] || oppSlot);
     const dstEl = (isHeal || isBuff || isDraw)
-      ? (isPlayer ? (isHeal ? 'youLPBar' : youSlot) : (isHeal ? 'oppLPBar' : oppSlot))
+      ? (isPlayer ? (isHeal ? 'playerLPBar' : youSlot) : (isHeal ? 'oppLPBar' : oppSlot))
       : (isPlayer ? oppSlot : youSlot);
     window.CardFX?.arrow?.(srcEl, dstEl, { kind: effKind, label: effLbl, fast: !!manualAutoOn });
     triggerDuelFX(`✨ SPELL: ${ev.card}`, dmg, dmg >= 500 || /Destroyed/i.test(details));
@@ -1444,7 +1451,7 @@ function playDuelEventFX(ev, youSlot, oppSlot, updateSlotsForAuto = false) {
     playSFX('directAttack');
     if (dmg > 0) setTimeout(() => playSFX('lpDrop'), 170);
     animateSlot(isPlayer ? youSlot : oppSlot, isPlayer ? 'lunge-up' : 'lunge-down');
-    window.CardFX?.arrow?.(isPlayer ? youSlot : oppSlot, isPlayer ? 'oppLPBar' : 'youLPBar', {
+    window.CardFX?.arrow?.(isPlayer ? youSlot : oppSlot, isPlayer ? 'oppLPBar' : 'playerLPBar', {
       kind: 'direct',
       label: dmg > 0 ? `💥 DIRETO -${dmg}` : '💥 DIRETO',
       fast: !!manualAutoOn,
@@ -2359,17 +2366,18 @@ async function loadEditions() {
       card.style.display = 'flex';
       card.style.gap = '10px';
       card.style.alignItems = 'center';
+      const safeAccent = /^[#a-zA-Z0-9(),.\s%-]+$/.test(String(ed.accent_color || '')) ? ed.accent_color : '#b45309';
       card.innerHTML = `
         <img src="${packArtUrl(ed.code)}" alt="${escapeHtml(ed.code)}" loading="lazy" onerror="this.src='assets/booster-pack.jpg'" style="width:52px;height:76px;object-fit:contain;border-radius:5px;flex-shrink:0;box-shadow:0 4px 12px rgba(0,0,0,0.5);" />
         <div style="flex:1;min-width:0;">
           <div>
-            <span class="edition-code" style="background:${ed.accent_color}">${ed.code}</span>
-            <strong style="font-size:0.86rem;">${ed.set_name}</strong>
+            <span class="edition-code" style="background:${safeAccent}">${escapeHtml(ed.code)}</span>
+            <strong style="font-size:0.86rem;">${escapeHtml(ed.set_name)}</strong>
           </div>
           <div class="muted" style="font-size:0.74rem;margin-top:3px;">
-            S${ed.season} • ${ed.era} ${ed.is_unlocked ? `• ${ed.card_count} cards • ${ed.pack_cost_dp} DP` : '• 🔒 Coming Soon'}
+            S${Number(ed.season) || 1} • ${escapeHtml(ed.era)} ${ed.is_unlocked ? `• ${Number(ed.card_count) || 0} cards • ${Number(ed.pack_cost_dp) || 0} DP` : '• 🔒 Coming Soon'}
           </div>
-          <div class="edition-chase">${ed.headline_cards}</div>
+          <div class="edition-chase">${escapeHtml(ed.headline_cards)}</div>
         </div>
       `;
       if (ed.is_unlocked) {
@@ -2652,13 +2660,23 @@ async function loadRank() {
 async function loadLeaderboard() {
   const { leaderboard } = await api('/pvp/leaderboard?limit=20');
   const medals = ['🥇', '🥈', '🥉'];
-  document.getElementById('leaderboardList').innerHTML = (leaderboard || []).map((e, i) => {
-    const badge = medals[i] || `#${e.position}`;
+  const box = document.getElementById('leaderboardList');
+  if (!box) return;
+  box.innerHTML = (leaderboard || []).map((e, i) => {
+    const badge = medals[i] || `#${Number(e.position) || (i + 1)}`;
     const nameBtn = e.account_id
-      ? `<button type="button" class="duelist-link-btn" onclick="window.openDuelistProfile && window.openDuelistProfile('${escapeHtml(e.account_id)}')">${escapeHtml(e.username)}</button>`
+      ? `<button type="button" class="duelist-link-btn" data-profile-id="${escapeHtml(e.account_id)}">${escapeHtml(e.username)}</button>`
       : escapeHtml(e.username);
-    return `<div class="list-item ${i < 3 ? 'top-rank-row' : ''}"><span><strong style="color:var(--gold-bright);margin-right:6px;">${badge}</strong>${nameBtn}</span><span><span class="pve-pill" style="margin-right:6px;">${escapeHtml(e.rank_tier)}</span><strong>${e.rank_points} RP</strong></span></div>`;
+    return `<div class="list-item ${i < 3 ? 'top-rank-row' : ''}"><span><strong style="color:var(--gold-bright);margin-right:6px;">${badge}</strong>${nameBtn}</span><span><span class="pve-pill" style="margin-right:6px;">${escapeHtml(e.rank_tier)}</span><strong>${Number(e.rank_points) || 0} RP</strong></span></div>`;
   }).join('') || '<div class="muted">No ranked duelists yet.</div>';
+  box.querySelectorAll('[data-profile-id]').forEach(btn => {
+    btn.onclick = () => {
+      const pid = btn.dataset.profileId;
+      if (!pid) return;
+      if (window.PlayerProfileUI?.open) window.PlayerProfileUI.open(pid);
+      else if (window.openDuelistProfile) window.openDuelistProfile(pid);
+    };
+  });
 }
 
 async function loadPvPHistory() {
@@ -3512,7 +3530,7 @@ window.setupDuelOutcomeActions = function (st, isLivePvP = false) {
   const outEl = document.getElementById('duelOutcomeOverlay');
   if (!rematchBtn || !continueBtn || !exitBtn || !outEl) return;
 
-  const lang = (window.getLang ? window.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
+  const lang = (window.DW_I18N?.getLang?.() || localStorage.getItem('dw_lang') || 'en').toLowerCase();
   const L = (en, pt, es) => (lang.startsWith('pt') ? pt : (lang.startsWith('es') ? es : en));
 
   const hideOutcome = () => {
@@ -3727,7 +3745,8 @@ function isArenaBoardMirrorSafe() {
   const floatingModal = document.getElementById('floatingDuelModal');
   const floatingOpen = floatingModal && !floatingModal.classList.contains('hidden');
   const hasInteractiveDuel = manualState && !manualState.finished && manualState.slot !== 'arena_auto';
-  return !!(farmTab && farmTab.classList.contains('active') && !floatingOpen && !hasInteractiveDuel && !window.LivePvP?.isActive?.());
+  const startingFg = typeof startingManualDuel !== 'undefined' && startingManualDuel;
+  return !!(farmTab && farmTab.classList.contains('active') && !floatingOpen && !hasInteractiveDuel && !startingFg && !duelRunning && !window.LivePvP?.isActive?.());
 }
 
 window.toggleUnifiedArenaAuto = async function () {
@@ -3793,10 +3812,11 @@ async function pollBgArenaAuto() {
   if (bgArenaAutoInFlight) return;
   bgArenaAutoInFlight = true;
   try {
-    const mirror = isArenaBoardMirrorSafe();
-    const shouldIncludeDuel = mirror && (bgArenaAuto.running || !bgArenaAutoInitialized);
+    const mirrorBefore = isArenaBoardMirrorSafe();
+    const shouldIncludeDuel = mirrorBefore && (bgArenaAuto.running || !bgArenaAutoInitialized);
     if (bgArenaAuto.running) startBgArenaAutoPoll();
     const res = await api(shouldIncludeDuel ? '/duels/pve/arena-auto/status?include_duel=1' : '/duels/pve/arena-auto/status');
+    const mirror = isArenaBoardMirrorSafe();
     if (res && res.arena_auto) {
       const wasRunning = !!bgArenaAuto.running;
       const prevCount = bgArenaAutoLastCount;

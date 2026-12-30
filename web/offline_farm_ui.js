@@ -367,5 +367,13 @@
       openModal();
     },
     refresh: () => fetchStatus(false),
+    stop: () => {
+      if (tickTimer) {
+        clearInterval(tickTimer);
+        tickTimer = null;
+      }
+      state = { status: null, fetchedAt: 0, collected: null, autoShownThisLogin: false };
+      closeModal();
+    },
   };
 })();

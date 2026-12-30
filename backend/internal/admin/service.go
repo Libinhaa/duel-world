@@ -1125,11 +1125,11 @@ func (h *Handler) CancelMarketListing(c *fiber.Ctx) error {
 	if _, err := tx.Exec(ctx, `UPDATE market_listings SET status = 'cancelled' WHERE id = $1::uuid`, listingID); err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
 	}
-	// Refund card to seller
+	// Refund card to seller (normal non-foil tradeable bucket)
 	var existingID string
-	err = tx.QueryRow(ctx, `SELECT id::text FROM player_cards WHERE account_id = $1::uuid AND card_id = $2 LIMIT 1 FOR UPDATE`, sellerID, cardID).Scan(&existingID)
+	err = tx.QueryRow(ctx, `SELECT id::text FROM player_cards WHERE account_id = $1::uuid AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE LIMIT 1 FOR UPDATE`, sellerID, cardID).Scan(&existingID)
 	if err == pgx.ErrNoRows {
-		_, err = tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable) VALUES ($1::uuid, $2, $3, TRUE)`, sellerID, cardID, qty)
+		_, err = tx.Exec(ctx, `INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable) VALUES ($1::uuid, $2, $3, 0, TRUE)`, sellerID, cardID, qty)
 	} else if err == nil {
 		_, err = tx.Exec(ctx, `UPDATE player_cards SET quantity = quantity + $1 WHERE id = $2::uuid`, qty, existingID)
 	}

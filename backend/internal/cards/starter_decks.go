@@ -248,14 +248,14 @@ func (s *Service) ClaimStarterDeckByCode(ctx context.Context, accountID, code st
 	for i, cid := range cardIDs {
 		tag, err := tx.Exec(ctx, `
 			UPDATE player_cards SET quantity = quantity + 1
-			WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`, accountID, cid)
+			WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE`, accountID, cid)
 		if err != nil {
 			return nil, err
 		}
 		if tag.RowsAffected() == 0 {
 			if _, err := tx.Exec(ctx, `
-				INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable)
-				VALUES ($1, $2, 1, TRUE)`, accountID, cid); err != nil {
+				INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable)
+				VALUES ($1, $2, 1, 0, TRUE)`, accountID, cid); err != nil {
 				return nil, err
 			}
 		}

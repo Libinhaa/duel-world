@@ -56,15 +56,15 @@ func rollRarityWeightedDuelDrop(ctx context.Context, tx pgx.Tx, zoneTier int) (*
 func grantDroppedCard(ctx context.Context, tx pgx.Tx, accountID string, cardID int64) error {
 	tag, err := tx.Exec(ctx, `
 		UPDATE player_cards SET quantity = quantity + 1
-		WHERE account_id = $1 AND card_id = $2 AND is_tradeable = TRUE`,
+		WHERE account_id = $1 AND card_id = $2 AND foil_level = 0 AND is_tradeable = TRUE`,
 		accountID, cardID)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
 		_, err = tx.Exec(ctx, `
-			INSERT INTO player_cards (account_id, card_id, quantity, is_tradeable)
-			VALUES ($1, $2, 1, TRUE)`,
+			INSERT INTO player_cards (account_id, card_id, quantity, foil_level, is_tradeable)
+			VALUES ($1, $2, 1, 0, TRUE)`,
 			accountID, cardID)
 		return err
 	}
