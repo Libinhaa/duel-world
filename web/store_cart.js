@@ -34,8 +34,13 @@
           if (activeOrder.status === 'delivered') {
             stopPolling();
             if (typeof refreshHUD === 'function') await refreshHUD();
+            window.VIPHub?.loadVIP?.();
+            window.OfflineFarmUI?.refresh?.();
             if (typeof playSFX === 'function') playSFX('victory');
-            toast(L('Payment confirmed & Soul Crystals delivered!', 'Pagamento confirmado e Soul Crystals entregues!', '¡Pago confirmado y cristales entregados!'));
+            const hasDirectVIP = (activeOrder.items || []).some(it => it.item_code === 'vip_30d_direct');
+            toast(hasDirectVIP
+              ? L('👑 30 Days VIP activated & bonus Soul Crystals delivered!', '👑 VIP 30 Dias ativado + Soul Crystals entregues!', '¡👑 VIP 30 Días activado y cristales entregados!')
+              : L('Payment confirmed & Soul Crystals delivered!', 'Pagamento confirmado e Soul Crystals entregues!', '¡Pago confirmado y cristales entregados!'));
           }
           render();
         }
@@ -585,8 +590,13 @@
         const res = await api(`/store/orders/${o.id}/confirm-payment`, 'POST', {});
         activeOrder = res.order;
         if (typeof refreshHUD === 'function') await refreshHUD();
+        window.VIPHub?.loadVIP?.();
+        window.OfflineFarmUI?.refresh?.();
         if (typeof playSFX === 'function') playSFX('victory');
-        toast(L('Payment confirmed & Soul Crystals delivered!', 'Pagamento confirmado e Soul Crystals entregues!', '¡Pago confirmado y cristales entregados!'));
+        const hasDirectVIP = (activeOrder?.items || []).some(it => it.item_code === 'vip_30d_direct');
+        toast(hasDirectVIP
+          ? L('👑 30 Days VIP activated & bonus Soul Crystals delivered!', '👑 VIP 30 Dias ativado + Soul Crystals entregues!', '¡👑 VIP 30 Días activado y cristales entregados!')
+          : L('Payment confirmed & Soul Crystals delivered!', 'Pagamento confirmado e Soul Crystals entregues!', '¡Pago confirmado y cristales entregados!'));
         render();
       } catch (err) { toast(err.message); e.currentTarget.disabled = false; }
     });
@@ -601,8 +611,15 @@
     });
     body.querySelector('#dwOrdRefreshBtn')?.addEventListener('click', async () => {
       try {
+        const prevSt = activeOrder?.status;
         const res = await api(`/store/orders/${o.id}`);
         activeOrder = res.order;
+        if (activeOrder?.status === 'delivered' && prevSt !== 'delivered') {
+          if (typeof refreshHUD === 'function') await refreshHUD();
+          window.VIPHub?.loadVIP?.();
+          window.OfflineFarmUI?.refresh?.();
+          if (typeof playSFX === 'function') playSFX('victory');
+        }
         render();
       } catch (err) { toast(err.message); }
     });

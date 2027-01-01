@@ -3354,11 +3354,11 @@ async function loadStore() {
     const bUSD = document.getElementById('scMktUSD');
     if (bBRL) {
       bBRL.className = scMarketCurrency === 'BRL' ? 'btn-gold sm' : 'btn-ghost sm';
-      bBRL.onclick = () => { scMarketCurrency = 'BRL'; renderBundles(); };
+      bBRL.onclick = () => { scMarketCurrency = 'BRL'; renderBundles(); window.VIPHub?.rerender?.(); };
     }
     if (bUSD) {
       bUSD.className = scMarketCurrency === 'USD' ? 'btn-gold sm' : 'btn-ghost sm';
-      bUSD.onclick = () => { scMarketCurrency = 'USD'; renderBundles(); };
+      bUSD.onclick = () => { scMarketCurrency = 'USD'; renderBundles(); window.VIPHub?.rerender?.(); };
     }
     const bBox = document.getElementById('scBundlesList');
     if (!bBox) return;
@@ -3461,7 +3461,7 @@ function syncDailyBonusBtn() {
     if (icon) icon.textContent = '🎁';
     if (badge) badge.textContent = L('FREE', 'GRÁTIS', 'GRATIS');
     if (kicker) kicker.textContent = L('DAILY BONUS', 'BÔNUS DIÁRIO', 'BONO DIARIO');
-    if (reward) reward.textContent = '+15 💎 Soul Crystals';
+    if (reward) reward.textContent = '+5 💎 Soul Crystals';
   }
 }
 window.syncDailyBonusBtn = syncDailyBonusBtn;

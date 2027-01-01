@@ -23,6 +23,9 @@ type CheckoutRequest struct {
 }
 
 func findBundleByCode(code string) *SCBundle {
+	if code == DirectVIPBundle.Code {
+		return &DirectVIPBundle
+	}
 	for i := range CatalogBundles {
 		if CatalogBundles[i].Code == code {
 			return &CatalogBundles[i]
@@ -222,6 +225,11 @@ func (h *Handler) StripeWebhook(c *fiber.Ctx) error {
 				INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason, stripe_payment_id)
 				VALUES ($1, $2, $3, $4, $5)`, accountID, totalSC, bal, "bundle_"+bundle.Code, payRef); err != nil {
 				return fiber.NewError(fiber.StatusInternalServerError, "failed to record Soul Crystal transaction")
+			}
+			if bundle.VIPDays > 0 {
+				if err := h.svc.grantVIPDaysTx(c.Context(), tx, accountID, bundle.VIPDays); err != nil {
+					return fiber.NewError(fiber.StatusInternalServerError, "failed to grant VIP days")
+				}
 			}
 			fulfilled = true
 		}

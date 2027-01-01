@@ -1,5 +1,15 @@
 [
   {
+    "date": "2027-01-01",
+    "items": [
+      "Rebalanced daily free Soul Crystal bonus to +5 SC/day (150 SC/month = 3 premium boosters/month for F2P) to preserve long-term currency value",
+      "Upgraded Daily VIP Check-in to +250 DP, +75 Card Dust, and +5 SC/day and added the 2% vs 5% Market Sale Tax row to the VIP perks table",
+      "Introduced Hybrid VIP Membership: added direct real-money 30-Day VIP Pass + 150 Bonus SC (R$ 24,90 / $4.99 via Pix, Card, or PayPal) alongside calibrated wallet SC passes (200 / 550 / 1,350 SC)"
+    ],
+    "title": "Hybrid VIP Membership & Soul Crystal Economy Rebalance",
+    "version": "20270101a"
+  },
+  {
     "date": "2026-12-30",
     "items": [
       "Compressed 9 oversized background, banner, and icon JPEGs from 6.2 MB down to 920 KB (-85%) and removed 838 KB orphan asset for dramatically faster initial loads",

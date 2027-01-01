@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/gofiber/fiber/v2"
+	"github.com/jackc/pgx/v5"
 )
 
 type VIPTierInfo struct {
@@ -64,10 +65,16 @@ type VIPPassOffer struct {
 }
 
 var VIPPasses = []VIPPassOffer{
-	{Code: "vip_7d", Name: "VIP 7 Days", DurationDay: 7, CostSC: 150, Level: 3, Badge: "Starter", DiscountPct: 0},
-	{Code: "vip_30d", Name: "VIP 30 Days", DurationDay: 30, CostSC: 450, Level: 3, Badge: "Popular • -25%", DiscountPct: 25},
-	{Code: "vip_90d", Name: "VIP 90 Days", DurationDay: 90, CostSC: 1100, Level: 3, Badge: "Best Value • -43%", DiscountPct: 43},
+	{Code: "vip_7d", Name: "VIP 7 Days", DurationDay: 7, CostSC: 200, Level: 3, Badge: "Starter", DiscountPct: 0},
+	{Code: "vip_30d", Name: "VIP 30 Days", DurationDay: 30, CostSC: 550, Level: 3, Badge: "Popular • -36%", DiscountPct: 36},
+	{Code: "vip_90d", Name: "VIP 90 Days", DurationDay: 90, CostSC: 1350, Level: 3, Badge: "Best Value • -48%", DiscountPct: 48},
 }
+
+const (
+	VIPDailyRewardDP   = int64(250)
+	VIPDailyRewardSC   = 5
+	VIPDailyRewardDust = int64(75)
+)
 
 type VIPStatus struct {
 	VIPLevel           int            `json:"vip_level"`
@@ -91,6 +98,7 @@ type VIPStatus struct {
 	AutoCollect        bool           `json:"auto_collect"`
 	LoopSpeedMs        int            `json:"loop_speed_ms"`
 	CanDailyClaim      bool           `json:"can_daily_claim"`
+	DirectOffer        *SCBundle      `json:"direct_offer,omitempty"`
 	Passes             []VIPPassOffer `json:"passes"`
 	Tiers              []VIPTierInfo  `json:"tiers"`
 }
@@ -146,9 +154,36 @@ func (s *Service) GetVIPStatus(ctx context.Context, accountID string) (*VIPStatu
 		AutoCollect:        autoCol && tier.AutoCollectIdle,
 		LoopSpeedMs:        0,
 		CanDailyClaim:      canClaim,
+		DirectOffer:        &DirectVIPBundle,
 		Passes:             VIPPasses,
 		Tiers:              VIPTiers,
 	}, nil
+}
+
+// grantVIPDaysTx extends a player's active VIP membership by days and upgrades any active farm session inside tx.
+func (s *Service) grantVIPDaysTx(ctx context.Context, tx pgx.Tx, accountID string, days int) error {
+	if days <= 0 {
+		return nil
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO player_vip (account_id) VALUES ($1) ON CONFLICT DO NOTHING`, accountID); err != nil {
+		return err
+	}
+	tier := ActiveVIPTierInfo
+	if _, err := tx.Exec(ctx, `
+		UPDATE player_vip
+		SET vip_level = GREATEST(vip_level, $1),
+		    vip_expires_at = GREATEST(NOW(), COALESCE(vip_expires_at, NOW())) + make_interval(days => $2),
+		    updated_at = NOW()
+		WHERE account_id = $3`, tier.Level, days, accountID); err != nil {
+		return err
+	}
+	_, err := tx.Exec(ctx, `
+		UPDATE player_farm_sessions
+		SET offline_cap_hours = GREATEST(offline_cap_hours, $1),
+		    speed_multiplier = GREATEST(speed_multiplier, $2)
+		WHERE account_id = $3 AND is_active = TRUE`,
+		tier.OfflineCapHours, tier.FarmSpeedMult, accountID)
+	return err
 }
 
 // ActivateVIPPass purchases or extends a time-based VIP subscription using Soul Crystals.
@@ -178,24 +213,7 @@ func (s *Service) ActivateVIPPass(ctx context.Context, accountID, passCode strin
 		return nil, 0, fmt.Errorf("insufficient Soul Crystals (need %d SC)", offer.CostSC)
 	}
 
-	if _, err := tx.Exec(ctx, `INSERT INTO player_vip (account_id) VALUES ($1) ON CONFLICT DO NOTHING`, accountID); err != nil {
-		return nil, 0, err
-	}
-	if _, err := tx.Exec(ctx, `
-		UPDATE player_vip
-		SET vip_level = GREATEST(vip_level, $1),
-		    vip_expires_at = GREATEST(NOW(), COALESCE(vip_expires_at, NOW())) + make_interval(days => $2),
-		    updated_at = NOW()
-		WHERE account_id = $3`, offer.Level, offer.DurationDay, accountID); err != nil {
-		return nil, 0, err
-	}
-	tier := ActiveVIPTierInfo
-	if _, err := tx.Exec(ctx, `
-		UPDATE player_farm_sessions
-		SET offline_cap_hours = GREATEST(offline_cap_hours, $1),
-		    speed_multiplier = GREATEST(speed_multiplier, $2)
-		WHERE account_id = $3 AND is_active = TRUE`,
-		tier.OfflineCapHours, tier.FarmSpeedMult, accountID); err != nil {
+	if err := s.grantVIPDaysTx(ctx, tx, accountID, offer.DurationDay); err != nil {
 		return nil, 0, err
 	}
 	if _, err := tx.Exec(ctx, `
@@ -236,9 +254,9 @@ func (s *Service) ClaimDailyVIP(ctx context.Context, accountID string) (*VIPStat
 	}
 
 	const (
-		dpReward   = int64(150)
-		scReward   = 10
-		dustReward = int64(50)
+		dpReward   = VIPDailyRewardDP
+		scReward   = VIPDailyRewardSC
+		dustReward = VIPDailyRewardDust
 	)
 
 	if _, err := tx.Exec(ctx, `
@@ -313,5 +331,5 @@ func (h *Handler) ClaimDailyVIP(c *fiber.Ctx) error {
 	if err != nil {
 		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
-	return c.JSON(fiber.Map{"vip": st, "dp_awarded": dp, "sc_awarded": sc, "vip_points_awarded": 25})
+	return c.JSON(fiber.Map{"vip": st, "dp_awarded": dp, "sc_awarded": sc, "dust_awarded": VIPDailyRewardDust, "vip_points_awarded": 25})
 }

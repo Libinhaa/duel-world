@@ -834,8 +834,8 @@
       es: '¡Límite offline alcanzado — recoge las recompensas ahora!',
     },
     'Daily +25 VIP Pts & Daily +15 SC check-in ready!': {
-      'pt-BR': 'Check-in diário de +25 Pts VIP e +15 SC pronto!',
-      es: '¡Recompensa diaria de +25 Pts VIP y +15 SC lista!',
+      'pt-BR': 'Check-in diário VIP e Bônus Diário de +5 SC prontos!',
+      es: '¡Recompensa diaria VIP y Bono Diario de +5 SC listos!',
     },
     '🔔 Floating content notifications enabled.': {
       'pt-BR': '🔔 Notificações flutuantes ativadas.',

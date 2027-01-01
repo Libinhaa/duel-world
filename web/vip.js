@@ -4,7 +4,10 @@
   const getLang = () => (window.DW_I18N ? window.DW_I18N.getLang() : localStorage.getItem('dw_lang') || 'en').toLowerCase();
   const L = (en, pt, es) => (getLang().startsWith('pt') ? pt : (getLang().startsWith('es') ? es : en));
 
+  let lastVIP = null;
+
   function renderVIPCenter(v) {
+    lastVIP = v;
     const hudBtn = $('hudVipBtn');
     if (hudBtn) {
       hudBtn.innerHTML = `<img src="assets/ui/tb-vip.png?v=20261225p" class="tb-emblem-sm" alt="" /><span>VIP</span>`;
@@ -47,7 +50,8 @@
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('AUTO BG Speed', 'Velocidade AUTO BG', 'Velocidad AUTO BG')}</td><td style="text-align:center;" class="muted">850ms</td><td style="text-align:center;color:#4ade80;font-weight:700;">500ms</td></tr>
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('DP & XP Bonus', 'Bônus de DP e XP', 'Bono de DP y XP')}</td><td style="text-align:center;" class="muted">+0%</td><td style="text-align:center;color:#4ade80;font-weight:700;">+30% DP • +35% XP</td></tr>
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('Card Drop & Boost Discount', 'Drop & Desconto em Boosts', 'Drop y Descuento Boosts')}</td><td style="text-align:center;" class="muted">—</td><td style="text-align:center;color:#4ade80;font-weight:700;">+20% Drop • -20% SC</td></tr>
-              <tr><td style="padding:5px 4px;">${L('Daily VIP Gift', 'Resgate Diário VIP', 'Regalo Diario VIP')}</td><td style="text-align:center;" class="muted">—</td><td style="text-align:center;color:var(--gold-bright);font-weight:700;">150 DP • 10 SC • 50 Dust</td></tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('Player Market Sale Tax', 'Taxa de Venda no Mercado', 'Impuesto de Venta Mercado')}</td><td style="text-align:center;" class="muted">5%</td><td style="text-align:center;color:#4ade80;font-weight:700;">2%</td></tr>
+              <tr><td style="padding:5px 4px;">${L('Daily VIP Gift', 'Resgate Diário VIP', 'Regalo Diario VIP')}</td><td style="text-align:center;" class="muted">—</td><td style="text-align:center;color:var(--gold-bright);font-weight:700;">250 DP • 5 SC • 75 Dust</td></tr>
             </tbody>
           </table>
         </div>
@@ -67,15 +71,73 @@
     const grid = $('vipTiersGrid');
     if (grid) {
       grid.innerHTML = '';
+
+      // 1. Featured Direct Real-Money Hybrid Offer (30 Days VIP + 150 Bonus SC)
+      const direct = v.direct_offer || {
+        code: 'vip_30d_direct',
+        name: 'Passe VIP 30 Dias + 150 SC Bônus',
+        vip_days: 30,
+        bonus_sc: 150,
+        price_brl_cents: 2490,
+        price_usd_cents: 499,
+      };
+      const cur = (typeof scMarketCurrency !== 'undefined' && scMarketCurrency)
+        ? scMarketCurrency
+        : (getLang().startsWith('pt') ? 'BRL' : 'USD');
+      const isBR = cur === 'BRL';
+      const directPriceTxt = isBR
+        ? `R$ ${((direct.price_brl_cents || 2490) / 100).toFixed(2).replace('.', ',')}`
+        : `$${((direct.price_usd_cents || 499) / 100).toFixed(2)}`;
+      const directCard = document.createElement('div');
+      directCard.className = 'vip-tier-card current';
+      directCard.style.cssText = 'border:1.5px solid #f4d27a;background:linear-gradient(155deg,rgba(244,210,122,0.18),rgba(14,12,8,0.97) 64%);box-shadow:0 10px 28px rgba(0,0,0,0.5),0 0 18px rgba(244,210,122,0.18);';
+      directCard.innerHTML = `
+        <div class="row-between" style="gap:6px;flex-wrap:wrap;">
+          <strong class="cinzel" style="color:var(--gold-bright);">👑 ${L('30 Days VIP + 150 SC', 'VIP 30 Dias + 150 SC', 'VIP 30 Días + 150 SC')}</strong>
+          <span class="pve-pill hot">${L('DIRECT • +150 SC BONUS', 'DIRETO • +150 SC BÔNUS', 'DIRECTO • +150 SC')}</span>
+        </div>
+        <div class="muted" style="font-size:0.78rem;margin:8px 0;">
+          ${L(
+            `Instant 30 VIP days + <strong style="color:#4ade80;">150 Bonus SC</strong> (${isBR ? 'Pix • Card' : 'Card • PayPal'})`,
+            `30 dias de VIP na hora + <strong style="color:#4ade80;">150 SC de Bônus</strong> (${isBR ? 'Pix • Cartão' : 'Card • PayPal'})`,
+            `30 días VIP al instante + <strong style="color:#4ade80;">150 SC de Bono</strong>`
+          )}
+        </div>
+        <div class="row-between" style="margin-top:10px;gap:6px;">
+          <button type="button" class="btn-ghost sm vip-direct-cart-btn" title="${L('Add to cart', 'Adicionar ao carrinho', 'Añadir al carrito')}">🛒 +</button>
+          <button type="button" class="btn-gold full sm vip-direct-buy-btn">💳 ${directPriceTxt}</button>
+        </div>
+      `;
+      const directItemPayload = () => ({
+        item_type: 'sc_bundle',
+        item_code: direct.code || 'vip_30d_direct',
+        item_name: L('30 Days VIP Pass + 150 Bonus SC', 'Passe VIP 30 Dias + 150 SC Bônus', 'Pase VIP 30 Días + 150 SC'),
+        icon: '👑',
+        quantity: 1,
+        price_brl_cents: direct.price_brl_cents || 2490,
+        price_usd_cents: direct.price_usd_cents || 499,
+      });
+      directCard.querySelector('.vip-direct-cart-btn').onclick = () => {
+        window.DWStoreCart?.addItem?.(directItemPayload());
+      };
+      directCard.querySelector('.vip-direct-buy-btn').onclick = () => {
+        if (window.DWStoreCart?.addItem && window.DWStoreCart?.open) {
+          window.DWStoreCart.addItem(directItemPayload());
+          window.DWStoreCart.open('cart');
+        }
+      };
+      grid.appendChild(directCard);
+
+      // 2. Wallet Soul Crystal Options (7d / 30d / 90d)
       const passes = v.passes || [
-        { code: 'vip_7d', name: 'VIP 7 Days', duration_days: 7, cost_sc: 150, badge: 'Starter' },
-        { code: 'vip_30d', name: 'VIP 30 Days', duration_days: 30, cost_sc: 450, badge: 'Popular • -25%' },
-        { code: 'vip_90d', name: 'VIP 90 Days', duration_days: 90, cost_sc: 1100, badge: 'Best Value • -43%' },
+        { code: 'vip_7d', name: 'VIP 7 Days', duration_days: 7, cost_sc: 200, badge: 'Starter' },
+        { code: 'vip_30d', name: 'VIP 30 Days', duration_days: 30, cost_sc: 550, badge: 'Popular • -36%' },
+        { code: 'vip_90d', name: 'VIP 90 Days', duration_days: 90, cost_sc: 1350, badge: 'Best Value • -48%' },
       ];
       passes.forEach(p => {
         const perDay = (p.cost_sc / p.duration_days).toFixed(1);
         const div = document.createElement('div');
-        div.className = `vip-tier-card ${p.code === 'vip_30d' ? 'current' : 'unlocked'}`;
+        div.className = 'vip-tier-card unlocked';
         const label = L(`${p.duration_days} Days VIP`, `${p.duration_days} Dias VIP`, `${p.duration_days} Días VIP`);
         div.innerHTML = `
           <div class="row-between">
@@ -133,15 +195,16 @@
     try {
       const r = await api('/vip/daily-claim', 'POST', {});
       playSFX('victory');
+      const dustAmt = r.dust_awarded || 75;
       toast(L(
-        `🎁 VIP Gift: +${r.dp_awarded} DP, +${r.sc_awarded} SC & +50 Dust!`,
-        `🎁 Presente VIP: +${r.dp_awarded} DP, +${r.sc_awarded} SC e +50 Dust!`,
-        `🎁 Regalo VIP: +${r.dp_awarded} DP, +${r.sc_awarded} SC y +50 Dust!`
+        `🎁 VIP Gift: +${r.dp_awarded} DP, +${r.sc_awarded} SC & +${dustAmt} Dust!`,
+        `🎁 Presente VIP: +${r.dp_awarded} DP, +${r.sc_awarded} SC e +${dustAmt} Dust!`,
+        `🎁 Regalo VIP: +${r.dp_awarded} DP, +${r.sc_awarded} SC y +${dustAmt} Dust!`
       ));
       renderVIPCenter(r.vip);
       refreshHUD();
     } catch (e) { playSFX('error'); toast(e.message); }
   });
 
-  window.VIPHub = { loadVIP, renderVIPCenter };
+  window.VIPHub = { loadVIP, renderVIPCenter, rerender: () => { if (lastVIP) renderVIPCenter(lastVIP); } };
 })();

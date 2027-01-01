@@ -14,6 +14,8 @@ func (h *Handler) GetCatalog(c *fiber.Ctx) error {
 	return c.JSON(fiber.Map{
 		"pay_to_fast_items": CatalogItems,
 		"sc_bundles":        CatalogBundles,
+		"vip_direct_offer":  DirectVIPBundle,
+		"daily_bonus_sc":    DailyFreeBonusSC,
 		"duel_pass_tiers": []fiber.Map{
 			{"tier": "gold", "price_usd_cents": 999, "bonus_sc": 500},
 			{"tier": "shadow", "price_usd_cents": 1999, "bonus_sc": 1000},

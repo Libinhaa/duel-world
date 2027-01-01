@@ -8,7 +8,10 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
-const currentSeason = 1
+const (
+	currentSeason    = 1
+	DailyFreeBonusSC = 5
+)
 
 var CatalogItems = []StoreItem{
 	// Boosts & Time (Idle Essentials)
@@ -57,6 +60,14 @@ var CatalogBundles = []SCBundle{
 	},
 }
 
+// DirectVIPBundle is the hybrid real-money 30-day VIP pass with an instant +150 SC bonus.
+var DirectVIPBundle = SCBundle{
+	Code: "vip_30d_direct", Name: "Passe VIP 30 Dias + 150 SC Bônus",
+	SoulCrystals: 0, BonusSC: 150, VIPDays: 30,
+	PriceUSDCents: 499, PriceBRLCents: 2490,
+	PaymentMethodsBR: []string{"Pix", "Cartão"}, PaymentMethodsIntl: []string{"Card", "PayPal"},
+}
+
 type Service struct {
 	db *pgxpool.Pool
 }
@@ -66,7 +77,7 @@ func NewService(db *pgxpool.Pool) *Service {
 }
 
 func (s *Service) ClaimDailyBonus(ctx context.Context, accountID string) (int, int, error) {
-	const bonus = 15
+	const bonus = DailyFreeBonusSC
 	tx, err := s.db.Begin(ctx)
 	if err != nil {
 		return 0, 0, err

@@ -17,6 +17,7 @@ type SCBundle struct {
 	Name               string   `json:"name"`
 	SoulCrystals       int      `json:"soul_crystals"`
 	BonusSC            int      `json:"bonus_sc"`
+	VIPDays            int      `json:"vip_days,omitempty"`
 	PriceUSDCents      int64    `json:"price_usd_cents"`
 	PriceBRLCents      int64    `json:"price_brl_cents"`
 	PaymentMethodsBR   []string `json:"payment_methods_br"`

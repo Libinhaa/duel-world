@@ -125,14 +125,20 @@ func (s *Service) fulfillRealMoneyOrder(ctx context.Context, orderID, provider, 
 	itemRows.Close()
 
 	totalSCGranted := 0
+	totalVIPDays := 0
 	for _, x := range items {
 		b := findBundleByCode(x.code)
 		if b == nil {
 			return nil, 0, fmt.Errorf("bundle %s no longer in catalog", x.code)
 		}
 		grant := (b.SoulCrystals + b.BonusSC) * x.qty
+		vipDays := b.VIPDays * x.qty
 		totalSCGranted += grant
+		totalVIPDays += vipDays
 		summary := fmt.Sprintf("+%d SC delivered (%dx %s)", grant, x.qty, b.Name)
+		if vipDays > 0 {
+			summary = fmt.Sprintf("👑 +%dd VIP + %d SC delivered (%dx %s)", vipDays, grant, x.qty, b.Name)
+		}
 		if _, err := tx.Exec(ctx, `
 			UPDATE store_order_items SET delivered = TRUE, delivery_summary = $1 WHERE id = $2::uuid`,
 			summary, x.id); err != nil {
@@ -141,16 +147,26 @@ func (s *Service) fulfillRealMoneyOrder(ctx context.Context, orderID, provider, 
 	}
 
 	var bal int
-	if err := tx.QueryRow(ctx, `
-		UPDATE account_wallets SET soul_crystals = soul_crystals + $1, updated_at = NOW()
-		WHERE account_id = $2::uuid RETURNING soul_crystals`, totalSCGranted, accountID,
-	).Scan(&bal); err != nil {
-		return nil, 0, err
+	if totalSCGranted > 0 {
+		if err := tx.QueryRow(ctx, `
+			UPDATE account_wallets SET soul_crystals = soul_crystals + $1, updated_at = NOW()
+			WHERE account_id = $2::uuid RETURNING soul_crystals`, totalSCGranted, accountID,
+		).Scan(&bal); err != nil {
+			return nil, 0, err
+		}
+		if _, err := tx.Exec(ctx, `
+			INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason, stripe_payment_id)
+			VALUES ($1::uuid, $2, $3, $4, $5)`, accountID, totalSCGranted, bal, "order_"+orderNum, payRef); err != nil {
+			return nil, 0, err
+		}
+	} else {
+		_ = tx.QueryRow(ctx, `SELECT soul_crystals FROM account_wallets WHERE account_id = $1::uuid`, accountID).Scan(&bal)
 	}
-	if _, err := tx.Exec(ctx, `
-		INSERT INTO soul_crystal_transactions (account_id, amount, balance_after, reason, stripe_payment_id)
-		VALUES ($1::uuid, $2, $3, $4, $5)`, accountID, totalSCGranted, bal, "order_"+orderNum, payRef); err != nil {
-		return nil, 0, err
+
+	if totalVIPDays > 0 {
+		if err := s.grantVIPDaysTx(ctx, tx, accountID, totalVIPDays); err != nil {
+			return nil, 0, err
+		}
 	}
 
 	if _, err := tx.Exec(ctx, `
@@ -160,8 +176,11 @@ func (s *Service) fulfillRealMoneyOrder(ctx context.Context, orderID, provider, 
 		WHERE id = $3::uuid`, provider, payRef, orderID); err != nil {
 		return nil, 0, err
 	}
-	if err := s.logOrderEvent(ctx, tx, orderID, "delivered",
-		fmt.Sprintf("Delivered +%d Soul Crystals to your wallet.", totalSCGranted)); err != nil {
+	deliveredMsg := fmt.Sprintf("Delivered +%d Soul Crystals to your wallet.", totalSCGranted)
+	if totalVIPDays > 0 {
+		deliveredMsg = fmt.Sprintf("Activated +%d VIP day(s) and delivered +%d bonus Soul Crystals.", totalVIPDays, totalSCGranted)
+	}
+	if err := s.logOrderEvent(ctx, tx, orderID, "delivered", deliveredMsg); err != nil {
 		return nil, 0, err
 	}
 	if err := tx.Commit(ctx); err != nil {
