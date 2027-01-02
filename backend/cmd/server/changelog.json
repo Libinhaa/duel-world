@@ -2,6 +2,15 @@
   {
     "date": "2027-01-02",
     "items": [
+      "Fixed the Arena docked Card Inspector (#duelCardPreview.arena-docked) staying stuck visible across tabs due to display:grid !important overriding .hidden",
+      "Added automatic preview dismissal whenever the hovered card element is hidden, re-rendered, or switched out of view"
+    ],
+    "title": "Hotfix: Card Hover Inspector Dismissal Across Tabs",
+    "version": "20270102d"
+  },
+  {
+    "date": "2027-01-02",
+    "items": [
       "Retired the Offline Farm system and removed all references across the HUD top bar (hourglass button), tabs, modals, timers, tutorial, backpack, VIP perks table, and store catalog",
       "Replaced retired offline store boosts with active Duel XP Boosters (24h & 7-Day +50% Duelist XP) and converted the daily farm quest into Win a Duel Today"
     ],

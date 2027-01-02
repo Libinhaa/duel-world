@@ -1,6 +1,6 @@
-# Duel World — Documento Mestre do Projeto (Atualizado até `v20270102c`)
+# Duel World — Documento Mestre do Projeto (Atualizado até `v20270102d`)
 
-> **Versão atual:** `v20270102c`
+> **Versão atual:** `v20270102d`
 > **Repositório:** `https://github.com/Libinhaa/duel-world` (`main`)
 > **Produção (Render — 24/7 `0.5c-512mb`):** `https://duelworld-api.onrender.com`
 > **Render Service ID:** `srv-dcc5lvvavr4c738653p0`

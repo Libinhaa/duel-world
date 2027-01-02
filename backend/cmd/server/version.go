@@ -9,7 +9,7 @@ import (
 )
 
 const (
-	appVersion   = "20270102c"
+	appVersion   = "20270102d"
 	appBuildDate = "2027-01-02"
 )
 

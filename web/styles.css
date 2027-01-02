@@ -5458,7 +5458,10 @@ header.top-bar,
 }
 
 /* ---------- MIDDLE-LEFT DOCKED 2-COLUMN CARD INSPECTOR (YGOIDLE #cardPanel) ---------- */
-.duel-card-preview.arena-docked {
+.duel-card-preview.hidden {
+  display: none !important;
+}
+.duel-card-preview.arena-docked:not(.hidden) {
   width: 344px !important;
   display: grid !important;
   grid-template-columns: 104px minmax(0, 1fr);

@@ -320,10 +320,14 @@ function dmParseDrop(e) {
 function dmBindTilePreview(grid) {
   grid.addEventListener('mouseover', (e) => {
     const t = e.target.closest('.dm-tile');
-    if (!t || t === grid._hoverTile) return;
+    if (!t) {
+      if (grid._hoverTile) { grid._hoverTile = null; hideDuelCardPreview(); }
+      return;
+    }
+    if (t === grid._hoverTile) return;
     grid._hoverTile = t;
     const c = DM.info.get(parseInt(t.dataset.id, 10));
-    if (c) showDuelCardPreview(c);
+    if (c) showDuelCardPreview(c, t);
   });
   grid.addEventListener('mouseleave', () => { grid._hoverTile = null; hideDuelCardPreview(); });
 }

@@ -905,6 +905,7 @@ document.getElementById('holoField')?.addEventListener('wheel', (e) => {
 }, { passive: false });
 
 let currentPreviewCard = null;
+let currentPreviewAnchor = null;
 let currentModalCard = null;
 const cardI18nCache = new Map();
 const cardI18nInflight = new Set();
@@ -1019,6 +1020,7 @@ function showDuelCardPreview(card, anchorEl = null) {
   const box = document.getElementById('duelCardPreview');
   if (!box || !card) return;
   currentPreviewCard = card;
+  currentPreviewAnchor = anchorEl || null;
   hydrateCardFromI18nCache(card);
   document.getElementById('previewCardImg').src = card.image_url || card.image_url_small || 'assets/card-back.jpg?v=ygo';
   document.getElementById('previewCardName').textContent = card.name || 'Card';
@@ -1047,8 +1049,22 @@ function showDuelCardPreview(card, anchorEl = null) {
 
 function hideDuelCardPreview() {
   currentPreviewCard = null;
-  document.getElementById('duelCardPreview')?.classList.add('hidden');
+  currentPreviewAnchor = null;
+  const box = document.getElementById('duelCardPreview');
+  if (box) {
+    box.classList.add('hidden');
+    box.classList.remove('arena-docked');
+  }
 }
+
+document.addEventListener('pointermove', () => {
+  if (!currentPreviewCard) return;
+  if (currentPreviewAnchor && (!currentPreviewAnchor.isConnected || currentPreviewAnchor.getClientRects().length === 0)) {
+    hideDuelCardPreview();
+  }
+}, { passive: true });
+window.addEventListener('blur', hideDuelCardPreview);
+document.addEventListener('visibilitychange', () => { if (document.hidden) hideDuelCardPreview(); });
 
 function bindCardZoom(el, card, zoomBtnEl) {
   if (!el || !card) return;
@@ -2079,7 +2095,11 @@ window.addEventListener('dw:langchange', () => {
   }
   const prevBox = document.getElementById('duelCardPreview');
   if (currentPreviewCard && prevBox && !prevBox.classList.contains('hidden')) {
-    showDuelCardPreview(currentPreviewCard);
+    if (currentPreviewAnchor && (!currentPreviewAnchor.isConnected || currentPreviewAnchor.getClientRects().length === 0)) {
+      hideDuelCardPreview();
+    } else {
+      showDuelCardPreview(currentPreviewCard, currentPreviewAnchor);
+    }
   }
 });
 document.getElementById('closeModalBtn').onclick = () => document.getElementById('cardModal').classList.add('hidden');
