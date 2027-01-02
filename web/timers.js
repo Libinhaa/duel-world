@@ -117,50 +117,28 @@
     const dailyResetSec = secsUntilNextUTCMidnight();
     const weeklyResetSec = secsUntilNextMondayUTC();
 
-    // 1. Farm Offline (Arena)
-    let farmReady = false;
-    let farmPill = 'ATIVO';
-    let farmDetail = 'Acumulando recompensas automaticamente na Arena';
-    if (state.farmActive && state.farmStart) {
-      const elapsedSec = Math.max(0, Math.floor((Date.now() - state.farmStart.getTime()) / 1000));
-      const capSec = (state.farmCapHrs || 12) * 3600;
-      const remSec = Math.max(0, capSec - elapsedSec);
-      if (remSec === 0) {
-        farmReady = true;
-        farmPill = 'CHEIO!';
-        farmDetail = 'Limite offline atingido — colete suas recompensas agora!';
-      } else if (elapsedSec >= 1800) {
-        farmReady = true;
-        farmPill = 'PRONTO';
-        farmDetail = `Recompensas prontas • Limite em ${fmtHMS(remSec)}`;
-      } else {
-        farmPill = fmtHMS(1800 - elapsedSec);
-        farmDetail = `Coletando • Disponível em ${fmtHMS(1800 - elapsedSec)} (Cap: ${fmtHMS(remSec)})`;
-      }
-    }
-
-    // 2. Missões Diárias
+    // 1. Missões Diárias
     const mReady = state.missionsReady > 0;
     const mPill = mReady ? `PRONTO (${state.missionsReady})` : fmtHMS(dailyResetSec);
     const mDetail = mReady
       ? `${state.missionsReady} recompensa(s) de missão pronta(s) para resgatar!`
       : `Reseta em ${fmtHMS(dailyResetSec)}`;
 
-    // 3. Raid do Chefe das Sombras
+    // 2. Raid do Chefe das Sombras
     const rReady = state.raidKeys > 0;
     const rPill = rReady ? `${state.raidKeys}/3 PRONTO` : fmtHMS(dailyResetSec);
     const rDetail = rReady
       ? `${state.raidKeys}/3 Chaves de Raid diárias disponíveis`
       : `Chaves recarregam em ${fmtHMS(dailyResetSec)}`;
 
-    // 4. Torre do Milênio
+    // 3. Torre do Milênio
     const tReady = state.towerLP > 0 && state.towerFloor <= 50;
     const tPill = tReady ? `F${state.towerFloor}` : fmtHMS(weeklyResetSec);
     const tDetail = tReady
       ? `Andar ${state.towerFloor}/50 disponível (${state.towerLP} LP) • Reset em ${fmtHMS(weeklyResetSec)}`
       : `Reset semanal em ${fmtHMS(weeklyResetSec)}`;
 
-    // 5. Bônus Diário da Loja
+    // 4. Bônus Diário da Loja
     const sReady = state.vipDailyReady;
     const sPill = sReady ? 'PRONTO' : fmtHMS(dailyResetSec);
     const sDetail = sReady
@@ -168,7 +146,6 @@
       : `Próximo bônus diário em ${fmtHMS(dailyResetSec)}`;
 
     return [
-      { key: 'farm', tab: 'farm', icon: '⏳', name: 'Farm Offline (Arena)', pill: farmPill, detail: farmDetail, ready: farmReady },
       { key: 'missions', tab: 'missions', icon: '📋', name: 'Missões Diárias', pill: mPill, detail: mDetail, ready: mReady },
       { key: 'raid', tab: 'raid', icon: '👹', name: 'Raid das Sombras', pill: rPill, detail: rDetail, ready: rReady },
       { key: 'tower', tab: 'tower', icon: '🗼', name: 'Torre do Milênio', pill: tPill, detail: tDetail, ready: tReady },
@@ -201,20 +178,13 @@
 
   async function syncFromServer(allowNotify = false) {
     if (!token) return;
-    const [hudRes, questRes, raidRes, towerRes, vipRes] = await Promise.allSettled([
-      api('/me/hud'),
+    const [questRes, raidRes, towerRes, vipRes] = await Promise.allSettled([
       api('/quests/daily'),
       api('/pve/raid'),
       api('/pve/tower'),
       api('/vip/status'),
     ]);
 
-    if (hudRes.status === 'fulfilled' && hudRes.value) {
-      const h = hudRes.value;
-      state.farmActive = !!(h.active_farm_zone && h.farm_last_collected);
-      state.farmStart = h.farm_last_collected ? new Date(h.farm_last_collected) : null;
-      state.farmCapHrs = h.farm_offline_cap_hours || 12;
-    }
     if (questRes.status === 'fulfilled' && questRes.value?.quests) {
       state.missionsReady = questRes.value.quests.filter(q => !q.completed && q.progress >= q.target).length;
     }

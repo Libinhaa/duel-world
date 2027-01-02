@@ -8,35 +8,31 @@ import (
 )
 
 type HUDSnapshot struct {
-	AccountID         string     `json:"account_id"`
-	DuelistID         int64      `json:"duelist_id"`
-	Username          string     `json:"username"`
-	IsAlt             bool       `json:"is_alt"`
-	DuelistLevel      int        `json:"duelist_level"`
-	DuelistXP         int64      `json:"duelist_xp"`
-	XPToNextLevel     int64      `json:"xp_to_next_level"`
-	RankTier          string     `json:"rank_tier"`
-	RankDivision      int        `json:"rank_division"`
-	RankPoints        int        `json:"rank_points"`
-	TotalWins         int64      `json:"total_wins"`
-	TotalLosses       int64      `json:"total_losses"`
-	DuelPoints        int64      `json:"duel_points"`
-	SoulCrystals      int64      `json:"soul_crystals"`
-	CardDust          int64      `json:"card_dust"`
-	ShadowEssence     int64      `json:"shadow_essence"`
-	ActiveFarmZone    string     `json:"active_farm_zone"`
-	ActiveFarmSpeed   float64    `json:"active_farm_speed"`
-	FarmLastCollected *time.Time `json:"farm_last_collected,omitempty"`
-	FarmOfflineCapHrs int        `json:"farm_offline_cap_hours"`
-	ActiveDeckName    string     `json:"active_deck_name"`
-	ActiveDeckStrat   string     `json:"active_deck_strategy"`
-	GuildTag          string     `json:"guild_tag"`
-	GuildName         string     `json:"guild_name"`
-	DuelPassTier       string     `json:"duel_pass_tier"`
-	VIPLevel           int        `json:"vip_level"`
-	VIPAutoFarmEnabled bool       `json:"vip_autofarm_enabled"`
-	QuestsReadyCount   int        `json:"quests_ready_count"`
-	TotalCardsOwned    int        `json:"total_cards_owned"`
+	AccountID        string     `json:"account_id"`
+	DuelistID        int64      `json:"duelist_id"`
+	Username         string     `json:"username"`
+	IsAlt            bool       `json:"is_alt"`
+	DuelistLevel     int        `json:"duelist_level"`
+	DuelistXP        int64      `json:"duelist_xp"`
+	XPToNextLevel    int64      `json:"xp_to_next_level"`
+	XPBoostExpiresAt *time.Time `json:"xp_boost_expires_at,omitempty"`
+	RankTier         string     `json:"rank_tier"`
+	RankDivision     int        `json:"rank_division"`
+	RankPoints       int        `json:"rank_points"`
+	TotalWins        int64      `json:"total_wins"`
+	TotalLosses      int64      `json:"total_losses"`
+	DuelPoints       int64      `json:"duel_points"`
+	SoulCrystals     int64      `json:"soul_crystals"`
+	CardDust         int64      `json:"card_dust"`
+	ShadowEssence    int64      `json:"shadow_essence"`
+	ActiveDeckName   string     `json:"active_deck_name"`
+	ActiveDeckStrat  string     `json:"active_deck_strategy"`
+	GuildTag         string     `json:"guild_tag"`
+	GuildName        string     `json:"guild_name"`
+	DuelPassTier     string     `json:"duel_pass_tier"`
+	VIPLevel         int        `json:"vip_level"`
+	QuestsReadyCount int        `json:"quests_ready_count"`
+	TotalCardsOwned  int        `json:"total_cards_owned"`
 }
 
 func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSnapshot, error) {
@@ -48,7 +44,7 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 	// Account + Progression + Wallet
 	if err := s.db.QueryRow(ctx, `
 		SELECT a.duelist_id, a.username, a.is_alt,
-		       ap.duelist_level, ap.duelist_xp, ap.rank_tier, ap.rank_division, ap.rank_points, ap.total_wins, ap.total_losses,
+		       ap.duelist_level, ap.duelist_xp, ap.xp_boost_expires_at, ap.rank_tier, ap.rank_division, ap.rank_points, ap.total_wins, ap.total_losses,
 		       aw.duel_points, aw.soul_crystals, aw.card_dust, aw.shadow_essence
 		FROM accounts a
 		JOIN account_progression ap ON ap.account_id = a.id
@@ -56,7 +52,7 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 		WHERE a.id = $1`, accountID,
 	).Scan(
 		&h.DuelistID, &h.Username, &h.IsAlt,
-		&h.DuelistLevel, &h.DuelistXP, &h.RankTier, &h.RankDivision, &h.RankPoints, &h.TotalWins, &h.TotalLosses,
+		&h.DuelistLevel, &h.DuelistXP, &h.XPBoostExpiresAt, &h.RankTier, &h.RankDivision, &h.RankPoints, &h.TotalWins, &h.TotalLosses,
 		&h.DuelPoints, &h.SoulCrystals, &h.CardDust, &h.ShadowEssence,
 	); err != nil {
 		return nil, err
@@ -66,19 +62,6 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 		h.XPToNextLevel = int64(h.DuelistLevel) * 500
 	} else {
 		h.XPToNextLevel = int64(h.DuelistLevel) * 200
-	}
-
-	// Active farm session
-	var collected time.Time
-	if err := s.db.QueryRow(ctx, `
-		SELECT fz.name, (fz.base_speed * pfs.speed_multiplier), pfs.last_collected, pfs.offline_cap_hours
-		FROM player_farm_sessions pfs
-		JOIN farm_zones fz ON fz.id = pfs.zone_id
-		WHERE pfs.account_id = $1 AND pfs.is_active = TRUE
-		ORDER BY pfs.started_at DESC
-		LIMIT 1`, accountID,
-	).Scan(&h.ActiveFarmZone, &h.ActiveFarmSpeed, &collected, &h.FarmOfflineCapHrs); err == nil {
-		h.FarmLastCollected = &collected
 	}
 
 	// Active deck
@@ -101,10 +84,14 @@ func (s *Service) GetHUDSnapshot(ctx context.Context, accountID string) (*HUDSna
 		ORDER BY activated_at DESC LIMIT 1`, accountID,
 	).Scan(&h.DuelPassTier)
 
-	// VIP Auto-Farm status
+	// Active VIP status (live expiry check)
+	var vipActive bool
 	_ = s.db.QueryRow(ctx, `
-		SELECT vip_level, autofarm_enabled FROM player_vip WHERE account_id = $1`, accountID,
-	).Scan(&h.VIPLevel, &h.VIPAutoFarmEnabled)
+		SELECT EXISTS(SELECT 1 FROM player_vip WHERE account_id = $1 AND vip_expires_at > NOW())`, accountID,
+	).Scan(&vipActive)
+	if vipActive {
+		h.VIPLevel = 3
+	}
 
 	// Total cards owned
 	_ = s.db.QueryRow(ctx, `

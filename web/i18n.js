@@ -245,8 +245,7 @@
     'Duel Points (DP)': { 'pt-BR': 'Pontos de Duelo (DP)', es: 'Puntos de Duelo (DP)' },
     'Soul Crystals (SC)': { 'pt-BR': 'Cristais da Alma (SC)', es: 'Cristales del Alma (SC)' },
     'Card Dust (CP)': { 'pt-BR': 'Pó de Carta (CP)', es: 'Polvo de Carta (CP)' },
-    'Shadow Essence (ESS)': { 'pt-BR': 'Essência das Sombras (ESS)', es: 'Esencia de las Sombras (ESS)' },
-    'VIP Auto-Farm Status — Click to open VIP Center': {
+    'VIP Status — Click to open VIP Center': {
       'pt-BR': 'Status VIP — Clique para abrir o Centro VIP',
       es: 'Estado VIP — Haz clic para abrir el Centro VIP',
     },
@@ -385,28 +384,16 @@
       'pt-BR': 'PROGRESSÃO PASSIVA OFFLINE • ZONAS DE ARCO DA HISTÓRIA',
       es: 'PROGRESIÓN PASIVA OFFLINE • ZONAS DE ARCO DE HISTORIA',
     },
-    '🌾 STORY-ARC IDLE FARM': { 'pt-BR': '🌾 FARM IDLE DA HISTÓRIA', es: '🌾 GRANJA IDLE DE HISTORIA' },
-    'No active farm session — deploy to a Story-Arc Zone below to earn Duel Points & Card Dust while offline.': {
-      'pt-BR': 'Nenhuma sessão de farm ativa — envie para uma Zona abaixo para ganhar Pontos de Duelo e Pó de Carta enquanto estiver offline.',
-      es: 'Sin sesión de granja activa — despliégate en una Zona abajo para ganar Puntos de Duelo y Polvo de Carta sin conexión.',
-    },
-    '🌾 COLLECT IDLE REWARDS': { 'pt-BR': '🌾 COLETAR RECOMPENSAS IDLE', es: '🌾 RECOGER RECOMPENSAS IDLE' },
-    '🗺️ DEPLOY TO A STORY-ARC FARM ZONE': { 'pt-BR': '🗺️ ENVIAR PARA UMA ZONA DE FARM IDLE', es: '🗺️ DESPLEGAR EN UNA ZONA DE GRANJA IDLE' },
-    'VIP Boosts Speed & Offline Cap': { 'pt-BR': 'VIP Aumenta Velocidade e Limite Offline', es: 'VIP Mejora Velocidad y Límite Offline' },
-    '🌾 Idle Farm: Inactive': { 'pt-BR': '🌾 Farm Idle: Inativo', es: '🌾 Granja Idle: Inactiva' },
-    'COLLECT': { 'pt-BR': 'COLETAR', es: 'RECOGER' },
-    'Deploy Here': { 'pt-BR': 'Enviar Aqui', es: 'Desplegar Aquí' },
-    'DEPLOY': { 'pt-BR': 'ENVIAR', es: 'DESPLEGAR' },
-
     // Daily Missions tab
     'DAILY OBJECTIVES • DUEL POINTS & SOUL CRYSTALS': {
       'pt-BR': 'OBJETIVOS DIÁRIOS • PONTOS DE DUELO E CRISTAIS DA ALMA',
       es: 'OBJETIVOS DIARIOS • PUNTOS DE DUELO Y CRISTALES DEL ALMA',
     },
     '📋 DAILY MISSIONS': { 'pt-BR': '📋 MISSÕES DIÁRIAS', es: '📋 MISIONES DIARIAS' },
-    'Complete daily dueling, pack opening, and farming milestones to claim Duel Points and Soul Crystals.': {
-      'pt-BR': 'Complete metas diárias de duelos, abertura de pacotes e farm para resgatar Pontos de Duelo e Cristais da Alma.',
-      es: 'Completa metas diarias de duelos, apertura de sobres y granja para reclamar Puntos de Duelo y Cristales del Alma.',
+    'Win a Duel Today': { 'pt-BR': 'Vença 1 Duelo Hoje', es: 'Gana 1 Duelo Hoy' },
+    'Complete daily dueling, pack opening, and competitive milestones to claim Duel Points and Soul Crystals.': {
+      'pt-BR': 'Complete metas diárias de duelos, abertura de pacotes e desafios competitivos para resgatar Pontos de Duelo e Cristais da Alma.',
+      es: 'Completa metas diarias de duelos, apertura de sobres y desafíos competitivos para reclamar Puntos de Duelo y Cristales del Alma.',
     },
     'CLAIMED': { 'pt-BR': 'RESGATADAS', es: 'RECLAMADAS' },
     'READY TO CLAIM': { 'pt-BR': 'PRONTAS', es: 'LISTAS' },
@@ -775,10 +762,7 @@
 
     // Store, VIP & Duel Pass tab
     '👑 VIP CENTER': { 'pt-BR': '👑 CENTRO VIP', es: '👑 CENTRO VIP' },
-    'Unlock up to 3.0x Idle Farm Speed, 72h Offline Cap, and +75% DP Bonus (1 SC = 1 VIP Pt • +25 Free Daily VIP Pts). VIP Auto-Farm is disabled for an upcoming VIP feature rework.': {
-      'pt-BR': 'Desbloqueie até 3,0x de Velocidade no Farm Idle, 72h de Limite Offline e +75% de Bônus de DP (1 SC = 1 Pt VIP • +25 Pts VIP Diários Grátis). O Auto-Farm VIP está desativado para uma futura reformulação.',
-      es: 'Desbloquea hasta 3.0x de Velocidad en Granja Idle, 72h de Límite Offline y +75% de Bono de DP (1 SC = 1 Pt VIP • +25 Pts VIP Diarios Gratis). El Auto-Farm VIP está desactivado por una futura mejora.',
-    },
+    'XP Booster (7 Days)': { 'pt-BR': 'Booster de XP (7 Dias)', es: 'Potenciador de XP (7 Días)' },
     '🎁 Daily +25 VIP Pts': { 'pt-BR': '🎁 Diário +25 Pts VIP', es: '🎁 Diario +25 Pts VIP' },
     '✓ Daily VIP Claimed': { 'pt-BR': '✓ VIP Diário Resgatado', es: '✓ VIP Diario Reclamado' },
     '⬆️ Upgrade +100 SC': { 'pt-BR': '⬆️ Subir +100 SC', es: '⬆️ Mejorar +100 SC' },
@@ -825,14 +809,6 @@
     'IDLE': { 'pt-BR': 'INATIVO', es: 'INACTIVO' },
     'FULL!': { 'pt-BR': 'CHEIO!', es: '¡LLENO!' },
     'READY': { 'pt-BR': 'PRONTO', es: 'LISTO' },
-    'Deploy to a Story-Arc Zone to start earning': {
-      'pt-BR': 'Envie para uma Zona da História para começar a ganhar',
-      es: 'Despliégate en una Zona de Historia para empezar a ganar',
-    },
-    'Offline cap reached — collect rewards now!': {
-      'pt-BR': 'Limite offline atingido — colete as recompensas agora!',
-      es: '¡Límite offline alcanzado — recoge las recompensas ahora!',
-    },
     'Daily +25 VIP Pts & Daily +15 SC check-in ready!': {
       'pt-BR': 'Check-in diário VIP e Bônus Diário de +5 SC prontos!',
       es: '¡Recompensa diaria VIP y Bono Diario de +5 SC listos!',
@@ -1233,11 +1209,8 @@
     [/^Unlock Gold Pass$/i, 'Ativar Gold Pass', 'Activar Gold Pass'],
     [/^Unlock Shadow Pass \(2x Premium!\)$/i, 'Ativar Shadow Pass (2x Premium!)', 'Activar Shadow Pass (¡2x Premium!)'],
     [/^Spend (\d+) Soul Crystals to unlock (.+) for Season (\d+)\?$/i, 'Gastar $1 Cristais da Alma para ativar $2 na Temporada $3?', '¿Gastar $1 Cristales del Alma para activar $2 en la Temporada $3?'],
-    [/^Offline farm cap extended to (\d+)h!$/i, 'Limite do farm offline aumentado para $1h!', '¡Límite de farm offline ampliado a $1h!'],
-    [/^Millennium Clock activated: offline farm cap extended to (\d+)h!$/i, 'Relógio do Milênio ativado: limite offline aumentado para $1h!', 'Reloj del Milenio activado: ¡límite offline ampliado a $1h!'],
-    [/^2x Farm Speed active \(\+1 hour\)!$/i, 'Velocidade de Farm 2x ativa (+1 hora)!', '¡Velocidad de Farm 2x activa (+1 hora)!'],
-    [/^Hyper 2x Farm Speed active \(\+6 hours\)!$/i, 'Hiper Velocidade 2x ativa (+6 horas)!', '¡Hiper Velocidad 2x activa (+6 horas)!'],
     [/^\+50% Duelist XP Booster active \(\+24 hours\)!$/i, 'Booster +50% XP ativo (+24 horas)!', '¡Booster +50% XP activo (+24 horas)!'],
+    [/^\+50% Duelist XP Booster active \(\+7 days\)!$/i, 'Booster +50% XP ativo (+7 dias)!', '¡Booster +50% XP activo (+7 días)!'],
     [/^activate a VIP pass to claim daily VIP rewards$/i, 'Ative um passe VIP para resgatar os presentes diários VIP.', 'Activa un pase VIP para reclamar los regalos diarios VIP.'],
     [/^daily VIP check-in already claimed in the last 24 hours$/i, 'Presente diário VIP já resgatado nas últimas 24 horas.', 'El regalo diario VIP ya fue reclamado en las últimas 24 horas.'],
     [/^insufficient Soul Crystals \(need (\d+) SC\)$/i, 'Soul Crystals insuficientes (necessário: $1 SC).', 'Soul Crystals insuficientes (necesitas $1 SC).'],

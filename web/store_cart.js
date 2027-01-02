@@ -35,7 +35,6 @@
             stopPolling();
             if (typeof refreshHUD === 'function') await refreshHUD();
             window.VIPHub?.loadVIP?.();
-            window.OfflineFarmUI?.refresh?.();
             if (typeof playSFX === 'function') playSFX('victory');
             const hasDirectVIP = (activeOrder.items || []).some(it => it.item_code === 'vip_30d_direct');
             toast(hasDirectVIP
@@ -577,7 +576,6 @@
         const res = await api(`/store/orders/${o.id}/pay`, 'POST', { payment_method: o.payment_method });
         activeOrder = res.order;
         if (typeof refreshHUD === 'function') await refreshHUD();
-        window.OfflineFarmUI?.refresh?.();
         toast(activeOrder.status === 'delivered'
           ? L('Order paid & items delivered!', 'Pedido pago e itens entregues!', '¡Pedido pagado y entregado!')
           : L('Payment initiated! Awaiting confirmation.', 'Pagamento gerado! Aguardando confirmação.', '¡Pago iniciado!'));
@@ -591,7 +589,6 @@
         activeOrder = res.order;
         if (typeof refreshHUD === 'function') await refreshHUD();
         window.VIPHub?.loadVIP?.();
-        window.OfflineFarmUI?.refresh?.();
         if (typeof playSFX === 'function') playSFX('victory');
         const hasDirectVIP = (activeOrder?.items || []).some(it => it.item_code === 'vip_30d_direct');
         toast(hasDirectVIP
@@ -617,7 +614,6 @@
         if (activeOrder?.status === 'delivered' && prevSt !== 'delivered') {
           if (typeof refreshHUD === 'function') await refreshHUD();
           window.VIPHub?.loadVIP?.();
-          window.OfflineFarmUI?.refresh?.();
           if (typeof playSFX === 'function') playSFX('victory');
         }
         render();

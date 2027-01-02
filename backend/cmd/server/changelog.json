@@ -2,6 +2,15 @@
   {
     "date": "2027-01-02",
     "items": [
+      "Retired the Offline Farm system and removed all references across the HUD top bar (hourglass button), tabs, modals, timers, tutorial, backpack, VIP perks table, and store catalog",
+      "Replaced retired offline store boosts with active Duel XP Boosters (24h & 7-Day +50% Duelist XP) and converted the daily farm quest into Win a Duel Today"
+    ],
+    "title": "Retired Offline Farm & Streamlined Active Duel Progression",
+    "version": "20270102c"
+  },
+  {
+    "date": "2027-01-02",
+    "items": [
       "Reduced match & Auto-Duel animation speed by half (doubling step intervals across 1x and 2x modes) so card summons, effects, targeting arrows, and attacks play at a comfortable, readable TCG pace",
       "Removed the 4x speed option and set 1x as the default Arena speed (migrating any saved 4x preference cleanly to 2x)"
     ],

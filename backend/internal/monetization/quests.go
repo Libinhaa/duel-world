@@ -24,7 +24,8 @@ type DailyQuest struct {
 
 var questTitles = map[string]string{
 	// Daily
-	"farm_collect": "Collect Arena Farm Rewards",
+	"win_duel_1":   "Win a Duel Today",
+	"farm_collect": "Win a Duel Today", // legacy alias for unexpired rows created earlier today
 	"pve_duel":     "Battle in Arena Duels (3x)",
 	"pvp_match":    "Fight in Ranked PvP Arena",
 	// Weekly
@@ -109,7 +110,7 @@ func (s *Service) GetDailyQuests(ctx context.Context, accountID string) ([]Daily
 	}
 	allSeeds := []seedDef{
 		// Daily (rebalanced DP so boosters feel meaningful)
-		{"farm_collect", 1, 120, 10, dailyExp},
+		{"win_duel_1", 1, 120, 10, dailyExp},
 		{"pve_duel", 3, 160, 15, dailyExp},
 		{"pvp_match", 1, 220, 20, dailyExp},
 		// Weekly
@@ -124,6 +125,9 @@ func (s *Service) GetDailyQuests(ctx context.Context, accountID string) ([]Daily
 		{"sn_pve_150", 150, 6000, 300, seasonExp},
 		{"sn_pvp_50", 50, 5500, 350, seasonExp},
 		{"sn_wins_100", 100, 8000, 500, seasonExp},
+	}
+	if activeTypes["farm_collect"] {
+		activeTypes["win_duel_1"] = true
 	}
 	for _, q := range allSeeds {
 		if activeTypes[q.qType] {
@@ -146,14 +150,14 @@ func (s *Service) GetDailyQuests(ctx context.Context, accountID string) ([]Daily
 	utcMonthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
 	utcSeasonStart := now.AddDate(0, 0, -90)
 
-	var pveDay, pvpDay, farmDay int
+	var pveDay, pvpDay, winsDay int
 	var pveWk, pvpWk, winsWk int
 	var pveMo, pvpMo, winsMo int
 	var pveSn, pvpSn, winsSn int
 
 	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM duel_logs WHERE account_id = $1 AND mode = 'pve_farm' AND created_at >= $2`, accountID, utcDayStart).Scan(&pveDay)
 	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM duel_logs WHERE account_id = $1 AND mode = 'pvp_arena' AND created_at >= $2`, accountID, utcDayStart).Scan(&pvpDay)
-	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM player_farm_sessions WHERE account_id = $1 AND last_collected >= $2 AND last_collected > started_at + INTERVAL '5 seconds'`, accountID, utcDayStart).Scan(&farmDay)
+	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM duel_logs WHERE account_id = $1 AND player_won = TRUE AND created_at >= $2`, accountID, utcDayStart).Scan(&winsDay)
 
 	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM duel_logs WHERE account_id = $1 AND mode = 'pve_farm' AND created_at >= $2`, accountID, utcWeekStart).Scan(&pveWk)
 	_ = s.db.QueryRow(ctx, `SELECT COUNT(*) FROM duel_logs WHERE account_id = $1 AND mode = 'pvp_arena' AND created_at >= $2`, accountID, utcWeekStart).Scan(&pvpWk)
@@ -180,7 +184,8 @@ func (s *Service) GetDailyQuests(ctx context.Context, accountID string) ([]Daily
 	liveMap := map[string]int{
 		"pve_duel":     pveDay,
 		"pvp_match":    pvpDay,
-		"farm_collect": farmDay,
+		"win_duel_1":   winsDay,
+		"farm_collect": winsDay,
 		"wk_pve_15":    pveWk,
 		"wk_pvp_5":     pvpWk,
 		"wk_wins_10":   winsWk,

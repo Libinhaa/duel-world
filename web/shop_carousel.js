@@ -7,20 +7,6 @@
 
   const SLIDES = [
     {
-      code: 'instant_collect_2h',
-      cost_sc: 60,
-      icon: '⏩',
-      badge: 'HOT',
-      accent: '#38bdf8',
-      bg: 'linear-gradient(120deg, rgba(14,116,144,0.48), rgba(15,12,8,0.96) 58%, rgba(56,189,248,0.18))',
-      title: { en: 'Time Warp (2h)', pt: 'Salto Temporal (2h)', es: 'Salto Temporal (2h)' },
-      sub: {
-        en: 'Instantly claim 2 hours of Duel Points, Dust & XP scaled by your VIP tier.',
-        pt: 'Resgate na hora 2 horas de Duel Points, Dust e XP escalados pelo seu nível VIP.',
-        es: 'Reclama al instante 2 horas de Duel Points, Dust y XP según tu nivel VIP.',
-      },
-    },
-    {
       code: 'card_pack_triple',
       cost_sc: 400,
       icon: '🎁',
@@ -35,17 +21,17 @@
       },
     },
     {
-      code: 'farm_speed_2x_6h',
-      cost_sc: 180,
+      code: 'xp_booster_7d',
+      cost_sc: 300,
       icon: '🚀',
       badge: 'BEST VALUE',
       accent: '#4ade80',
       bg: 'linear-gradient(120deg, rgba(21,128,61,0.46), rgba(15,12,8,0.96) 58%, rgba(74,222,128,0.18))',
-      title: { en: 'Hyper Speed Boost (6h)', pt: 'Hiper Acelerador 2x (6h)', es: 'Hiper Acelerador 2x (6h)' },
+      title: { en: 'XP Booster (7 Days)', pt: 'Boost de XP +50% (7 Dias)', es: 'Boost de XP +50% (7 Días)' },
       sub: {
-        en: 'Double your offline farm speed for 6 full hours — stacks with any active boost!',
-        pt: 'Dobre a velocidade do farm offline por 6 horas completas — acumula com boosts ativos!',
-        es: 'Duplica la velocidad del farm offline por 6 horas — ¡se acumula con otros boosts!',
+        en: 'Earn +50% Duelist XP in every duel for 7 full days — save 260 SC!',
+        pt: 'Ganhe +50% de XP de Duelista em todos os duelos por 7 dias completos — economize 260 SC!',
+        es: '¡Gana +50% de XP en todos los duelos durante 7 días completos!',
       },
     },
     {
@@ -181,7 +167,6 @@
           const scChip = $('shopSCChip');
           const hudSC = $('hudSC');
           if (scChip && hudSC) scChip.textContent = `💎 ${hudSC.textContent} SC`;
-          window.OfflineFarmUI?.refresh?.();
         } catch (err) { toast(err.message); }
       });
     });

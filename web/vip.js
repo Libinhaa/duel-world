@@ -27,11 +27,8 @@
             <div style="font-size:0.8rem;margin-top:3px;">${expStr}</div>
           </div>
           <div class="btn-row" style="flex-wrap:wrap;gap:6px;">
-            <span class="pve-pill hot">⚡ ${Number(v.farm_speed_mult || 1).toFixed(1)}x Farm</span>
-            <span class="pve-pill">⏳ ${v.offline_cap_hours || 12}h Cap</span>
-            <span class="pve-pill">🕒 ${v.offline_cooldown_min || 30}m</span>
             <span class="pve-pill ok">+${v.dp_bonus_pct || 0}% DP</span>
-            ${v.is_active ? `<span class="pve-pill ok">+${v.xp_bonus_pct || 35}% XP</span><span class="pve-pill ok">+${v.drop_bonus_pct || 20}% Drops</span><span class="pve-pill hot">-${v.shop_discount_pct || 20}% Boosts</span>` : ''}
+            ${v.is_active ? `<span class="pve-pill ok">+${v.xp_bonus_pct || 35}% XP</span><span class="pve-pill ok">+${v.drop_bonus_pct || 20}% Drops</span><span class="pve-pill hot">2% ${L('Market Tax', 'Taxa Mercado', 'Impuesto Mercado')}</span><span class="pve-pill hot">-${v.shop_discount_pct || 20}% Boosts</span>` : ''}
           </div>
         </div>
         <div style="margin-top:12px;overflow-x:auto;">
@@ -44,10 +41,7 @@
               </tr>
             </thead>
             <tbody>
-              <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('Offline Farm Speed', 'Velocidade Farm Offline', 'Velocidad Farm Offline')}</td><td style="text-align:center;" class="muted">1.0x</td><td style="text-align:center;color:#4ade80;font-weight:700;">2.0x</td></tr>
-              <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('Offline Cap', 'Limite Offline', 'Límite Offline')}</td><td style="text-align:center;" class="muted">12h</td><td style="text-align:center;color:#4ade80;font-weight:700;">36h</td></tr>
-              <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('Collect Cooldown', 'Cooldown de Coleta', 'Espera de Cobro')}</td><td style="text-align:center;" class="muted">30 min</td><td style="text-align:center;color:#4ade80;font-weight:700;">15 min</td></tr>
-              <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('AUTO BG Speed', 'Velocidade AUTO BG', 'Velocidad AUTO BG')}</td><td style="text-align:center;" class="muted">Normal</td><td style="text-align:center;color:#4ade80;font-weight:700;">+50% ${L('Faster', 'Mais Rápido', 'Más Rápido')}</td></tr>
+              <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('AUTO Duel Speed', 'Velocidade do Auto-Duelo', 'Velocidad Auto-Duelo')}</td><td style="text-align:center;" class="muted">Normal</td><td style="text-align:center;color:#4ade80;font-weight:700;">+50% ${L('Faster', 'Mais Rápido', 'Más Rápido')}</td></tr>
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('DP & XP Bonus', 'Bônus de DP e XP', 'Bono de DP y XP')}</td><td style="text-align:center;" class="muted">+0%</td><td style="text-align:center;color:#4ade80;font-weight:700;">+30% DP • +35% XP</td></tr>
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('Card Drop & Boost Discount', 'Drop & Desconto em Boosts', 'Drop y Descuento Boosts')}</td><td style="text-align:center;" class="muted">—</td><td style="text-align:center;color:#4ade80;font-weight:700;">+20% Drop • -20% SC</td></tr>
               <tr style="border-bottom:1px solid rgba(255,255,255,0.06);"><td style="padding:5px 4px;">${L('Player Market Sale Tax', 'Taxa de Venda no Mercado', 'Impuesto de Venta Mercado')}</td><td style="text-align:center;" class="muted">5%</td><td style="text-align:center;color:#4ade80;font-weight:700;">2%</td></tr>
@@ -175,7 +169,6 @@
             ));
             renderVIPCenter(r.vip);
             refreshHUD();
-            window.OfflineFarmUI?.refresh?.();
           } catch (e) { playSFX('error'); toast(e.message); }
         };
         grid.appendChild(div);

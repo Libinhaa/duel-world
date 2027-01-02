@@ -1,6 +1,6 @@
-# Duel World — Documento Mestre do Projeto (Atualizado até `v20261225s`)
+# Duel World — Documento Mestre do Projeto (Atualizado até `v20270102c`)
 
-> **Versão atual:** `v20261225s`
+> **Versão atual:** `v20270102c`
 > **Repositório:** `https://github.com/Libinhaa/duel-world` (`main`)
 > **Produção (Render — 24/7 `0.5c-512mb`):** `https://duelworld-api.onrender.com`
 > **Render Service ID:** `srv-dcc5lvvavr4c738653p0`
@@ -106,7 +106,10 @@ Este documento reúne o estado **completo e atualizado** de toda a arquitetura d
 
 - **Economia TCG Pura (`v20261224l` + `v20261225e`):**
   - **Moedas ativas:** `DP` (Duel Points), `SC` (Soul Crystals) e `Dust / CP` (Card Dust).
-  - **Removidos definitivamente:** `Shadow Essence / Essência / ESS` (UI, custos, recompensas e textos; coluna legada mantida apenas no DB para segurança de migração) e bônus `+5% ATK` de Foil nos duelos.
+  - **Removidos definitivamente:** `Shadow Essence / Essência / ESS` (UI, custos, recompensas e textos; coluna legada mantida apenas no DB para segurança de migração), bônus `+5% ATK` de Foil nos duelos e **Farm Offline / Expedição AFK** (`v20270102c` — o progresso automático ocorre exclusivamente via **Arena AUTO / AUTO BG**).
+- **VIP Híbrido & Bônus Diário (`v20270101a`):**
+  - Bônus diário grátis da loja: `+5 SC/dia`; presente diário VIP: `+250 DP, +75 Dust, +5 SC/dia`.
+  - Passe **VIP 30 Dias + 150 SC Bônus (`vip_30d_direct`, R$ 24,90 / US$ 4,99)** por dinheiro real + passes em carteira (`7d = 200 SC`, `30d = 550 SC`, `90d = 1.350 SC`), com `+30% DP`, `+35% XP`, `+20% drops`, `AUTO` mais rápido e taxa reduzida de `2%` no Mercado.
 - **Drops unificados (`backend/internal/battle/drops.go`):**
   - Todas as fontes de drop (incluindo Códice e Battle Pass) filtram estritamente `editions.is_unlocked = TRUE`.
 - **Odds dos Boosters (`backend/internal/cards/economy.go` — `v20261225g`):**
@@ -127,10 +130,9 @@ Este documento reúne o estado **completo e atualizado** de toda a arquitetura d
   - `GET /api/v1/duels/pve/arena-auto/status` (`?include_duel=1` para espelhar ao vivo no tabuleiro).
   - `POST /api/v1/duels/pve/arena-auto/start` (recebe `zone_id`, `duelist_id`, `difficulty`, `speed`).
   - `POST /api/v1/duels/pve/arena-auto/stop`.
-  - **`POST /api/v1/duels/pve/arena-auto/speed` (`v20261225b`):** altera a velocidade ao vivo durante a partida:
-    - **1x (`280`):** `1200ms` (VIP: `800ms`) • polling `650ms`
-    - **2x (`160`):** `750ms` (VIP: `480ms`) • polling `420ms`
-    - **4x (`70`):** `380ms` (VIP: `260ms`) • polling `260ms`
+  - **`POST /api/v1/duels/pve/arena-auto/speed` (`v20270102b`):** altera a velocidade ao vivo durante a partida (apenas `1x` e `2x`, `4x` removido):
+    - **1x (`280`, padrão):** `2400ms` (VIP: `1600ms`) • frontend `2200ms`
+    - **2x (`160`):** `1500ms` (VIP: `960ms`) • frontend `1250ms`
 - **Sem bug de 40s por relógio dessincronizado (`v20261225c`):**
   - Servidor envia **`next_duel_in_ms`** relativo (`0..5000ms`), eliminando o skew com `Date.now()`.
 - **Tela de resultado (`v20261225d`):**
@@ -165,8 +167,9 @@ Este documento reúne o estado **completo e atualizado** de toda a arquitetura d
    cd C:\Users\galax\.gemini\antigravity\scratch\duel-world
    node --check web/app.js web/card_fx.js web/social.js web/growth.js web/updates.js
    ```
-3. **Bump de versão obrigatório (3 arquivos):**
-   - `backend/cmd/server/main.go` (`version` + topo de `changelog`)
+3. **Bump de versão obrigatório (4 arquivos):**
+   - `backend/cmd/server/version.go` (`serverVersion`)
+   - `backend/cmd/server/changelog.json` (topo do changelog)
    - `web/updates.js` (`CLIENT_VERSION`)
    - `web/index.html` (`styles.css?v=`, `#changelogVerBadge` e todos os `<script src="...?v=">`)
 4. **Push & Deploy no Render:**

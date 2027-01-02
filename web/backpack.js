@@ -14,19 +14,18 @@
     if (!boostsBox || !resBox) return;
 
     try {
-      const [hud, vip, farm] = await Promise.all([
+      const [hud, vipRes, passRes] = await Promise.all([
         api('/me/hud'),
         api('/vip/status').catch(() => null),
-        api('/farm/status').catch(() => null),
+        api('/pass/status').catch(() => null),
       ]);
 
+      const vip = vipRes?.vip || vipRes;
       const vipActive = !!(vip && vip.is_active);
-      const speedMult = Number(farm?.speed_multiplier || hud.farm_speed_multiplier || 1);
-      const capHrs = Number(farm?.offline_cap_hours || hud.farm_offline_cap_hours || 12);
       const xpBoostExp = hud.xp_boost_expires_at ? new Date(hud.xp_boost_expires_at) : null;
-      const xpBoostActive = xpBoostExp && xpBoostExp.getTime() > Date.now();
-      const speedBoostExp = farm?.boost_expires_at ? new Date(farm.boost_expires_at) : null;
-      const speedBoostActive = speedBoostExp && speedBoostExp.getTime() > Date.now();
+      const xpBoostActive = !!(xpBoostExp && xpBoostExp.getTime() > Date.now());
+      const passTier = String(passRes?.tier || hud.duel_pass_tier || 'free').toLowerCase();
+      const passActive = passTier !== 'free';
 
       const fmtLeft = (d) => {
         const sec = Math.max(0, Math.floor((d.getTime() - Date.now()) / 1000));
@@ -46,18 +45,8 @@
             ? L(`Active • ${vip.days_remaining || 0}d left`, `Ativo • ${vip.days_remaining || 0}d restantes`, `Activo • ${vip.days_remaining || 0}d`)
             : L('Inactive (Free)', 'Inativo (Grátis)', 'Inactivo (Gratis)'),
           desc: vipActive
-            ? L('2.0x farm • 36h cap • +30% DP • +35% XP • +20% drops', 'Farm 2.0x • Cap 36h • +30% DP • +35% XP • +20% drops', 'Farm 2.0x • Cap 36h • +30% DP')
-            : L('Activate in Shop for 2x farm & bonuses.', 'Ative na Loja para farm 2x e bônus.', 'Activa en la Tienda para bonos.'),
-        },
-        {
-          icon: '⚡',
-          name: L('Farm Speed Boost', 'Boost de Velocidade', 'Boost de Velocidad'),
-          active: speedBoostActive || speedMult > 1.01,
-          accent: '#38bdf8',
-          status: speedBoostActive
-            ? `${speedMult.toFixed(1)}x • ${fmtLeft(speedBoostExp)}`
-            : `${speedMult.toFixed(1)}x (${L('Base', 'Padrão', 'Base')})`,
-          desc: L('Multiplies offline farm reward generation rate.', 'Multiplica a velocidade de ganho do farm offline.', 'Multiplica la velocidad del farm offline.'),
+            ? L('+30% DP • +35% XP • +20% drops • +50% faster AUTO • 2% Market Tax', '+30% DP • +35% XP • +20% drops • AUTO +50% rápido • 2% Taxa Mercado', '+30% DP • +35% XP • +20% drops • 2% Impuesto Mercado')
+            : L('Activate in Shop for +30% DP, +35% XP, faster AUTO & 2% Market Tax.', 'Ative na Loja para +30% DP, +35% XP, AUTO mais rápido e 2% de taxa no Mercado.', 'Activa en la Tienda para bonos VIP.'),
         },
         {
           icon: '📈',
@@ -67,15 +56,17 @@
           status: xpBoostActive
             ? `${L('Active', 'Ativo', 'Activo')} • ${fmtLeft(xpBoostExp)}`
             : L('Inactive', 'Inativo', 'Inactivo'),
-          desc: L('Increases Duelist XP earned from duels.', 'Aumenta o XP ganho nos duelos.', 'Aumenta la XP ganada en duelos.'),
+          desc: L('Increases Duelist XP earned across all duels by +50%.', 'Aumenta em +50% o XP ganho em todos os duelos.', 'Aumenta un +50% la XP ganada en duelos.'),
         },
         {
-          icon: '⏳',
-          name: L('Offline Farm Cap', 'Limite de Farm Offline', 'Límite Farm Offline'),
-          active: capHrs > 12,
-          accent: '#c084fc',
-          status: `${capHrs}h ${L('maximum', 'máximo', 'máximo')}`,
-          desc: L('Maximum time your Arena accumulates rewards while offline.', 'Tempo máximo acumulando recompensas offline.', 'Tiempo máximo acumulando offline.'),
+          icon: '🎫',
+          name: L('Season 1 Battle Pass', 'Passe de Batalha T1', 'Pase de Batalla T1'),
+          active: passActive,
+          accent: '#38bdf8',
+          status: passActive
+            ? `${passTier.toUpperCase()} • Lv.${passRes?.tier_reached || 1}`
+            : L('Free Track', 'Trilha Grátis', 'Pista Gratis'),
+          desc: L('Unlock 30 tiers of cards, Duel Points, Card Dust & Soul Crystals.', 'Desbloqueie 30 níveis de cartas, Duel Points, Card Dust e Soul Crystals.', 'Desbloquea 30 niveles de recompensas.'),
         },
       ];
 

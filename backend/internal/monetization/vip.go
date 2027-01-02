@@ -10,39 +10,30 @@ import (
 )
 
 type VIPTierInfo struct {
-	Level              int     `json:"level"`
-	Name               string  `json:"name"`
-	RequiredPoints     int     `json:"required_points"`
-	FarmSpeedMult      float64 `json:"farm_speed_mult"`
-	OfflineCapHours    int     `json:"offline_cap_hours"`
-	OfflineCooldownMin int     `json:"offline_cooldown_min"`
-	DPBonusPct         int     `json:"dp_bonus_pct"`
-	XPBonusPct         int     `json:"xp_bonus_pct"`
-	DropBonusPct       int     `json:"drop_bonus_pct"`
-	MarketTaxPct       int     `json:"market_tax_pct"`
-	ShopDiscountPct    int     `json:"shop_discount_pct"`
-	AutoBgStepMs       int     `json:"auto_bg_step_ms"`
-	AutoFarmLoop       bool    `json:"autofarm_loop"`
-	AutoCollectIdle    bool    `json:"auto_collect_idle"`
-	LoopSpeedMs        int     `json:"loop_speed_ms"`
-	PerksSummary       string  `json:"perks_summary"`
+	Level           int    `json:"level"`
+	Name            string `json:"name"`
+	RequiredPoints  int    `json:"required_points"`
+	DPBonusPct      int    `json:"dp_bonus_pct"`
+	XPBonusPct      int    `json:"xp_bonus_pct"`
+	DropBonusPct    int    `json:"drop_bonus_pct"`
+	MarketTaxPct    int    `json:"market_tax_pct"`
+	ShopDiscountPct int    `json:"shop_discount_pct"`
+	AutoBgStepMs    int    `json:"auto_bg_step_ms"`
+	PerksSummary    string `json:"perks_summary"`
 }
 
 var (
 	FreeTierInfo = VIPTierInfo{
 		Level: 0, Name: "Free Duelist",
-		FarmSpeedMult: 1.0, OfflineCapHours: 12, OfflineCooldownMin: 30,
 		DPBonusPct: 0, XPBonusPct: 0, DropBonusPct: 0,
 		MarketTaxPct: 5, ShopDiscountPct: 0, AutoBgStepMs: 2400,
-		PerksSummary: "1.0x Offline Farm • 12h Cap • 30m Collect • 5% Market Tax",
+		PerksSummary: "Normal AUTO Speed • 5% Market Tax",
 	}
 	ActiveVIPTierInfo = VIPTierInfo{
 		Level: 3, Name: "VIP Duelist",
-		FarmSpeedMult: 2.0, OfflineCapHours: 36, OfflineCooldownMin: 15,
 		DPBonusPct: 30, XPBonusPct: 35, DropBonusPct: 20,
 		MarketTaxPct: 2, ShopDiscountPct: 20, AutoBgStepMs: 1600,
-		AutoCollectIdle: true,
-		PerksSummary:    "2.0x Offline Farm • 36h Cap • 15m Collect • +30% DP • +35% XP • +20% Drops • 2% Market Tax • 20% Boost Discount",
+		PerksSummary: "+50% Faster AUTO • +30% DP • +35% XP • +20% Drops • 2% Market Tax • 20% Boost Discount • Daily VIP Gift",
 	}
 	VIPTiers = []VIPTierInfo{FreeTierInfo, ActiveVIPTierInfo}
 )
@@ -77,42 +68,34 @@ const (
 )
 
 type VIPStatus struct {
-	VIPLevel           int            `json:"vip_level"`
-	TierName           string         `json:"tier_name"`
-	VIPPoints          int            `json:"vip_points"`
-	NextTierPoints     int            `json:"next_tier_points"`
-	IsActive           bool           `json:"is_active"`
-	ExpiresAt          *time.Time     `json:"expires_at,omitempty"`
-	DaysRemaining      int            `json:"days_remaining"`
-	FarmSpeedMult      float64        `json:"farm_speed_mult"`
-	OfflineCapHours    int            `json:"offline_cap_hours"`
-	OfflineCooldownMin int            `json:"offline_cooldown_min"`
-	DPBonusPct         int            `json:"dp_bonus_pct"`
-	XPBonusPct         int            `json:"xp_bonus_pct"`
-	DropBonusPct       int            `json:"drop_bonus_pct"`
-	MarketTaxPct       int            `json:"market_tax_pct"`
-	ShopDiscountPct    int            `json:"shop_discount_pct"`
-	AutoBgStepMs       int            `json:"auto_bg_step_ms"`
-	AutoFarmUnlocked   bool           `json:"autofarm_unlocked"`
-	AutoFarmEnabled    bool           `json:"autofarm_enabled"`
-	AutoCollect        bool           `json:"auto_collect"`
-	LoopSpeedMs        int            `json:"loop_speed_ms"`
-	CanDailyClaim      bool           `json:"can_daily_claim"`
-	DirectOffer        *SCBundle      `json:"direct_offer,omitempty"`
-	Passes             []VIPPassOffer `json:"passes"`
-	Tiers              []VIPTierInfo  `json:"tiers"`
+	VIPLevel        int            `json:"vip_level"`
+	TierName        string         `json:"tier_name"`
+	VIPPoints       int            `json:"vip_points"`
+	NextTierPoints  int            `json:"next_tier_points"`
+	IsActive        bool           `json:"is_active"`
+	ExpiresAt       *time.Time     `json:"expires_at,omitempty"`
+	DaysRemaining   int            `json:"days_remaining"`
+	DPBonusPct      int            `json:"dp_bonus_pct"`
+	XPBonusPct      int            `json:"xp_bonus_pct"`
+	DropBonusPct    int            `json:"drop_bonus_pct"`
+	MarketTaxPct    int            `json:"market_tax_pct"`
+	ShopDiscountPct int            `json:"shop_discount_pct"`
+	AutoBgStepMs    int            `json:"auto_bg_step_ms"`
+	CanDailyClaim   bool           `json:"can_daily_claim"`
+	DirectOffer     *SCBundle      `json:"direct_offer,omitempty"`
+	Passes          []VIPPassOffer `json:"passes"`
+	Tiers           []VIPTierInfo  `json:"tiers"`
 }
 
 func (s *Service) GetVIPStatus(ctx context.Context, accountID string) (*VIPStatus, error) {
 	_, _ = s.db.Exec(ctx, `INSERT INTO player_vip (account_id) VALUES ($1) ON CONFLICT DO NOTHING`, accountID)
 
-	var pts, storedLvl int
-	var afEnabled, autoCol bool
+	var pts int
 	var lastClaim, expiresAt *time.Time
 	err := s.db.QueryRow(ctx, `
-		SELECT vip_points, vip_level, autofarm_enabled, auto_collect, last_daily_vip_claim, vip_expires_at
+		SELECT vip_points, last_daily_vip_claim, vip_expires_at
 		FROM player_vip WHERE account_id = $1`, accountID,
-	).Scan(&pts, &storedLvl, &afEnabled, &autoCol, &lastClaim, &expiresAt)
+	).Scan(&pts, &lastClaim, &expiresAt)
 	if err != nil {
 		return nil, err
 	}
@@ -133,34 +116,27 @@ func (s *Service) GetVIPStatus(ctx context.Context, accountID string) (*VIPStatu
 	canClaim := isActive && (lastClaim == nil || time.Since(*lastClaim) >= 24*time.Hour)
 
 	return &VIPStatus{
-		VIPLevel:           tier.Level,
-		TierName:           tier.Name,
-		VIPPoints:          pts,
-		NextTierPoints:     0,
-		IsActive:           isActive,
-		ExpiresAt:          expiresAt,
-		DaysRemaining:      daysRem,
-		FarmSpeedMult:      tier.FarmSpeedMult,
-		OfflineCapHours:    tier.OfflineCapHours,
-		OfflineCooldownMin: tier.OfflineCooldownMin,
-		DPBonusPct:         tier.DPBonusPct,
-		XPBonusPct:         tier.XPBonusPct,
-		DropBonusPct:       tier.DropBonusPct,
-		MarketTaxPct:       tier.MarketTaxPct,
-		ShopDiscountPct:    tier.ShopDiscountPct,
-		AutoBgStepMs:       tier.AutoBgStepMs,
-		AutoFarmUnlocked:   false,
-		AutoFarmEnabled:    false,
-		AutoCollect:        autoCol && tier.AutoCollectIdle,
-		LoopSpeedMs:        0,
-		CanDailyClaim:      canClaim,
-		DirectOffer:        &DirectVIPBundle,
-		Passes:             VIPPasses,
-		Tiers:              VIPTiers,
+		VIPLevel:        tier.Level,
+		TierName:        tier.Name,
+		VIPPoints:       pts,
+		NextTierPoints:  0,
+		IsActive:        isActive,
+		ExpiresAt:       expiresAt,
+		DaysRemaining:   daysRem,
+		DPBonusPct:      tier.DPBonusPct,
+		XPBonusPct:      tier.XPBonusPct,
+		DropBonusPct:    tier.DropBonusPct,
+		MarketTaxPct:    tier.MarketTaxPct,
+		ShopDiscountPct: tier.ShopDiscountPct,
+		AutoBgStepMs:    tier.AutoBgStepMs,
+		CanDailyClaim:   canClaim,
+		DirectOffer:     &DirectVIPBundle,
+		Passes:          VIPPasses,
+		Tiers:           VIPTiers,
 	}, nil
 }
 
-// grantVIPDaysTx extends a player's active VIP membership by days and upgrades any active farm session inside tx.
+// grantVIPDaysTx extends a player's active VIP membership by days inside tx.
 func (s *Service) grantVIPDaysTx(ctx context.Context, tx pgx.Tx, accountID string, days int) error {
 	if days <= 0 {
 		return nil
@@ -169,20 +145,12 @@ func (s *Service) grantVIPDaysTx(ctx context.Context, tx pgx.Tx, accountID strin
 		return err
 	}
 	tier := ActiveVIPTierInfo
-	if _, err := tx.Exec(ctx, `
+	_, err := tx.Exec(ctx, `
 		UPDATE player_vip
 		SET vip_level = GREATEST(vip_level, $1),
 		    vip_expires_at = GREATEST(NOW(), COALESCE(vip_expires_at, NOW())) + make_interval(days => $2),
 		    updated_at = NOW()
-		WHERE account_id = $3`, tier.Level, days, accountID); err != nil {
-		return err
-	}
-	_, err := tx.Exec(ctx, `
-		UPDATE player_farm_sessions
-		SET offline_cap_hours = GREATEST(offline_cap_hours, $1),
-		    speed_multiplier = GREATEST(speed_multiplier, $2)
-		WHERE account_id = $3 AND is_active = TRUE`,
-		tier.OfflineCapHours, tier.FarmSpeedMult, accountID)
+		WHERE account_id = $3`, tier.Level, days, accountID)
 	return err
 }
 
@@ -226,10 +194,6 @@ func (s *Service) ActivateVIPPass(ctx context.Context, accountID, passCode strin
 	}
 	st, err := s.GetVIPStatus(ctx, accountID)
 	return st, balAfter, err
-}
-
-func (s *Service) ToggleVIPAutoFarm(ctx context.Context, accountID string, enabled bool) (*VIPStatus, error) {
-	return nil, fmt.Errorf("VIP Auto-Farm is currently disabled and reserved for a future VIP feature")
 }
 
 func (s *Service) ClaimDailyVIP(ctx context.Context, accountID string) (*VIPStatus, int64, int, error) {
@@ -294,20 +258,6 @@ func (h *Handler) GetVIPStatus(c *fiber.Ctx) error {
 	st, err := h.svc.GetVIPStatus(c.Context(), c.Locals("account_id").(string))
 	if err != nil {
 		return fiber.NewError(fiber.StatusInternalServerError, err.Error())
-	}
-	return c.JSON(fiber.Map{"vip": st})
-}
-
-func (h *Handler) ToggleVIPAutoFarm(c *fiber.Ctx) error {
-	var req struct {
-		Enabled bool `json:"enabled"`
-	}
-	if err := c.BodyParser(&req); err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, "invalid request body")
-	}
-	st, err := h.svc.ToggleVIPAutoFarm(c.Context(), c.Locals("account_id").(string), req.Enabled)
-	if err != nil {
-		return fiber.NewError(fiber.StatusBadRequest, err.Error())
 	}
 	return c.JSON(fiber.Map{"vip": st})
 }

@@ -14,13 +14,9 @@ const (
 )
 
 var CatalogItems = []StoreItem{
-	// Boosts & Time (Idle Essentials)
-	{Code: "instant_collect_2h", Name: "Time Warp (2h)", CostSC: 60, Category: "boosts", Icon: "⏩", Badge: "HOT", Description: "Instantly collects 2 hours of Duel Points, Dust & XP"},
-	{Code: "farm_speed_2x_1h", Name: "Farm Speed Boost (1h)", CostSC: 40, Category: "boosts", Icon: "⚡", Description: "2x offline farm speed for 1 hour"},
-	{Code: "farm_speed_2x_6h", Name: "Hyper Speed Boost (6h)", CostSC: 180, Category: "boosts", Icon: "🚀", Badge: "BEST VALUE", Description: "2x offline farm speed for 6 hours (save 60 SC)"},
-	{Code: "xp_booster_24h", Name: "XP Booster (24h)", CostSC: 80, Category: "boosts", Icon: "📈", Description: "+50% Duelist XP for 24 hours"},
-	{Code: "offline_extender_24h", Name: "Offline Extender (24h)", CostSC: 50, Category: "boosts", Icon: "⏳", Description: "Increases offline farm cap to 24 hours"},
-	{Code: "offline_extender_48h", Name: "Millennium Clock (48h)", CostSC: 120, Category: "boosts", Icon: "🕰️", Badge: "NEW", Description: "Increases offline farm cap to 48 hours"},
+	// Duel Boosts
+	{Code: "xp_booster_24h", Name: "XP Booster (24h)", CostSC: 80, Category: "boosts", Icon: "📈", Badge: "HOT", Description: "+50% Duelist XP in all duels for 24 hours"},
+	{Code: "xp_booster_7d", Name: "XP Booster (7 Days)", CostSC: 300, Category: "boosts", Icon: "🚀", Badge: "BEST VALUE", Description: "+50% Duelist XP in all duels for 7 full days (save 260 SC)"},
 
 	// Forging & Resources
 	{Code: "bundle_duelist_chest", Name: "Duelist Supply Chest", CostSC: 160, Category: "resources", Icon: "🧰", Badge: "POPULAR", Description: "+3,000 DP & +350 Card Dust"},
@@ -28,7 +24,7 @@ var CatalogItems = []StoreItem{
 	{Code: "bundle_dust_500", Name: "Arcane Dust Chest", CostSC: 45, Category: "resources", Icon: "✨", Description: "+500 Card Dust to craft tradeable cards"},
 
 	// Packs & Relics
-	{Code: "card_pack_standard", Name: "Standard Pack (5 Cards)", CostSC: 150, Category: "packs", Icon: "🎴", Description: "5 cards from the Season 1 farmable pool"},
+	{Code: "card_pack_standard", Name: "Standard Pack (5 Cards)", CostSC: 150, Category: "packs", Icon: "🎴", Description: "5 cards from the Season 1 pool"},
 	{Code: "card_pack_triple", Name: "Triple Pack Combo (15)", CostSC: 400, Category: "packs", Icon: "🎁", Badge: "BEST VALUE", Description: "15 Season 1 cards — save 50 SC"},
 }
 
@@ -167,68 +163,16 @@ func (s *Service) SpendSC(ctx context.Context, accountID, itemCode string) (int,
 	// Apply pay-to-fast effect (all checked; rollback on failure)
 	effectMsg := item.Description
 	switch item.Code {
-	case "offline_extender_24h":
-		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET offline_cap_hours = GREATEST(offline_cap_hours, 24) WHERE account_id = $1 AND is_active = TRUE`, accountID)
-		if err != nil {
-			return 0, "", err
-		}
-		if tag.RowsAffected() == 0 {
-			return 0, "", fmt.Errorf("deploy to an active farm zone before extending offline cap")
-		}
-		effectMsg = "Offline farm cap extended to 24h!"
-	case "offline_extender_48h":
-		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET offline_cap_hours = GREATEST(offline_cap_hours, 48) WHERE account_id = $1 AND is_active = TRUE`, accountID)
-		if err != nil {
-			return 0, "", err
-		}
-		if tag.RowsAffected() == 0 {
-			return 0, "", fmt.Errorf("deploy to an active farm zone before extending offline cap")
-		}
-		effectMsg = "Millennium Clock activated: offline farm cap extended to 48h!"
-	case "farm_speed_2x_1h":
-		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET speed_multiplier = 2.0, boost_expires_at = GREATEST(NOW(), COALESCE(boost_expires_at, NOW())) + INTERVAL '1 hour' WHERE account_id = $1 AND is_active = TRUE`, accountID)
-		if err != nil {
-			return 0, "", err
-		}
-		if tag.RowsAffected() == 0 {
-			return 0, "", fmt.Errorf("deploy to an active farm zone before activating 2x Farm Speed")
-		}
-		effectMsg = "2x Farm Speed active (+1 hour)!"
-	case "farm_speed_2x_6h":
-		tag, err := tx.Exec(ctx, `UPDATE player_farm_sessions SET speed_multiplier = 2.0, boost_expires_at = GREATEST(NOW(), COALESCE(boost_expires_at, NOW())) + INTERVAL '6 hours' WHERE account_id = $1 AND is_active = TRUE`, accountID)
-		if err != nil {
-			return 0, "", err
-		}
-		if tag.RowsAffected() == 0 {
-			return 0, "", fmt.Errorf("deploy to an active farm zone before activating 2x Farm Speed")
-		}
-		effectMsg = "Hyper 2x Farm Speed active (+6 hours)!"
-	case "instant_collect_2h":
-		// Classic Idle "Time Warp" — instant 2h worth of resources scaled by VIP level!
-		var vipLvl int
-		_ = tx.QueryRow(ctx, `
-			SELECT CASE WHEN vip_expires_at IS NOT NULL AND vip_expires_at <= NOW() THEN 0 ELSE vip_level END
-			FROM player_vip WHERE account_id = $1`, accountID).Scan(&vipLvl)
-		mult := 1.0 + float64(vipLvl)*0.25
-		dpGain := int64(360.0 * mult)
-		dustGain := int64(30.0 * mult)
-		xpGain := int64(60.0 * mult)
-		if _, err := tx.Exec(ctx, `
-			UPDATE account_wallets SET duel_points = duel_points + $1, card_dust = card_dust + $2, updated_at = NOW()
-			WHERE account_id = $3`, dpGain, dustGain, accountID); err != nil {
-			return 0, "", err
-		}
-		if _, err := tx.Exec(ctx, `
-			UPDATE account_progression SET duelist_xp = duelist_xp + $1, updated_at = NOW()
-			WHERE account_id = $2`, xpGain, accountID); err != nil {
-			return 0, "", err
-		}
-		effectMsg = fmt.Sprintf("⏩ Time Warp (2h): +%d DP, +%d Dust, +%d XP!", dpGain, dustGain, xpGain)
 	case "xp_booster_24h":
 		if _, err := tx.Exec(ctx, `UPDATE account_progression SET xp_boost_expires_at = GREATEST(NOW(), COALESCE(xp_boost_expires_at, NOW())) + INTERVAL '24 hours', updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
 			return 0, "", err
 		}
 		effectMsg = "+50% Duelist XP Booster active (+24 hours)!"
+	case "xp_booster_7d":
+		if _, err := tx.Exec(ctx, `UPDATE account_progression SET xp_boost_expires_at = GREATEST(NOW(), COALESCE(xp_boost_expires_at, NOW())) + INTERVAL '7 days', updated_at = NOW() WHERE account_id = $1`, accountID); err != nil {
+			return 0, "", err
+		}
+		effectMsg = "+50% Duelist XP Booster active (+7 days)!"
 	case "bundle_duelist_chest":
 		if _, err := tx.Exec(ctx, `
 			UPDATE account_wallets SET duel_points = duel_points + 3000, card_dust = card_dust + 350, updated_at = NOW()

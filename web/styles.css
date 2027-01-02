@@ -1111,7 +1111,7 @@ body.dm-lock { overflow: hidden; }
 .cyan-txt { color: var(--cyan); }
 .purp-txt { color: var(--purple); }
 
-/* ==================== VIP AUTO-FARM UI ==================== */
+/* ==================== VIP BADGE UI ==================== */
 .vip-hud-badge {
   background: linear-gradient(135deg, rgba(168, 85, 247, 0.25), rgba(245, 185, 53, 0.28));
   border: 1px solid rgba(245, 185, 53, 0.65);
@@ -1800,12 +1800,9 @@ body.dm-lock { overflow: hidden; }
 .pvp-queue-countdown strong { color: var(--gold-bright); font-size: 1.15rem; }
 .hand-card.disabled-hand { opacity: 0.55; pointer-events: none; }
 
-/* ==================== EXCLUSIVE IDLE FARM & DAILY MISSIONS WINDOWS ==================== */
-.side-btn:hover .icon-idlefarm .hourglass-body, .side-btn.active .icon-idlefarm .hourglass-body { transform: rotate(180deg); }
-.side-btn:hover .icon-idlefarm .hourglass-sand, .side-btn.active .icon-idlefarm .hourglass-sand { transform: scale(1.35); }
+/* ==================== DAILY MISSIONS WINDOW ==================== */
 .side-btn:hover .icon-missions .mission-check, .side-btn.active .icon-missions .mission-check { transform: scale(1.18) translateY(-1px); }
 
-.idlefarm-hero { background: linear-gradient(135deg, rgba(245, 185, 53, 0.14), rgba(16, 185, 129, 0.12) 45%, rgba(15, 23, 42, 0.94)); }
 .missions-hero { background: linear-gradient(135deg, rgba(56, 189, 248, 0.14), rgba(168, 85, 247, 0.12) 45%, rgba(15, 23, 42, 0.94)); }
 
 .idle-zones-grid {
@@ -3557,8 +3554,7 @@ html, body {
 }
 .vip-hud-badge,
 .bp-hud-btn,
-#dockAutoToggleBtn,
-#dockOfflineTimeBtn {
+#dockAutoToggleBtn {
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
@@ -3811,8 +3807,7 @@ body:has(#gameShell.hidden) .floating-chat-win {
 
 
 /* ---------- DEDICATED MODE KEY-ART BANNERS (CAMPAIGN, TOWER, RAID, MARKET) ---------- */
-#tab-campaign > .chamfer-panel:first-child,
-#tab-idlefarm > .chamfer-panel:first-child {
+#tab-campaign > .chamfer-panel:first-child {
   background-image:
     var(--filigree-tl), var(--filigree-tr), var(--filigree-bl), var(--filigree-br),
     linear-gradient(180deg, rgba(16, 12, 8, 0.56) 0%, rgba(12, 9, 6, 0.86) 100%),

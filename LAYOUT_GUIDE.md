@@ -113,10 +113,15 @@ Ordem da esquerda para a direita:
 | **SOCIAL** | `market` | `#tab-market` | Market | `icon-market.png` |
 | **SOCIAL** | `store` | `#tab-store` | Shop | `icon-shop.png` |
 
-*(Existem ainda `#tab-idlefarm` e `#tab-duelists` no HTML como seções internas/legadas.)*
+*(Existe ainda `#tab-duelists` no HTML como seção interna de duelistas; `#tab-idlefarm` e todo o sistema de Farm Offline foram removidos em `v20270102c`.)*
 
 ### D. Destaques de Layout por Tela
-- **Arena (`#tab-farm`):** playmat `assets/arena-playmat.jpg`, barras de LP em gauges metálicos, medalhão `VS`, indicador das 5 fases (`DP`, `SP`, `MP1`, `BP`, `EP`) com flash, **setas SVG animadas de alvo e efeito** (`web/card_fx.js`, `v20261225i` — ataques, direto na barra de LP, magias, traps e prévia tracejada dourada no turno manual), controles estilizados (`web/arena_controls.js`): Duelista, Dificuldade (`Normal / Difícil / Sombrio`), Velocidade ao vivo (`1x / 2x / 4x` conectada ao worker do servidor via `POST /api/v1/duels/pve/arena-auto/speed`), botão `INICIAR DUELO` + toggle `AUTO`.
+- **Arena (`#tab-farm` — reorganizada em 4 cantos inspirada no YGOIdle em `v20270102a`):**
+  - **Canto Superior Esquerdo:** fita de Rival / Dificuldade / Duelo + toggle `[Idle | Jogar]` e seletor de velocidade (`1x / 2x`, `v20270102b`).
+  - **Topo Central:** pílula das 6 fases (`DP`, `SP`, `MP1`, `BP`, `MP2`, `EP`).
+  - **Canto Superior Direito / Inferior Esquerdo:** placas de Oponente e Jogador (mão + barra de LP segmentada em 10 blocos) + ticker de histórico abrindo `#duelLogModal`.
+  - **Centro:** playmat 3D simétrico 2×7 com rio central brilhante, cartas em DEF/Set rotacionadas `90°`, badges `⚔ ATK / 🛡 DEF` e **setas SVG animadas de alvo e efeito** (`web/card_fx.js`).
+  - **Meio Esquerdo:** Inspetor de Carta horizontal em 2 colunas; **Base Central:** mão em leque + popover de Extra Deck; **Canto Inferior Direito:** dock de comandos de turno.
 - **História (`#tab-campaign`):** Visual Novel (`web/story_vn.js`) com 3 sagas jogáveis (24 capítulos) + roadmap bloqueado (`GX`, `5D's`, `ZEXAL`).
 - **Fichário (`#tab-collection`):** manuseio físico (`web/binder.js`) com busca em tempo real, 8 filtros, drag-and-drop, setas `◀ ▶`, fixar/resetar ordem salva por conta no `localStorage`.
 - **Mochila (`#tab-backpack`):** exibe boosts ativos e itens (`web/backpack.js`).
@@ -150,7 +155,6 @@ Ordem da esquerda para a direita:
 - `assets/mode-market.jpg`
 - `assets/mode-raid.jpg`
 - `assets/mode-tower.jpg`
-- `assets/npc-guardian.jpg`
 
 ### Ícones & Retratos de UI (`web/assets/ui/`)
 - **Moedas / Medallions:** `dp-coin.png`, `sc-crystal.png`, `dust-vial.png`, `vs-medallion.png`
@@ -174,14 +178,13 @@ Ordem da esquerda para a direita:
 | `pack_opener.js` | ~28 KB | Animação flutuante de abertura de 1 ou múltiplos boosters |
 | `profile.js` | ~26 KB | Perfil de jogador e seleção dos 4 retratos editoriais |
 | `binder.js` | ~19 KB | Fichário físico com filtros, busca e drag-and-drop |
-| `offline_farm_ui.js` | ~16 KB | Modal de farm offline |
 | `livepvp.js` | ~15 KB | PvP ao vivo (WebSocket) |
 | `battlepass.js` | ~14 KB | Passe de Batalha |
 | `timers.js` | ~11 KB | Timers e badges de modos ativos |
 | `growth.js` | ~11 KB | Vote & Ganhe (TopIdle/IdleHub), cupons, `?ref=`, bind de convidado e ponto verde no HUD |
 | `vip.js` | ~10 KB | Centro VIP |
 | `shop_carousel.js` | ~10 KB | Vitrine de itens/boosts da loja |
-| `arena_controls.js` | ~9 KB | Controles estilizados da Arena (rival, dificuldade, velocidade 1x/2x/4x) |
+| `arena_controls.js` | ~9 KB | Controles estilizados da Arena (rival, dificuldade, velocidade 1x/2x) |
 | `floating_duel.js` | ~9 KB | Modal flutuante de duelos especiais |
 | `tournaments.js` | ~8 KB | Torneios e bracket |
 | `backpack.js` | ~6 KB | Menu Mochila |
@@ -196,6 +199,6 @@ Ordem da esquerda para a direita:
 
 1. Rodar `node --check web/<arquivos-alterados>.js`.
 2. Se mexer em backend Go: `go test ./internal/...` e `go build -o NUL ./cmd/server`.
-3. Atualizar versão nos 3 lugares (`backend/cmd/server/main.go`, `web/updates.js`, `web/index.html`).
-4. Garantir que nenhum `dwConfirm` fique atrás de outro modal e que nenhuma menção a `ESS` / `Essência` reapareça.
+3. Atualizar versão nos 4 lugares (`backend/cmd/server/version.go`, `backend/cmd/server/changelog.json`, `web/updates.js`, `web/index.html`).
+4. Garantir que nenhum `dwConfirm` fique atrás de outro modal e que nenhuma menção a `ESS` / `Essência` ou `Farm Offline` reapareça.
 5. Fazer `git push origin main` e disparar o deploy no Render.
