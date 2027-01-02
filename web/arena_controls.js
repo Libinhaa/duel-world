@@ -1,4 +1,4 @@
-// ==================== STYLIZED ARENA CONTROLS (RIVAL PICKER, DIFFICULTY & SPEED BUTTONS) ====================
+// ==================== YGOIDLE-INSPIRED TOP-LEFT ARENA CONTROLS (RIVAL RIBBON + [IDLE | JOGAR] & SPEED) ====================
 (function () {
   const getLang = () => {
     const raw = (window.DW_I18N?.getLang?.() || localStorage.getItem('dw_lang') || 'en').toLowerCase();
@@ -23,40 +23,44 @@
 
     const wrap = document.createElement('div');
     wrap.id = 'arenaRichControls';
-    wrap.className = 'arena-rich-bar';
+    wrap.className = 'yg-tl-controls-stack';
     wrap.innerHTML = `
-      <div class="arena-ctrl-group arena-rival-group">
-        <span class="arena-ctrl-label" id="acRivalLbl">🎭 RIVAL</span>
+      <div class="yg-tl-row1">
         <div class="arena-rival-dropdown">
-          <button type="button" class="arena-rival-trigger" id="acRivalTrigger">
+          <button type="button" class="arena-rival-trigger yg-rival-pill" id="acRivalTrigger" title="Escolher Oponente">
+            <span class="yg-rival-ico">⚔️</span>
             <span id="acRivalCurrent">Select Rival</span>
             <span class="arena-caret">▾</span>
           </button>
-          <div class="arena-rival-menu hidden" id="acRivalMenu"></div>
         </div>
-      </div>
 
-      <div class="arena-ctrl-group">
-        <span class="arena-ctrl-label" id="acDiffLbl">⚖️ DIFFICULTY</span>
-        <div class="arena-seg-group" id="acDiffGroup">
-          <button type="button" class="arena-seg-btn diff-normal" data-diff="normal" title="Base: ~75 DP / 140 XP (+VIP/Tier)">
-            <span>🛡️ Normal</span><small>1.0x</small>
+        <div class="arena-seg-group yg-diff-pills" id="acDiffGroup">
+          <button type="button" class="arena-seg-btn diff-normal" data-diff="normal" title="Normal (1.0x Recompensas)">
+            <span>Normal</span>
           </button>
-          <button type="button" class="arena-seg-btn diff-hard" data-diff="hard" title="Base: ~165 DP / 308 XP (+VIP/Tier)">
-            <span>⚔️ Hard</span><small>2.2x</small>
+          <button type="button" class="arena-seg-btn diff-hard" data-diff="hard" title="Difícil (2.2x Recompensas)">
+            <span>Hard</span>
           </button>
-          <button type="button" class="arena-seg-btn diff-shadow" data-diff="shadow" title="Base: ~285 DP / 532 XP (+VIP/Tier)">
-            <span>👁️ Shadow</span><small>3.8x</small>
+          <button type="button" class="arena-seg-btn diff-shadow" data-diff="shadow" title="Sombrio (3.8x Recompensas)">
+            <span>Shadow</span>
           </button>
         </div>
       </div>
 
-      <div class="arena-ctrl-group">
-        <span class="arena-ctrl-label" id="acSpeedLbl">⏱️ SPEED</span>
-        <div class="arena-seg-group" id="acSpeedGroup">
-          <button type="button" class="arena-seg-btn speed-btn" data-speed="280"><span>▶ 1x</span></button>
-          <button type="button" class="arena-seg-btn speed-btn" data-speed="160"><span>⏩ 2x</span></button>
-          <button type="button" class="arena-seg-btn speed-btn" data-speed="70"><span>⚡ 4x</span></button>
+      <div class="yg-tl-row2">
+        <div class="yg-mode-segmented" id="acModeGroup" role="group" aria-label="Duel Mode">
+          <button type="button" class="yg-mode-btn" id="acModeIdleBtn" data-mode="idle" title="Auto-Duel contínuo (Idle)">
+            Idle
+          </button>
+          <button type="button" class="yg-mode-btn active" id="acModePlayBtn" data-mode="play" title="Controle manual turno a turno (Jogar)">
+            Jogar
+          </button>
+        </div>
+
+        <div class="arena-seg-group yg-speed-pills" id="acSpeedGroup">
+          <button type="button" class="arena-seg-btn speed-btn" data-speed="280"><span>1×</span></button>
+          <button type="button" class="arena-seg-btn speed-btn" data-speed="160"><span>2×</span></button>
+          <button type="button" class="arena-seg-btn speed-btn" data-speed="70"><span>4×</span></button>
         </div>
       </div>
     `;
@@ -64,15 +68,18 @@
     const btnRow = stageControls.querySelector('.btn-row');
     if (btnRow) {
       stageControls.insertBefore(wrap, btnRow);
+      // Move #startDuelBtn cleanly into Row 1 right next to Difficulty pills!
+      const startBtn = document.getElementById('startDuelBtn');
+      const row1 = wrap.querySelector('.yg-tl-row1');
+      if (startBtn && row1) {
+        row1.appendChild(startBtn);
+      }
     } else {
       stageControls.appendChild(wrap);
     }
 
     const trigger = wrap.querySelector('#acRivalTrigger');
     const curTxt = wrap.querySelector('#acRivalCurrent');
-    // Portal menu directly onto <body> so parent overflow:hidden / clip-path can NEVER clip it!
-    const oldLocalMenu = wrap.querySelector('#acRivalMenu');
-    if (oldLocalMenu) oldLocalMenu.remove();
     const menu = document.createElement('div');
     menu.id = 'acRivalMenu';
     menu.className = 'arena-rival-menu hidden';
@@ -83,8 +90,8 @@
       const maxH = 300;
       const spaceBelow = window.innerHeight - rect.bottom - 12;
       const spaceAbove = rect.top - 12;
-      menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 280) - 8))}px`;
-      menu.style.width = `${Math.min(window.innerWidth - 16, Math.max(rect.width, 280))}px`;
+      menu.style.left = `${Math.max(8, Math.min(rect.left, window.innerWidth - Math.max(rect.width, 260) - 8))}px`;
+      menu.style.width = `${Math.min(window.innerWidth - 16, Math.max(rect.width, 260))}px`;
       if (spaceBelow < 180 && spaceAbove > spaceBelow) {
         menu.style.top = 'auto';
         menu.style.bottom = `${window.innerHeight - rect.top + 6}px`;
@@ -97,15 +104,16 @@
     }
 
     function syncLabels() {
-      wrap.querySelector('#acRivalLbl').textContent = L('🎭 RIVAL', '🎭 DUELISTA', '🎭 RIVAL');
-      wrap.querySelector('#acDiffLbl').textContent = L('⚖️ DIFFICULTY', '⚖️ DIFICULDADE', '⚖️ DIFICULTAD');
-      wrap.querySelector('#acSpeedLbl').textContent = L('⏱️ SPEED', '⏱️ VELOCIDADE', '⏱️ VELOCIDAD');
       const dN = wrap.querySelector('[data-diff="normal"] span');
       const dH = wrap.querySelector('[data-diff="hard"] span');
       const dS = wrap.querySelector('[data-diff="shadow"] span');
-      if (dN) dN.textContent = L('🛡️ Normal', '🛡️ Normal', '🛡️ Normal');
-      if (dH) dH.textContent = L('⚔️ Hard', '⚔️ Difícil', '⚔️ Difícil');
-      if (dS) dS.textContent = L('👁️ Shadow', '👁️ Sombrio', '👁️ Sombrío');
+      if (dN) dN.textContent = L('Normal', 'Normal', 'Normal');
+      if (dH) dH.textContent = L('Hard', 'Difícil', 'Difícil');
+      if (dS) dS.textContent = L('Shadow', 'Sombrio', 'Sombrío');
+      const playBtn = wrap.querySelector('#acModePlayBtn');
+      if (playBtn) playBtn.textContent = L('Play', 'Jogar', 'Jugar');
+      const startBtn = document.getElementById('startDuelBtn');
+      if (startBtn) startBtn.textContent = L('⚔️ DUEL', '⚔️ DUELAR', '⚔️ DUELO');
     }
 
     function syncDiff() {
@@ -122,10 +130,25 @@
       });
     }
 
+    function isAutoActiveNow() {
+      const autoBtn = document.getElementById('autoDuelSwitchBtn');
+      return !!(autoBtn && (autoBtn.classList.contains('active') || autoBtn.classList.contains('auto-on')));
+    }
+
+    function syncModeSegment() {
+      const isLivePvP = !!(window.LivePvP?.isActive?.());
+      const modeGroup = wrap.querySelector('#acModeGroup');
+      if (modeGroup) modeGroup.classList.toggle('hidden', isLivePvP);
+      const idleOn = isAutoActiveNow();
+      wrap.querySelector('#acModeIdleBtn')?.classList.toggle('active', idleOn);
+      wrap.querySelector('#acModePlayBtn')?.classList.toggle('active', !idleOn);
+    }
+    window.syncArenaModeSegment = syncModeSegment;
+
     function syncRivals() {
       const opts = Array.from(rivalSel.options || []);
       const selOpt = opts[rivalSel.selectedIndex] || opts[0];
-      curTxt.textContent = selOpt ? selOpt.textContent.trim() : L('Select Rival', 'Escolher Duelista', 'Elegir Rival');
+      curTxt.textContent = selOpt ? selOpt.textContent.trim().split(' (')[0] : L('Select Rival', 'Escolher Duelista', 'Elegir Rival');
 
       if (!opts.length) {
         menu.innerHTML = `<div class="arena-rival-empty">${L('Loading duelists...', 'Carregando duelistas...', 'Cargando duelistas...')}</div>`;
@@ -182,7 +205,25 @@
       });
     });
 
-    // Keep rich UI synced when code mutates the underlying selects
+    // Segmented [Idle | Jogar] Switch (exact YGOIdle ergonomics!)
+    wrap.querySelector('#acModeIdleBtn')?.addEventListener('click', () => {
+      if (!isAutoActiveNow() && typeof window.toggleUnifiedArenaAuto === 'function') {
+        window.toggleUnifiedArenaAuto();
+      }
+      setTimeout(syncModeSegment, 40);
+    });
+    wrap.querySelector('#acModePlayBtn')?.addEventListener('click', () => {
+      if (isAutoActiveNow() && typeof window.toggleUnifiedArenaAuto === 'function') {
+        window.toggleUnifiedArenaAuto();
+      }
+      setTimeout(syncModeSegment, 40);
+    });
+
+    const autoBtn = document.getElementById('autoDuelSwitchBtn');
+    if (autoBtn) {
+      new MutationObserver(syncModeSegment).observe(autoBtn, { attributes: true, attributeFilter: ['class'] });
+    }
+
     const obs = new MutationObserver(() => syncRivals());
     obs.observe(rivalSel, { childList: true, subtree: true });
     rivalSel.addEventListener('change', syncRivals);
@@ -194,6 +235,7 @@
     syncDiff();
     syncSpeed();
     syncRivals();
+    syncModeSegment();
   }
 
   if (document.readyState === 'loading') {

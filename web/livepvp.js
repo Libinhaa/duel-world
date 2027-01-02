@@ -49,11 +49,15 @@
 
     const oppBadge = `${st.opponent_name}${st.is_human_opponent ? ' (LIVE)' : ' (AI)'}`;
     updateLPBars(st.player_lp, st.opponent_lp, oppBadge);
-    setDuelPhaseRibbon(st.phase === 'BATTLE' ? 'BP' : 'MP1');
+    setDuelPhaseRibbon(st.phase === 'BATTLE' ? 'BP' : 'MP1', false, st.turn || 1);
+    window.syncArenaModeSegment?.();
 
     $('manualHandTray')?.classList.remove('hidden');
     $('manualDeckLeft').textContent = `Deck: ${st.deck_remaining}`;
     $('youDeckBadge').textContent = `DECK ${st.deck_remaining}`;
+    if ($('youDeckCountNum')) $('youDeckCountNum').textContent = String(st.deck_remaining ?? 0);
+    if ($('oppHandCountVal')) $('oppHandCountVal').textContent = String(st.opponent_hand_count ?? 5);
+    if ($('oppDeckBadge')) $('oppDeckBadge').textContent = String(st.opponent_deck_remaining ?? Math.max(0, 35 - (st.turn || 1)));
     $('youGYBadge').textContent = st.player_gy_count || 0;
     $('oppGYBadge').textContent = st.opponent_gy_count || 0;
     $('manualGYInfo').textContent = `GY: ${st.player_gy_count || 0} / ${st.opponent_gy_count || 0}`;
@@ -92,12 +96,12 @@
     (st.player_field || []).forEach((m, idx) => {
       const slotEl = $(YOU_MON_SLOTS[idx]);
       if (!slotEl) return;
-      const isDef = m.position === 'DEF';
+      const isDef = m.position === 'DEF' || !!m.face_down;
       const liveATK = m.effective_atk ?? m.atk;
-      const statVal = isDef ? `DEF ${m.def}` : `ATK ${liveATK}`;
+      const statVal = isDef ? `🛡 ${m.def}` : `⚔ ${liveATK}`;
       const canAtt = st.is_my_turn && st.can_attack_turn && !isDef && !m.has_attacked && !st.finished;
       const imgSrc = m.face_down ? 'assets/card-back.jpg?v=ygo' : escapeHtml(m.image_url_small || 'assets/card-back.jpg?v=ygo');
-      slotEl.innerHTML = `<div class="summoned-card ${isDef ? 'def-mode' : ''} ${canAtt ? 'can-attack' : ''}"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div><button class="zoom-btn-card" title="Zoom">🔍</button><button class="pos-btn" title="Switch ATK/DEF">⇄</button></div>`;
+      slotEl.innerHTML = `<div class="summoned-card ${isDef ? 'def-mode' : ''} ${canAtt ? 'can-attack' : ''}"><img src="${imgSrc}" alt="" /><div class="summoned-atk ${isDef ? 'is-def' : 'is-atk'}">${statVal}</div><button class="zoom-btn-card" title="Zoom">🔍</button><button class="pos-btn" title="Switch ATK/DEF">⇄</button></div>`;
       const cardDiv = slotEl.querySelector('.summoned-card');
       bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
       cardDiv.querySelector('.pos-btn').onclick = (e) => {
@@ -128,10 +132,10 @@
     (st.opponent_field || []).forEach((m, idx) => {
       const slotEl = $(OPP_MON_SLOTS[idx]);
       if (!slotEl) return;
-      const isDef = m.position === 'DEF';
-      const statVal = m.face_down ? 'SET' : (isDef ? `DEF ${m.def}` : `ATK ${m.effective_atk || m.atk}`);
+      const isDef = m.position === 'DEF' || !!m.face_down;
+      const statVal = m.face_down ? '🛡 SET' : (isDef ? `🛡 ${m.def}` : `⚔ ${m.effective_atk || m.atk}`);
       const imgSrc = m.face_down ? 'assets/card-back.jpg?v=ygo' : escapeHtml(m.image_url_small || 'assets/card-back.jpg?v=ygo');
-      slotEl.innerHTML = `<div class="summoned-card opp-card ${isDef ? 'def-mode' : ''} ${idx === liveTargetSlot ? 'targeted' : ''}" title="Click to target"><img src="${imgSrc}" alt="" /><div class="summoned-atk">${statVal}</div>${m.face_down ? '' : '<button class="zoom-btn-card" title="Zoom">🔍</button>'}</div>`;
+      slotEl.innerHTML = `<div class="summoned-card opp-card ${isDef ? 'def-mode' : ''} ${idx === liveTargetSlot ? 'targeted' : ''}" title="Click to target"><img src="${imgSrc}" alt="" /><div class="summoned-atk ${isDef ? 'is-def' : 'is-atk'}">${statVal}</div>${m.face_down ? '' : '<button class="zoom-btn-card" title="Zoom">🔍</button>'}</div>`;
       const cardDiv = slotEl.querySelector('.summoned-card');
       if (!m.face_down) bindCardZoom(cardDiv, m, cardDiv.querySelector('.zoom-btn-card'));
       cardDiv.onclick = () => {

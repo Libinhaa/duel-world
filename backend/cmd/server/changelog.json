@@ -1,5 +1,15 @@
 [
   {
+    "date": "2027-01-02",
+    "items": [
+      "Reorganized the Duel Arena into a full-viewport 4-corner layout inspired by YGOIdle: top-left Rival & [Idle | Jogar] + Speed controls, top-center 6-phase pill (Compra, Apoio, Principal 1, Batalha, Principal 2, Final), top-right Opponent combatant plate (with hand count & 10-segment LP bar), bottom-left Player plate + live Duel Log ticker (opening full History modal on click), bottom-center fanned Hand Bridge, and bottom-right stacked Turn Command Dock",
+      "Upgraded the 3D Playmat to a larger, unobstructed 2x7 symmetric grid divided by a glowing turquoise/gold river seam, featuring circular Field Spell pads, 3D stacked Deck counters, horizontal 90-degree Defense/Set cards, and crisp sword/shield ATK/DEF pills",
+      "Added a middle-left 2-column horizontal Card Inspector when hovering any card on the Arena field or in hand"
+    ],
+    "title": "Full-Viewport 4-Corner Duel Arena Redesign",
+    "version": "20270102a"
+  },
+  {
     "date": "2027-01-01",
     "items": [
       "Rebalanced daily free Soul Crystal bonus to +5 SC/day (150 SC/month = 3 premium boosters/month for F2P) to preserve long-term currency value",

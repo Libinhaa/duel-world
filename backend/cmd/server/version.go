@@ -9,8 +9,8 @@ import (
 )
 
 const (
-	appVersion   = "20270101a"
-	appBuildDate = "2027-01-01"
+	appVersion   = "20270102a"
+	appBuildDate = "2027-01-02"
 )
 
 //go:embed changelog.json
