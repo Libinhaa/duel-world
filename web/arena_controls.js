@@ -60,7 +60,6 @@
         <div class="arena-seg-group yg-speed-pills" id="acSpeedGroup">
           <button type="button" class="arena-seg-btn speed-btn" data-speed="280"><span>1×</span></button>
           <button type="button" class="arena-seg-btn speed-btn" data-speed="160"><span>2×</span></button>
-          <button type="button" class="arena-seg-btn speed-btn" data-speed="70"><span>4×</span></button>
         </div>
       </div>
     `;
@@ -124,7 +123,7 @@
     }
 
     function syncSpeed() {
-      const val = speedSel.value || '160';
+      const val = speedSel.value || '280';
       wrap.querySelectorAll('#acSpeedGroup .arena-seg-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.speed === val);
       });

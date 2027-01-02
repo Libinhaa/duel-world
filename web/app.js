@@ -641,9 +641,16 @@ function applyArenaPrefs() {
     diffSel.value = p.difficulty;
     diffSel.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  if (speedSel && p.speed && Array.from(speedSel.options).some(o => o.value === String(p.speed))) {
-    speedSel.value = String(p.speed);
-    speedSel.dispatchEvent(new Event('change', { bubbles: true }));
+  if (speedSel && p.speed) {
+    let savedSpd = String(p.speed);
+    if (savedSpd === '70') {
+      savedSpd = '160'; // Migrate retired 4x preference cleanly to 2x
+      saveArenaPrefs({ speed: '160' });
+    }
+    if (Array.from(speedSel.options).some(o => o.value === savedSpd)) {
+      speedSel.value = savedSpd;
+      speedSel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
   }
   if (!activeDuelistId && p.duelist_id) {
     activeDuelistId = p.duelist_id;
@@ -748,7 +755,7 @@ document.getElementById('duelSpeedSelect')?.addEventListener('change', (e) => {
   const val = String(e.target?.value || '');
   if (!val) return;
   saveArenaPrefs({ speed: val });
-  const speedNum = parseInt(val, 10) || 160;
+  const speedNum = parseInt(val, 10) || 280;
   if (typeof bgArenaAuto !== 'undefined' && bgArenaAuto.running) {
     bgArenaAuto.speed = speedNum;
     if (typeof startBgArenaAutoPoll === 'function') startBgArenaAutoPoll();
@@ -1606,8 +1613,9 @@ async function executePvEDuel(fastMode = false) {
 
     for (let i = 0; i < (duel.events || []).length; i++) {
       const ev = duel.events[i];
-      const liveSpeedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10);
-      const stepDelay = fastMode ? Math.min(90, liveSpeedVal) : Math.max(70, liveSpeedVal);
+      const liveSpeedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '280', 10);
+      const baseStepMs = liveSpeedVal >= 240 ? 1100 : 620;
+      const stepDelay = fastMode ? Math.round(baseStepMs * 0.5) : baseStepMs;
       await new Promise(r => setTimeout(r, stepDelay));
       updateLPBars(ev.player_lp, ev.opponent_lp);
       if (ev.board) {
@@ -1910,11 +1918,12 @@ function renderManualBoard(st, playFX = true) {
     manualFxTimers.forEach(id => clearTimeout(id));
     manualFxTimers = [];
     const logEl = document.getElementById('duelLog');
+    const evGapMs = (parseInt(document.getElementById('duelSpeedSelect')?.value || '280', 10) >= 240) ? 520 : 320;
     (st.last_events || []).forEach((ev, i) => {
       if (!st.finished) {
         const tid = setTimeout(() => {
           playDuelEventFX(ev, YOU_MON_SLOTS[0], OPP_MON_SLOTS[selectedTargetSlot] || OPP_MON_SLOTS[0], false);
-        }, i * 240);
+        }, i * evGapMs);
         manualFxTimers.push(tid);
       }
       const rawEvLine = `[T${ev.turn}] ${ev.details}`;
@@ -2115,8 +2124,9 @@ function setManualAutoMode(enabled, silent = false, autoPauseIfInMatch = false) 
 }
 
 function getAutoStepDelay() {
-  const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10);
-  return Math.max(260, speedVal * 2.4);
+  const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '280', 10);
+  // Halved match speed: 1x (280) = 2200ms/step, 2x (160) = 1250ms/step
+  return speedVal >= 240 ? 2200 : 1250;
 }
 
 let manualAutoRetryCount = 0;
@@ -3858,7 +3868,7 @@ window.toggleUnifiedArenaAuto = async function () {
       const zone_id = (typeof activeZoneId === 'number' && activeZoneId > 0) ? activeZoneId : 1;
       const duelist_id = activeDuelistId || '';
       const diff = document.getElementById('duelDifficultySelect')?.value || 'normal';
-      const speed = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10) || 160;
+      const speed = parseInt(document.getElementById('duelSpeedSelect')?.value || '280', 10) || 280;
       const res = await api('/duels/pve/arena-auto/start', 'POST', { zone_id, duelist_id, difficulty: diff, speed });
       bgArenaAuto = res?.arena_auto || { running: true };
       manualAutoOn = true;
@@ -3878,8 +3888,8 @@ window.toggleUnifiedArenaAuto = async function () {
 };
 
 function startBgArenaAutoPoll() {
-  const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '160', 10) || 160;
-  const mirrorPollMs = speedVal >= 240 ? 650 : (speedVal <= 100 ? 260 : 420);
+  const speedVal = parseInt(document.getElementById('duelSpeedSelect')?.value || '280', 10) || 280;
+  const mirrorPollMs = speedVal >= 240 ? 900 : 550;
   const desiredMs = (bgArenaAuto.running && isArenaBoardMirrorSafe()) ? mirrorPollMs : 3500;
   if (bgArenaAutoTimer && bgArenaAutoCurrentInterval === desiredMs) return;
   if (bgArenaAutoTimer) clearInterval(bgArenaAutoTimer);

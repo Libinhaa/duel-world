@@ -33,14 +33,14 @@ var (
 		Level: 0, Name: "Free Duelist",
 		FarmSpeedMult: 1.0, OfflineCapHours: 12, OfflineCooldownMin: 30,
 		DPBonusPct: 0, XPBonusPct: 0, DropBonusPct: 0,
-		MarketTaxPct: 5, ShopDiscountPct: 0, AutoBgStepMs: 850,
+		MarketTaxPct: 5, ShopDiscountPct: 0, AutoBgStepMs: 2400,
 		PerksSummary: "1.0x Offline Farm • 12h Cap • 30m Collect • 5% Market Tax",
 	}
 	ActiveVIPTierInfo = VIPTierInfo{
 		Level: 3, Name: "VIP Duelist",
 		FarmSpeedMult: 2.0, OfflineCapHours: 36, OfflineCooldownMin: 15,
 		DPBonusPct: 30, XPBonusPct: 35, DropBonusPct: 20,
-		MarketTaxPct: 2, ShopDiscountPct: 20, AutoBgStepMs: 500,
+		MarketTaxPct: 2, ShopDiscountPct: 20, AutoBgStepMs: 1600,
 		AutoCollectIdle: true,
 		PerksSummary:    "2.0x Offline Farm • 36h Cap • 15m Collect • +30% DP • +35% XP • +20% Drops • 2% Market Tax • 20% Boost Discount",
 	}

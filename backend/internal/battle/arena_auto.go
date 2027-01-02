@@ -118,6 +118,7 @@ func (s *Service) resumeArenaAutoWorker(accountID, duelID string) {
 			ZoneID:          req.ZoneID,
 			DuelistID:       req.DuelistID,
 			Difficulty:      req.Difficulty,
+			Speed:           280,
 			CurrentDuelID:   st.DuelID,
 			CurrentOpponent: st.OpponentName,
 			CurrentTurn:     st.Turn,
@@ -133,33 +134,25 @@ func (s *Service) resumeArenaAutoWorker(accountID, duelID string) {
 }
 
 func normalizeArenaAutoSpeed(speed int) int {
-	switch {
-	case speed >= 240:
-		return 280 // 1x
-	case speed > 0 && speed <= 100:
-		return 70 // 4x
-	default:
-		return 160 // 2x (default)
+	// Only 1x (280, default) and 2x (160) are supported; 4x was retired.
+	if speed > 0 && speed < 220 {
+		return 160 // 2x
 	}
+	return 280 // 1x (default)
 }
 
 func arenaAutoStepDelay(isVIP bool, speed int) time.Duration {
 	switch normalizeArenaAutoSpeed(speed) {
-	case 280: // 1x
+	case 160: // 2x (halved match speed = 2x previous interval)
 		if isVIP {
-			return 800 * time.Millisecond
+			return 960 * time.Millisecond
 		}
-		return 1200 * time.Millisecond
-	case 70: // 4x
+		return 1500 * time.Millisecond
+	default: // 1x (halved match speed = 2x previous interval)
 		if isVIP {
-			return 260 * time.Millisecond
+			return 1600 * time.Millisecond
 		}
-		return 380 * time.Millisecond
-	default: // 2x
-		if isVIP {
-			return 480 * time.Millisecond
-		}
-		return 750 * time.Millisecond
+		return 2400 * time.Millisecond
 	}
 }
 
